@@ -17,10 +17,10 @@ const desktopSidebarQuery = '(min-width: 48rem)'
 
 function SidebarBrand() {
   return (
-    <span className="flex items-center gap-2.5 text-lg font-semibold">
+    <span className="flex items-baseline gap-2 text-lg font-semibold">
       <span
         aria-hidden="true"
-        className="size-6 shrink-0 bg-current mask-[url('/tone-gauge.svg')] mask-contain mask-center mask-no-repeat"
+        className="size-[1cap] shrink-0 bg-current mask-[url('/tone-gauge.svg')] mask-contain mask-bottom mask-no-repeat"
       />
       {appName}
     </span>
