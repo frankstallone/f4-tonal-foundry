@@ -409,7 +409,7 @@ export default function DashboardClient() {
                   {scale.destinationSpace.toUpperCase()} output
                 </p>
               </div>
-              <div className="mt-4 grid grid-cols-swatch gap-2">
+              <div className="mt-4 grid grid-cols-swatch gap-y-2">
                 {scale.swatches.map((swatch, idx) => {
                   const weightLabel = optimizationWeights.get(
                     Number(swatch.weight),
@@ -426,9 +426,9 @@ export default function DashboardClient() {
                       </span>
                       <div
                         className={cn(
-                          'flex h-16 w-full flex-col justify-between border px-2 py-1 text-2xs',
+                          'flex h-16 w-full flex-col justify-between px-2 py-1 text-2xs',
                           isDisabled &&
-                            'border-dashed bg-muted text-muted-foreground opacity-80',
+                            'border border-dashed bg-muted text-muted-foreground opacity-80',
                         )}
                         style={{
                           background: isDisabled
