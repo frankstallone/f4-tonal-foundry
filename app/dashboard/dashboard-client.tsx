@@ -9,7 +9,14 @@ import {
   type ReactElement,
 } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { AlertTriangle, Anchor, ExternalLink, Key, Lock } from 'lucide-react'
+import {
+  AlertTriangle,
+  Anchor,
+  CheckIcon,
+  ExternalLink,
+  Key,
+  Lock,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -36,7 +43,6 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -270,7 +276,7 @@ export default function DashboardClient() {
 
   return (
     <AppShell
-      title="Palette dashboard"
+      title="Tonal Foundry"
       actions={
         <>
           <ThemeToggle />
@@ -307,12 +313,6 @@ export default function DashboardClient() {
       }
       sidebar={
         <Sidebar>
-          <SidebarHeader>
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground">Workspace</p>
-              <p className="text-sm font-semibold">Tonal Foundry</p>
-            </div>
-          </SidebarHeader>
           <SidebarContent>
             <SidebarGroup>
               <SidebarGroupLabel>View options</SidebarGroupLabel>
@@ -375,22 +375,34 @@ export default function DashboardClient() {
               <SidebarGroupLabel>Palettes</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {palettes.map((paletteItem) => (
-                    <SidebarMenuItem key={paletteItem.id}>
-                      <SidebarMenuButton
-                        type="button"
-                        isActive={paletteItem.id === selectedId}
-                        onClick={() =>
-                          setPaletteState((prev) => ({
-                            ...prev,
-                            selectedId: paletteItem.id,
-                          }))
-                        }
-                      >
-                        <span className="text-left">{paletteItem.name}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
+                  {palettes.map((paletteItem) => {
+                    const isActive = paletteItem.id === selectedId
+
+                    return (
+                      <SidebarMenuItem key={paletteItem.id}>
+                        <SidebarMenuButton
+                          type="button"
+                          isActive={isActive}
+                          onClick={() =>
+                            setPaletteState((prev) => ({
+                              ...prev,
+                              selectedId: paletteItem.id,
+                            }))
+                          }
+                        >
+                          <span className="min-w-0 wrap-anywhere">
+                            {paletteItem.name}
+                          </span>
+                          {isActive && (
+                            <CheckIcon
+                              aria-hidden="true"
+                              className="size-4 shrink-0"
+                            />
+                          )}
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    )
+                  })}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
@@ -401,12 +413,9 @@ export default function DashboardClient() {
       <div className="flex h-full flex-col">
         <section className="border-b border-border bg-card px-6 py-4">
           <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground">Reference</p>
-              <h2 className="text-balance text-sm font-semibold">
-                Tonal categories
-              </h2>
-            </div>
+            <h2 className="text-balance text-sm font-semibold">
+              Tonal categories
+            </h2>
             <p className="text-xs text-muted-foreground tabular-nums">
               {swatchCount} swatches
             </p>
