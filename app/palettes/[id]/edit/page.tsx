@@ -6,6 +6,7 @@ import {
   useDeferredValue,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useId,
   type ReactElement,
@@ -16,9 +17,11 @@ import {
   AlertTriangle,
   Anchor,
   Copy,
+  EllipsisVertical,
   Key,
   Lock,
   Plus,
+  Share2,
   Trash2,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -40,9 +43,11 @@ import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -532,6 +537,8 @@ export default function CreatePage() {
   const outputSpaceLabelId = useId()
   const optimizationLabelId = useId()
   const contrastLabelId = useId()
+  const paletteActionsRef = useRef<HTMLButtonElement>(null)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [lastSavedAt, setLastSavedAt] = useState<{
     paletteId: number
     timestamp: number
@@ -722,35 +729,54 @@ export default function CreatePage() {
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant="outline" size="sm" />}
+              render={
+                <Button
+                  ref={paletteActionsRef}
+                  variant="outline"
+                  size="icon-sm"
+                />
+              }
+              aria-label="More palette actions"
+              title="More palette actions"
             >
-              Share
+              <EllipsisVertical aria-hidden="true" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Share</DropdownMenuLabel>
-                <DropdownMenuItem onClick={handleCopyShareLink}>
-                  Copy share link
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleCopyJson}>
-                  Copy JSON
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleCopyDtcg}>
-                  Copy DTCG tokens
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleCopyTailwind}>
-                  Copy Tailwind theme
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
+            <DropdownMenuContent align="end" className="w-36">
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <Share2 aria-hidden="true" />
+                  Share
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-40">
+                  <DropdownMenuItem onClick={handleCopyShareLink}>
+                    Copy share link
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleCopyJson}>
+                    Copy JSON
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleCopyDtcg}>
+                    Copy DTCG tokens
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleCopyTailwind}>
+                    Copy Tailwind theme
+                  </DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setDeleteDialogOpen(true)}
+              >
+                <Trash2 aria-hidden="true" />
+                Delete palette
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <AlertDialog>
-            <AlertDialogTrigger
-              render={<Button variant="destructive" size="sm" />}
-            >
-              Delete
-            </AlertDialogTrigger>
-            <AlertDialogContent size="sm">
+          <AlertDialog
+            open={deleteDialogOpen}
+            onOpenChange={setDeleteDialogOpen}
+          >
+            <AlertDialogContent size="sm" finalFocus={paletteActionsRef}>
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete this palette?</AlertDialogTitle>
                 <AlertDialogDescription>
