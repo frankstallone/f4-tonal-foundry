@@ -10,54 +10,65 @@ export interface BuildScaleInput {
   keys: ColorInput[]
 }
 
+const labD65 = Color.Space.get('lab-d65')
+
+const getLabD65Lightness = (color: Color) =>
+  color.space.to(labD65, color.coords)[0]
+
 const fillWithTweenedSwatches = (
   swatches: Array<Swatch | null>,
   destinationSpace: string,
   tweenSpace: string,
   stepsDeltaE: number,
 ) => {
-  const candidateSwatches: Color[] = []
+  const candidates: Array<{ color: Color; lightness: number }> = []
   const tween = swatches.filter(Boolean) as Swatch[]
 
   for (let i = 0; i + 1 < tween.length; i += 1) {
     const start = toColor(tween[i].color)
     const stop = toColor(tween[i + 1].color)
-    const range = Color.range(start, stop, {
+    const steps = Color.steps(start, stop, {
       space: tweenSpace,
       outputSpace: tweenSpace,
+      maxDeltaE: stepsDeltaE,
     })
-    const steps = Color.steps(range, { maxDeltaE: stepsDeltaE })
-    steps.forEach((item) => {
-      candidateSwatches.push(new Color(tweenSpace, item.coords))
+    steps.forEach((color) => {
+      // Generated candidates are opaque even when a key has alpha.
+      color.alpha = 1
+      candidates.push({ color, lightness: getLabD65Lightness(color) })
     })
   }
 
   return swatches.map((swatch, idx) => {
     if (swatch) return swatch
-    let target = targets[idx]
-    if (target === 50) {
-      target = target - 0.25
+    const target = targets[idx] === 50 ? 49.75 : targets[idx]
+    let candidate = candidates[0]
+    let distance = Math.abs(candidate.lightness - target)
+    for (let i = 1; i < candidates.length; i += 1) {
+      const other = candidates[i]
+      const otherDistance = Math.abs(other.lightness - target)
+      if (otherDistance < distance) {
+        candidate = other
+        distance = otherDistance
+      }
     }
-    const color = candidateSwatches.reduce((prev, curr) => {
-      return Math.abs(curr.lab_d65.l - target) <
-        Math.abs(prev.lab_d65.l - target)
-        ? curr
-        : prev
-    })
 
-    return buildSwatch({
-      color,
+    const generated = buildSwatch({
+      color: candidate.color,
       destinationSpace,
       isKey: false,
       targetIndex: idx,
     })
+    // Gamut mapping can change this candidate before a later target selects it.
+    candidate.lightness = generated.lab_d65_l
+    return generated
   })
 }
 
-export const buildScale = (
-  { id, semantic, keys }: BuildScaleInput,
+export const buildScaleRamp = (
+  keys: ColorInput[],
   options: BuildScaleOptions = {},
-): Scale => {
+): Omit<Scale, 'id' | 'semantic'> => {
   const stepsDeltaE = options.stepsDeltaE ?? 0.5
   const tweenSpace = options.tweenSpace ?? 'oklch'
 
@@ -65,9 +76,7 @@ export const buildScale = (
     { length: targets.length },
     () => null,
   )
-  const colors = keys.map((value) =>
-    typeof value === 'string' ? toColor(value) : toColor(value),
-  )
+  const colors = keys.map(toColor)
   let destinationSpace = options.destinationSpace ?? 'srgb'
 
   if (colors.length && !options.destinationSpace) {
@@ -114,11 +123,14 @@ export const buildScale = (
   )
 
   return {
-    id,
-    semantic,
     swatches,
     stepsDeltaE,
     tweenSpace,
     destinationSpace,
   }
 }
+
+export const buildScale = (
+  { id, semantic, keys }: BuildScaleInput,
+  options: BuildScaleOptions = {},
+): Scale => ({ id, semantic, ...buildScaleRamp(keys, options) })

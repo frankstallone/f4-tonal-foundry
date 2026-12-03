@@ -171,7 +171,7 @@ export function AppShell({ title, actions, sidebar, children }: AppShellProps) {
           hidden={!guideOpen}
           className="sticky bottom-0 z-20 max-h-[60dvh] overflow-y-auto border-t border-sidebar-border bg-sidebar px-4 py-3 text-sidebar-foreground sm:px-6"
         >
-          <TonalGuide />
+          {guideOpen && <TonalGuide />}
         </section>
       </div>
     </Collapsible>

@@ -60,6 +60,37 @@ describe('buildScale', () => {
     expectWeightAndIndexContract(scale)
   })
 
+  it('uses gamut-mapped candidate lightness for later weights', () => {
+    const scale = buildScale(
+      { id: 7, semantic: 'blue', keys: ['blue'] },
+      { destinationSpace: 'srgb', stepsDeltaE: 20 },
+    )
+
+    expect(
+      scale.swatches.find((swatch) => swatch.weight === '100')?.value,
+    ).toMatchObject({
+      destination: 'rgb(85.976% 91.297% 100%)',
+      hex: '#dbe9ff',
+    })
+  })
+
+  it('preserves authored alpha on the key and generates opaque swatches', () => {
+    const scale = buildScale({
+      id: 8,
+      semantic: 'accent',
+      keys: [{ spaceId: 'srgb', coords: [0.2, 0.4, 1], alpha: 0.4 }],
+    })
+
+    expect(scale.swatches.find((swatch) => swatch.isAnchor)?.color.alpha).toBe(
+      0.4,
+    )
+    expect(
+      scale.swatches.every(
+        (swatch) => swatch.isAnchor || swatch.color.alpha === 1,
+      ),
+    ).toBe(true)
+  })
+
   it.each(d65PlacementGolden)(
     'places $key from its Lab D65 lightness',
     ({ key, destinationSpace, labD65L, weight, index }) => {

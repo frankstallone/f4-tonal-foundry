@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { CheckIcon } from 'lucide-react'
 import { toast } from 'sonner'
@@ -22,12 +22,12 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
-import { buildPalette } from '@/src/engine'
+import { buildPalette, type Palette } from '@/src/engine'
 import {
   createPaletteRecord,
   loadPalettes,
   seedPalette,
-  type OutputSpace,
+  type PaletteRecord,
 } from '@/src/lib/palettes'
 import { usePaletteEditorStore } from '@/src/store/palette-editor-store'
 import {
@@ -41,8 +41,52 @@ import { PreviewControls } from '@/components/preview-controls'
 import { SwatchGrid } from '@/components/swatch-grid'
 import { usePreviewSettings } from '@/components/use-preview-settings'
 
-const resolveOutputSpace = (value?: OutputSpace) =>
-  value && value !== 'auto' ? value : undefined
+type PalettePreview = {
+  record: PaletteRecord
+  generated: Palette
+}
+
+type DashboardState = {
+  palettes: PaletteRecord[]
+  selected: PalettePreview
+  previous?: PalettePreview
+}
+
+function generatePreview(record: PaletteRecord): PalettePreview {
+  const destinationSpace =
+    record.outputSpace && record.outputSpace !== 'auto'
+      ? record.outputSpace
+      : undefined
+  return {
+    record,
+    generated: buildPalette(record.seed, { destinationSpace }),
+  }
+}
+
+const PaletteMenuRow = memo(function PaletteMenuRow({
+  record,
+  isActive,
+  onSelect,
+}: {
+  record: PaletteRecord
+  isActive: boolean
+  onSelect: (id: number) => void
+}) {
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        type="button"
+        isActive={isActive}
+        onClick={() => onSelect(record.id)}
+      >
+        <span className="min-w-0 wrap-anywhere">{record.name}</span>
+        {isActive && (
+          <CheckIcon aria-hidden="true" className="size-4 shrink-0" />
+        )}
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  )
+})
 
 export default function DashboardClient() {
   const router = useRouter()
@@ -51,23 +95,65 @@ export default function DashboardClient() {
   const share = searchParams.get('share')
   const selected = searchParams.get('selected')
 
-  const [paletteState, setPaletteState] = useState(() => ({
-    palettes: [seedPalette],
-    selectedId: seedPalette.id,
-  }))
+  const [paletteState, setPaletteState] = useState<DashboardState | null>(null)
 
-  const { palettes, selectedId } = paletteState
-  const selectedPalette =
-    palettes.find((palette) => palette.id === selectedId) ?? palettes[0]
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const stored = loadPalettes()
+      const payload = share ? decodeSharePayload(share) : null
+      if (payload) {
+        const nextPalette = createPaletteRecord(stored)
+        const sharedPalette = {
+          ...nextPalette,
+          name: payload.name?.trim() || `Shared Palette ${nextPalette.id}`,
+          seed: payload.seed,
+          outputSpace: payload.outputSpace ?? nextPalette.outputSpace,
+        }
+        setPaletteState(() => ({
+          palettes: [sharedPalette, ...stored],
+          selected: generatePreview(sharedPalette),
+        }))
+        return
+      }
 
-  const palette = useMemo(() => {
-    const outputSpace = resolveOutputSpace(selectedPalette?.outputSpace)
-    return buildPalette(selectedPalette?.seed ?? [], {
-      destinationSpace: outputSpace,
+      setPaletteState((previous) => {
+        const record =
+          stored.find((palette) => palette.id === Number(selected)) ??
+          stored.find(
+            (palette) => palette.id === previous?.selected.record.id,
+          ) ??
+          stored[0] ??
+          seedPalette
+        return { palettes: stored, selected: generatePreview(record) }
+      })
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [share, selected])
+
+  const selectPalette = useCallback((id: number) => {
+    setPaletteState((current) => {
+      if (!current || current.selected.record.id === id) return current
+      const record = current.palettes.find((palette) => palette.id === id)
+      if (!record) return current
+      return {
+        palettes: current.palettes,
+        selected:
+          current.previous?.record === record
+            ? current.previous
+            : generatePreview(record),
+        previous: current.selected,
+      }
     })
-  }, [selectedPalette])
+  }, [])
+
+  if (!paletteState) return null
+
+  const {
+    palettes,
+    selected: { record: selectedPalette, generated: palette },
+  } = paletteState
+
   const handleCopyShareLink = async () => {
-    if (!selectedPalette) return
     const payload = {
       name: selectedPalette.name,
       seed: selectedPalette.seed,
@@ -83,7 +169,6 @@ export default function DashboardClient() {
   }
 
   const handleCopyJson = async () => {
-    if (!selectedPalette) return
     const exportPayload = buildExportPayload(
       selectedPalette.name,
       palette.values,
@@ -98,7 +183,6 @@ export default function DashboardClient() {
   }
 
   const handleCopyDtcg = async () => {
-    if (!selectedPalette) return
     const tokens = buildDtcgTokens(selectedPalette.name, palette.values)
     const json = JSON.stringify(tokens, null, 2)
     try {
@@ -110,7 +194,6 @@ export default function DashboardClient() {
   }
 
   const handleCopyTailwind = async () => {
-    if (!selectedPalette) return
     const themeExport = buildTailwindThemeExport(
       selectedPalette.name,
       palette.values,
@@ -123,41 +206,6 @@ export default function DashboardClient() {
     }
   }
 
-  useEffect(() => {
-    let active = true
-    queueMicrotask(() => {
-      if (!active) return
-      const stored = loadPalettes()
-      const payload = share ? decodeSharePayload(share) : null
-      if (payload) {
-        const nextPalette = createPaletteRecord(stored)
-        const sharedPalette = {
-          ...nextPalette,
-          name: payload.name?.trim() || `Shared Palette ${nextPalette.id}`,
-          seed: payload.seed,
-          outputSpace: payload.outputSpace ?? nextPalette.outputSpace,
-        }
-        setPaletteState({
-          palettes: [sharedPalette, ...stored],
-          selectedId: sharedPalette.id,
-        })
-        return
-      }
-
-      setPaletteState((prev) => ({
-        palettes: stored,
-        selectedId:
-          stored.find((palette) => palette.id === Number(selected))?.id ??
-          stored.find((palette) => palette.id === prev.selectedId)?.id ??
-          stored[0]?.id ??
-          seedPalette.id,
-      }))
-    })
-    return () => {
-      active = false
-    }
-  }, [share, selected])
-
   const handleCreatePalette = () => {
     const nextPalette = createPaletteRecord(paletteState.palettes)
     usePaletteEditorStore.getState().stagePalette(nextPalette)
@@ -165,7 +213,6 @@ export default function DashboardClient() {
   }
 
   const handleEditPalette = () => {
-    if (!selectedPalette) return
     usePaletteEditorStore.getState().stagePalette(selectedPalette)
     router.push(`/palettes/${selectedPalette.id}/edit`)
   }
@@ -213,34 +260,14 @@ export default function DashboardClient() {
             <SidebarGroupLabel>Palettes</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {palettes.map((paletteItem) => {
-                  const isActive = paletteItem.id === selectedId
-
-                  return (
-                    <SidebarMenuItem key={paletteItem.id}>
-                      <SidebarMenuButton
-                        type="button"
-                        isActive={isActive}
-                        onClick={() =>
-                          setPaletteState((prev) => ({
-                            ...prev,
-                            selectedId: paletteItem.id,
-                          }))
-                        }
-                      >
-                        <span className="min-w-0 wrap-anywhere">
-                          {paletteItem.name}
-                        </span>
-                        {isActive && (
-                          <CheckIcon
-                            aria-hidden="true"
-                            className="size-4 shrink-0"
-                          />
-                        )}
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  )
-                })}
+                {palettes.map((record) => (
+                  <PaletteMenuRow
+                    key={record.id}
+                    record={record}
+                    isActive={record.id === selectedPalette.id}
+                    onSelect={selectPalette}
+                  />
+                ))}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  createPaletteRecord,
   isEditorReady,
   loadPalettes,
   parsePaletteRouteId,
@@ -24,6 +25,21 @@ const palette = (
   ],
   outputSpace: 'auto',
   ...overrides,
+})
+
+describe('createPaletteRecord', () => {
+  it('starts an empty library at ID 1', () => {
+    expect(createPaletteRecord([]).id).toBe(1)
+  })
+
+  it('allocates an ID above the maximum in a large, unsorted library', () => {
+    const size = 150_000
+    const records = Array.from({ length: size }, (_, index) => ({
+      ...seedPalette,
+      id: size - index,
+    }))
+    expect(createPaletteRecord(records).id).toBe(size + 1)
+  })
 })
 
 describe('parsePaletteRouteId', () => {
