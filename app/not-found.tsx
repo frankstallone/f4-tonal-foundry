@@ -12,7 +12,11 @@ import {
 
 export default function NotFound() {
   return (
-    <div className="min-h-dvh bg-background px-6 py-12">
+    <main
+      id="main"
+      tabIndex={-1}
+      className="min-h-dvh bg-background px-6 py-12"
+    >
       <Empty className="mx-auto max-w-2xl border-border">
         <EmptyHeader>
           <EmptyMedia variant="icon">
@@ -41,6 +45,6 @@ export default function NotFound() {
           </div>
         </EmptyContent>
       </Empty>
-    </div>
+    </main>
   )
 }

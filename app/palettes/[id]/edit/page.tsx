@@ -49,12 +49,10 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
-  Sidebar,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarHeader,
 } from '@/components/ui/sidebar'
 import {
   ColorArea,
@@ -795,147 +793,138 @@ export default function CreatePage() {
         </>
       }
       sidebar={
-        <Sidebar>
-          <SidebarHeader>
-            <p className="text-sm font-semibold">
-              {paletteName.trim() || `Palette ${paletteId}`}
-            </p>
-          </SidebarHeader>
-          <SidebarContent>
-            <SidebarGroup>
-              <SidebarGroupLabel>Palette options</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <div className="space-y-2">
-                  <Label htmlFor={paletteNameId}>Palette name</Label>
-                  <Input
-                    id={paletteNameId}
-                    value={paletteName}
-                    onChange={(event) => setPaletteName(event.target.value)}
-                    placeholder="Palette name"
-                  />
-                </div>
-                {lastSavedAt?.paletteId === paletteId ? (
-                  <p className="text-xs text-muted-foreground">
-                    Saved just now.
-                  </p>
-                ) : null}
-                {hasInvalidKeys ? (
-                  <p className="text-xs text-destructive">
-                    Fix invalid keys before saving.
-                  </p>
-                ) : null}
-                <div className="space-y-2">
-                  <Label id={outputSpaceLabelId}>Output space</Label>
-                  <Select
-                    value={outputSpace}
-                    onValueChange={(value) =>
-                      setOutputSpace((value as OutputSpace) ?? 'auto')
-                    }
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-full"
-                      aria-labelledby={outputSpaceLabelId}
-                    >
-                      <SelectValue>
-                        {outputSpaceOptions.find(
-                          (item) => item.value === outputSpace,
-                        )?.label ?? 'Auto (match key)'}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {outputSpaceOptions.map((item) => (
-                        <SelectItem
-                          key={item.value}
-                          value={item.value}
-                          label={item.label}
-                        >
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </SidebarGroupContent>
-            </SidebarGroup>
-            <SidebarGroup>
-              <SidebarGroupLabel>View options</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <div className="space-y-2">
-                  <Label id={optimizationLabelId}>Optimization</Label>
-                  <Select
-                    value={optimization}
-                    onValueChange={(value) =>
-                      setOptimization(
-                        value ?? optimizations[0]?.name ?? 'Universal',
-                      )
-                    }
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-full"
-                      aria-labelledby={optimizationLabelId}
-                    >
-                      <SelectValue placeholder="Select optimization" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {optimizations.map((item) => (
-                        <SelectItem key={item.name} value={item.name}>
-                          {item.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label id={contrastLabelId}>Contrast</Label>
-                  <Select
-                    value={contrast}
-                    onValueChange={(value) =>
-                      setContrast(
-                        isContrastMetric(value) ? value : contrastOptions[0],
-                      )
-                    }
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-full"
-                      aria-labelledby={contrastLabelId}
-                    >
-                      <SelectValue placeholder="Select contrast" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {contrastOptions.map((item) => (
-                        <SelectItem key={item} value={item}>
-                          {item}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </SidebarGroupContent>
-            </SidebarGroup>
-            <SidebarGroup>
-              <SidebarGroupLabel>Scales</SidebarGroupLabel>
-              <SidebarGroupContent className="-mx-4 space-y-0 divide-y divide-border">
-                {scaleOrder.map((scaleId) => (
-                  <ScaleEditorCard key={scaleId} scaleId={scaleId} />
-                ))}
-                <div className="px-4 py-3">
-                  <Button
-                    variant="outline"
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupLabel>Palette options</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <div className="space-y-2">
+                <Label htmlFor={paletteNameId}>Palette name</Label>
+                <Input
+                  id={paletteNameId}
+                  value={paletteName}
+                  onChange={(event) => setPaletteName(event.target.value)}
+                  placeholder="Palette name"
+                />
+              </div>
+              {lastSavedAt?.paletteId === paletteId ? (
+                <p className="text-xs text-muted-foreground">Saved just now.</p>
+              ) : null}
+              {hasInvalidKeys ? (
+                <p className="text-xs text-destructive">
+                  Fix invalid keys before saving.
+                </p>
+              ) : null}
+              <div className="space-y-2">
+                <Label id={outputSpaceLabelId}>Output space</Label>
+                <Select
+                  value={outputSpace}
+                  onValueChange={(value) =>
+                    setOutputSpace((value as OutputSpace) ?? 'auto')
+                  }
+                >
+                  <SelectTrigger
                     size="sm"
                     className="w-full"
-                    onClick={addScale}
+                    aria-labelledby={outputSpaceLabelId}
                   >
-                    <Plus className="size-4" />
-                    Add scale
-                  </Button>
-                </div>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          </SidebarContent>
-        </Sidebar>
+                    <SelectValue>
+                      {outputSpaceOptions.find(
+                        (item) => item.value === outputSpace,
+                      )?.label ?? 'Auto (match key)'}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {outputSpaceOptions.map((item) => (
+                      <SelectItem
+                        key={item.value}
+                        value={item.value}
+                        label={item.label}
+                      >
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </SidebarGroupContent>
+          </SidebarGroup>
+          <SidebarGroup>
+            <SidebarGroupLabel>View options</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <div className="space-y-2">
+                <Label id={optimizationLabelId}>Optimization</Label>
+                <Select
+                  value={optimization}
+                  onValueChange={(value) =>
+                    setOptimization(
+                      value ?? optimizations[0]?.name ?? 'Universal',
+                    )
+                  }
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full"
+                    aria-labelledby={optimizationLabelId}
+                  >
+                    <SelectValue placeholder="Select optimization" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {optimizations.map((item) => (
+                      <SelectItem key={item.name} value={item.name}>
+                        {item.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label id={contrastLabelId}>Contrast</Label>
+                <Select
+                  value={contrast}
+                  onValueChange={(value) =>
+                    setContrast(
+                      isContrastMetric(value) ? value : contrastOptions[0],
+                    )
+                  }
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full"
+                    aria-labelledby={contrastLabelId}
+                  >
+                    <SelectValue placeholder="Select contrast" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {contrastOptions.map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {item}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </SidebarGroupContent>
+          </SidebarGroup>
+          <SidebarGroup>
+            <SidebarGroupLabel>Scales</SidebarGroupLabel>
+            <SidebarGroupContent className="-mx-4 space-y-0 divide-y divide-border">
+              {scaleOrder.map((scaleId) => (
+                <ScaleEditorCard key={scaleId} scaleId={scaleId} />
+              ))}
+              <div className="px-4 py-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={addScale}
+                >
+                  <Plus className="size-4" />
+                  Add scale
+                </Button>
+              </div>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
       }
     >
       <div className="flex h-full flex-col">

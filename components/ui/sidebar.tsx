@@ -5,11 +5,11 @@ import { Slot } from '@radix-ui/react-slot'
 
 import { cn } from '@/lib/utils'
 
-function Sidebar({ className, ...props }: React.HTMLAttributes<HTMLElement>) {
+function Sidebar({ className, ...props }: React.ComponentProps<'aside'>) {
   return (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r bg-sidebar pt-14 text-sidebar-foreground',
+        'flex h-dvh w-64 shrink-0 flex-col border-e bg-sidebar text-sidebar-foreground',
         className,
       )}
       {...props}
@@ -21,7 +21,15 @@ function SidebarHeader({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('border-b px-4 py-4', className)} {...props} />
+  return (
+    <div
+      className={cn(
+        'flex min-h-14 shrink-0 items-center justify-between gap-2 border-b px-4 py-2',
+        className,
+      )}
+      {...props}
+    />
+  )
 }
 
 function SidebarContent({

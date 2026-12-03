@@ -38,7 +38,6 @@ import { AppShell } from '@/components/app-shell'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { TonalGuide } from '@/components/tonal-guide'
 import {
-  Sidebar,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
@@ -276,7 +275,7 @@ export default function DashboardClient() {
 
   return (
     <AppShell
-      title="Tonal Foundry"
+      title="Dashboard"
       actions={
         <>
           <ThemeToggle />
@@ -312,102 +311,100 @@ export default function DashboardClient() {
         </>
       }
       sidebar={
-        <Sidebar>
-          <SidebarContent>
-            <SidebarGroup>
-              <SidebarGroupLabel>View options</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <div className="space-y-2">
-                  <Label id={optimizationLabelId}>Optimization</Label>
-                  <Select
-                    value={optimization}
-                    onValueChange={(value) =>
-                      setOptimization(
-                        value ?? optimizations[0]?.name ?? 'Universal',
-                      )
-                    }
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-full"
-                      aria-labelledby={optimizationLabelId}
-                    >
-                      <SelectValue placeholder="Select optimization" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {optimizations.map((item) => (
-                        <SelectItem key={item.name} value={item.name}>
-                          {item.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label id={contrastLabelId}>Contrast</Label>
-                  <Select
-                    value={contrast}
-                    onValueChange={(value) =>
-                      setContrast(
-                        isContrastMetric(value) ? value : contrastOptions[0],
-                      )
-                    }
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-full"
-                      aria-labelledby={contrastLabelId}
-                    >
-                      <SelectValue placeholder="Select contrast" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {contrastOptions.map((item) => (
-                        <SelectItem key={item} value={item}>
-                          {item}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </SidebarGroupContent>
-            </SidebarGroup>
-            <SidebarGroup>
-              <SidebarGroupLabel>Palettes</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {palettes.map((paletteItem) => {
-                    const isActive = paletteItem.id === selectedId
-
-                    return (
-                      <SidebarMenuItem key={paletteItem.id}>
-                        <SidebarMenuButton
-                          type="button"
-                          isActive={isActive}
-                          onClick={() =>
-                            setPaletteState((prev) => ({
-                              ...prev,
-                              selectedId: paletteItem.id,
-                            }))
-                          }
-                        >
-                          <span className="min-w-0 wrap-anywhere">
-                            {paletteItem.name}
-                          </span>
-                          {isActive && (
-                            <CheckIcon
-                              aria-hidden="true"
-                              className="size-4 shrink-0"
-                            />
-                          )}
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupLabel>View options</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <div className="space-y-2">
+                <Label id={optimizationLabelId}>Optimization</Label>
+                <Select
+                  value={optimization}
+                  onValueChange={(value) =>
+                    setOptimization(
+                      value ?? optimizations[0]?.name ?? 'Universal',
                     )
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          </SidebarContent>
-        </Sidebar>
+                  }
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full"
+                    aria-labelledby={optimizationLabelId}
+                  >
+                    <SelectValue placeholder="Select optimization" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {optimizations.map((item) => (
+                      <SelectItem key={item.name} value={item.name}>
+                        {item.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label id={contrastLabelId}>Contrast</Label>
+                <Select
+                  value={contrast}
+                  onValueChange={(value) =>
+                    setContrast(
+                      isContrastMetric(value) ? value : contrastOptions[0],
+                    )
+                  }
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full"
+                    aria-labelledby={contrastLabelId}
+                  >
+                    <SelectValue placeholder="Select contrast" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {contrastOptions.map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {item}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </SidebarGroupContent>
+          </SidebarGroup>
+          <SidebarGroup>
+            <SidebarGroupLabel>Palettes</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {palettes.map((paletteItem) => {
+                  const isActive = paletteItem.id === selectedId
+
+                  return (
+                    <SidebarMenuItem key={paletteItem.id}>
+                      <SidebarMenuButton
+                        type="button"
+                        isActive={isActive}
+                        onClick={() =>
+                          setPaletteState((prev) => ({
+                            ...prev,
+                            selectedId: paletteItem.id,
+                          }))
+                        }
+                      >
+                        <span className="min-w-0 wrap-anywhere">
+                          {paletteItem.name}
+                        </span>
+                        {isActive && (
+                          <CheckIcon
+                            aria-hidden="true"
+                            className="size-4 shrink-0"
+                          />
+                        )}
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
       }
     >
       <div className="flex h-full flex-col">
