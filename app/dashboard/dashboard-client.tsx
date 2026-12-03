@@ -9,14 +9,7 @@ import {
   type ReactElement,
 } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import {
-  AlertTriangle,
-  Anchor,
-  CheckIcon,
-  ExternalLink,
-  Key,
-  Lock,
-} from 'lucide-react'
+import { AlertTriangle, Anchor, CheckIcon, Key, Lock } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -36,7 +29,6 @@ import {
 } from '@/components/ui/select'
 import { AppShell } from '@/components/app-shell'
 import { ThemeToggle } from '@/components/theme-toggle'
-import { TonalGuide } from '@/components/tonal-guide'
 import {
   SidebarContent,
   SidebarGroup,
@@ -149,7 +141,6 @@ export default function DashboardClient() {
       destinationSpace: outputSpace,
     })
   }, [selectedPalette])
-  const swatchCount = palette.values[0]?.swatches.length ?? 0
   const optimizationWeights = useMemo(() => {
     const selected =
       optimizations.find((item) => item.name === optimization) ??
@@ -407,36 +398,13 @@ export default function DashboardClient() {
       }
     >
       <div className="flex h-full flex-col">
-        <section className="border-b border-border bg-card px-6 py-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-balance text-sm font-semibold">
-              Tonal categories
-            </h2>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {swatchCount} swatches
-            </p>
-            <a
-              href="https://medium.com/user-experience-design-1/the-universal-color-palette-9826deb94f7"
-              target="_blank"
-              rel="noreferrer"
-              title="Open Kevin Muldoon’s Universal Color Palette article"
-              aria-label="Open Kevin Muldoon’s Universal Color Palette article"
-              className="text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ExternalLink className="size-4" />
-            </a>
-          </div>
-          <div className="mt-4">
-            <TonalGuide />
-          </div>
-        </section>
         <div className="divide-y divide-border">
           {palette.values.map((scale) => (
             <section key={scale.id} className="bg-card px-6 py-5">
               <div className="flex items-baseline justify-between gap-4">
-                <h3 className="min-w-0 text-balance text-sm font-semibold wrap-anywhere capitalize">
+                <h2 className="min-w-0 text-balance text-sm font-semibold wrap-anywhere capitalize">
                   {scale.semantic}
-                </h3>
+                </h2>
                 <p className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
                   {scale.destinationSpace.toUpperCase()} output
                 </p>

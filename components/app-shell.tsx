@@ -1,16 +1,17 @@
 'use client'
 
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { useId, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
-import { PanelLeftIcon, XIcon } from 'lucide-react'
+import { BookOpenIcon, PanelLeftIcon, XIcon } from 'lucide-react'
 
+import { TonalGuide } from '@/components/tonal-guide'
 import { Button } from '@/components/ui/button'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
-import { Sidebar, SidebarHeader } from '@/components/ui/sidebar'
+import { Sidebar, SidebarFooter, SidebarHeader } from '@/components/ui/sidebar'
 
 const appName = 'Tonal Foundry'
 const desktopSidebarQuery = '(min-width: 48rem)'
@@ -46,6 +47,22 @@ export function AppShell({ title, actions, sidebar, children }: AppShellProps) {
     () => window.matchMedia(desktopSidebarQuery).matches,
     () => true,
   )
+  const [guideOpen, setGuideOpen] = useState(false)
+  const guideId = useId()
+
+  const guideTrigger = (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="w-full justify-start"
+      aria-expanded={guideOpen}
+      aria-controls={guideId}
+      onClick={() => setGuideOpen((open) => !open)}
+    >
+      <BookOpenIcon aria-hidden="true" />
+      Tonal categories
+    </Button>
+  )
 
   const sidebarIcon = (
     <PanelLeftIcon aria-hidden="true" className="rtl:rotate-180" />
@@ -68,10 +85,11 @@ export function AppShell({ title, actions, sidebar, children }: AppShellProps) {
             </p>
           </SidebarHeader>
           {sidebar}
+          <SidebarFooter>{guideTrigger}</SidebarFooter>
         </CollapsibleContent>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-sidebar px-4 py-2 sm:px-6">
+        <header className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center gap-2 border-b bg-sidebar px-4 py-2 sm:px-6">
           {isDesktop ? (
             <CollapsibleTrigger
               render={
@@ -125,12 +143,15 @@ export function AppShell({ title, actions, sidebar, children }: AppShellProps) {
                     </Dialog.Close>
                   </SidebarHeader>
                   {sidebar}
+                  <SidebarFooter>
+                    <Dialog.Close render={guideTrigger} />
+                  </SidebarFooter>
                 </Dialog.Popup>
               </Dialog.Portal>
             </Dialog.Root>
           )}
           {actions ? (
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="ms-auto flex min-w-0 flex-wrap items-center gap-2">
               {actions}
             </div>
           ) : null}
@@ -139,6 +160,14 @@ export function AppShell({ title, actions, sidebar, children }: AppShellProps) {
           <h1 className="sr-only">{title}</h1>
           {children}
         </main>
+        <section
+          id={guideId}
+          aria-label="Tonal categories"
+          hidden={!guideOpen}
+          className="sticky bottom-0 z-20 max-h-[60dvh] overflow-y-auto border-t border-sidebar-border bg-sidebar px-4 py-3 text-sidebar-foreground sm:px-6"
+        >
+          <TonalGuide />
+        </section>
       </div>
     </Collapsible>
   )

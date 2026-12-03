@@ -16,7 +16,6 @@ import {
   AlertTriangle,
   Anchor,
   Copy,
-  ExternalLink,
   Key,
   Lock,
   Plus,
@@ -72,7 +71,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { TonalGuide } from '@/components/tonal-guide'
 import {
   buildPalette,
   buildScale,
@@ -464,9 +462,9 @@ const ScalePreviewCard = memo(
     return (
       <section className="bg-card px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-balance text-sm font-semibold capitalize">
+          <h2 className="text-balance text-sm font-semibold capitalize">
             {scaleModel.semantic}
-          </h3>
+          </h2>
           <p className="text-xs text-muted-foreground tabular-nums">
             {scaleModel.swatches.length} swatches
           </p>
@@ -919,26 +917,6 @@ export default function CreatePage() {
       }
     >
       <div className="flex h-full flex-col">
-        <section className="border-b border-border bg-card px-6 py-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-balance text-sm font-semibold">
-              Tonal categories
-            </h2>
-            <a
-              href="https://medium.com/user-experience-design-1/the-universal-color-palette-9826deb94f7"
-              target="_blank"
-              rel="noreferrer"
-              title="Open Kevin Muldoon’s Universal Color Palette article"
-              aria-label="Open Kevin Muldoon’s Universal Color Palette article"
-              className="text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ExternalLink className="size-4" />
-            </a>
-          </div>
-          <div className="mt-4">
-            <TonalGuide />
-          </div>
-        </section>
         <div className="divide-y divide-border">
           {scaleOrder.map((scaleId) => (
             <ScalePreviewCard
