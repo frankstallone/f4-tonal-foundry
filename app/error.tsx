@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
+import { usePathname, useRouter } from 'next/navigation'
 import { AlertTriangle } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -16,13 +17,23 @@ import {
 export default function Error({
   error,
   reset,
+  retry,
 }: {
   error: Error & { digest?: string }
   reset: () => void
+  retry: () => void
 }) {
+  const router = useRouter()
+  const pathname = usePathname()
+
   useEffect(() => {
     console.error(error)
   }, [error])
+
+  function goToDashboard() {
+    router.push('/dashboard')
+    if (pathname === '/dashboard') retry()
+  }
 
   return (
     <main
@@ -46,9 +57,7 @@ export default function Error({
             <Button variant="outline" onClick={() => reset()}>
               Try again
             </Button>
-            <Button onClick={() => (window.location.href = '/dashboard')}>
-              Go to dashboard
-            </Button>
+            <Button onClick={goToDashboard}>Go to dashboard</Button>
           </div>
         </EmptyContent>
       </Empty>
