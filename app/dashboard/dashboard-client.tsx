@@ -9,7 +9,7 @@ import {
   type ReactElement,
 } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { AlertTriangle, Anchor, ExternalLink, Key, Lock } from 'lucide-react'
+import { AlertTriangle, Anchor, CheckIcon, Key, Lock } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -28,15 +28,11 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { AppShell } from '@/components/app-shell'
-import { ThemeToggle } from '@/components/theme-toggle'
-import { TonalGuide } from '@/components/tonal-guide'
 import {
-  Sidebar,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -144,7 +140,6 @@ export default function DashboardClient() {
       destinationSpace: outputSpace,
     })
   }, [selectedPalette])
-  const swatchCount = palette.values[0]?.swatches.length ?? 0
   const optimizationWeights = useMemo(() => {
     const selected =
       optimizations.find((item) => item.name === optimization) ??
@@ -270,10 +265,9 @@ export default function DashboardClient() {
 
   return (
     <AppShell
-      title="Palette dashboard"
+      title="Dashboard"
       actions={
         <>
-          <ThemeToggle />
           <Button variant="outline" size="sm" onClick={handleEditPalette}>
             Edit palette
           </Button>
@@ -306,80 +300,75 @@ export default function DashboardClient() {
         </>
       }
       sidebar={
-        <Sidebar>
-          <SidebarHeader>
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground">Workspace</p>
-              <p className="text-sm font-semibold">Tonal Foundry</p>
-            </div>
-          </SidebarHeader>
-          <SidebarContent>
-            <SidebarGroup>
-              <SidebarGroupLabel>View options</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <div className="space-y-2">
-                  <Label id={optimizationLabelId}>Optimization</Label>
-                  <Select
-                    value={optimization}
-                    onValueChange={(value) =>
-                      setOptimization(
-                        value ?? optimizations[0]?.name ?? 'Universal',
-                      )
-                    }
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupContent className="mt-0">
+              <div className="space-y-2">
+                <Label id={optimizationLabelId}>Optimization</Label>
+                <Select
+                  value={optimization}
+                  onValueChange={(value) =>
+                    setOptimization(
+                      value ?? optimizations[0]?.name ?? 'Universal',
+                    )
+                  }
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full"
+                    aria-labelledby={optimizationLabelId}
                   >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-full"
-                      aria-labelledby={optimizationLabelId}
-                    >
-                      <SelectValue placeholder="Select optimization" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {optimizations.map((item) => (
-                        <SelectItem key={item.name} value={item.name}>
-                          {item.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label id={contrastLabelId}>Contrast</Label>
-                  <Select
-                    value={contrast}
-                    onValueChange={(value) =>
-                      setContrast(
-                        isContrastMetric(value) ? value : contrastOptions[0],
-                      )
-                    }
+                    <SelectValue placeholder="Select optimization" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {optimizations.map((item) => (
+                      <SelectItem key={item.name} value={item.name}>
+                        {item.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label id={contrastLabelId}>Contrast</Label>
+                <Select
+                  value={contrast}
+                  onValueChange={(value) =>
+                    setContrast(
+                      isContrastMetric(value) ? value : contrastOptions[0],
+                    )
+                  }
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full"
+                    aria-labelledby={contrastLabelId}
                   >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-full"
-                      aria-labelledby={contrastLabelId}
-                    >
-                      <SelectValue placeholder="Select contrast" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {contrastOptions.map((item) => (
-                        <SelectItem key={item} value={item}>
-                          {item}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </SidebarGroupContent>
-            </SidebarGroup>
-            <SidebarGroup>
-              <SidebarGroupLabel>Palettes</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {palettes.map((paletteItem) => (
+                    <SelectValue placeholder="Select contrast" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {contrastOptions.map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {item}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </SidebarGroupContent>
+          </SidebarGroup>
+          <SidebarGroup>
+            <SidebarGroupLabel>Palettes</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {palettes.map((paletteItem) => {
+                  const isActive = paletteItem.id === selectedId
+
+                  return (
                     <SidebarMenuItem key={paletteItem.id}>
                       <SidebarMenuButton
                         type="button"
-                        isActive={paletteItem.id === selectedId}
+                        isActive={isActive}
                         onClick={() =>
                           setPaletteState((prev) => ({
                             ...prev,
@@ -387,58 +376,38 @@ export default function DashboardClient() {
                           }))
                         }
                       >
-                        <span className="text-left">{paletteItem.name}</span>
+                        <span className="min-w-0 wrap-anywhere">
+                          {paletteItem.name}
+                        </span>
+                        {isActive && (
+                          <CheckIcon
+                            aria-hidden="true"
+                            className="size-4 shrink-0"
+                          />
+                        )}
                       </SidebarMenuButton>
                     </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          </SidebarContent>
-        </Sidebar>
+                  )
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
       }
     >
       <div className="flex h-full flex-col">
-        <section className="border-b border-border bg-card px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground">Reference</p>
-              <h2 className="text-balance text-sm font-semibold">
-                Tonal categories
-              </h2>
-            </div>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {swatchCount} swatches
-            </p>
-            <a
-              href="https://medium.com/user-experience-design-1/the-universal-color-palette-9826deb94f7"
-              target="_blank"
-              rel="noreferrer"
-              title="Open Kevin Muldoon’s Universal Color Palette article"
-              aria-label="Open Kevin Muldoon’s Universal Color Palette article"
-              className="text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ExternalLink className="size-4" />
-            </a>
-          </div>
-          <div className="mt-4">
-            <TonalGuide />
-          </div>
-        </section>
         <div className="divide-y divide-border">
           {palette.values.map((scale) => (
             <section key={scale.id} className="bg-card px-6 py-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">
-                    {scale.destinationSpace.toUpperCase()} output
-                  </p>
-                  <h3 className="text-balance text-sm font-semibold capitalize">
-                    {scale.semantic}
-                  </h3>
-                </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 className="min-w-0 text-balance text-sm font-semibold wrap-anywhere capitalize">
+                  {scale.semantic}
+                </h2>
+                <p className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
+                  {scale.destinationSpace.toUpperCase()} output
+                </p>
               </div>
-              <div className="mt-4 grid grid-cols-swatch gap-2">
+              <div className="mt-4 grid grid-cols-swatch gap-y-2">
                 {scale.swatches.map((swatch, idx) => {
                   const weightLabel = optimizationWeights.get(
                     Number(swatch.weight),
@@ -455,9 +424,9 @@ export default function DashboardClient() {
                       </span>
                       <div
                         className={cn(
-                          'flex h-16 w-full flex-col justify-between border px-2 py-1 text-2xs',
+                          'flex h-16 w-full flex-col justify-between px-2 py-1 text-2xs',
                           isDisabled &&
-                            'border-dashed bg-muted text-muted-foreground opacity-80',
+                            'border border-dashed bg-muted text-muted-foreground opacity-80',
                         )}
                         style={{
                           background: isDisabled

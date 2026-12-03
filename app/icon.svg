@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="#171717">
+  <title>Tone Gauge</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      svg {
+        fill: #fafafa;
+      }
+    }
+  </style>
+  <rect x="1" y="1" width="1" height="14" />
+  <rect x="3" y="1" width="2" height="14" />
+  <rect x="6" y="1" width="3" height="14" />
+  <rect x="10" y="1" width="5" height="14" />
+</svg>

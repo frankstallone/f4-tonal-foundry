@@ -6,6 +6,7 @@ import {
   useDeferredValue,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useId,
   type ReactElement,
@@ -16,15 +17,15 @@ import {
   AlertTriangle,
   Anchor,
   Copy,
-  ExternalLink,
+  EllipsisVertical,
   Key,
   Lock,
   Plus,
+  Share2,
   Trash2,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { AppShell } from '@/components/app-shell'
-import { ThemeToggle } from '@/components/theme-toggle'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,20 +42,19 @@ import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
-  Sidebar,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
 } from '@/components/ui/sidebar'
 import {
   ColorArea,
@@ -75,7 +75,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { TonalGuide } from '@/components/tonal-guide'
 import {
   buildPalette,
   buildScale,
@@ -263,13 +262,6 @@ const KeyRow = memo(
                   }
                 >
                   <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <ColorSwatch
-                        color={pickerColor}
-                        className="size-6 rounded-sm border"
-                      />
-                      <span>Drag to update the key color.</span>
-                    </div>
                     <ColorArea
                       colorSpace="hsb"
                       xChannel="saturation"
@@ -467,19 +459,14 @@ const ScalePreviewCard = memo(
     return (
       <section className="bg-card px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="space-y-1">
-            <p className="text-xs text-muted-foreground">
-              {scaleModel.destinationSpace.toUpperCase()} output
-            </p>
-            <h3 className="text-balance text-sm font-semibold capitalize">
-              {scaleModel.semantic}
-            </h3>
-          </div>
+          <h2 className="text-balance text-sm font-semibold capitalize">
+            {scaleModel.semantic}
+          </h2>
           <p className="text-xs text-muted-foreground tabular-nums">
             {scaleModel.swatches.length} swatches
           </p>
         </div>
-        <div className="mt-4 grid grid-cols-swatch gap-2">
+        <div className="mt-4 grid grid-cols-swatch gap-y-2">
           {scaleModel.swatches.map((swatch, idx) => {
             const weightLabel = optimizationWeights.get(Number(swatch.weight))
             const isDisabled = !weightLabel
@@ -494,9 +481,9 @@ const ScalePreviewCard = memo(
                 </span>
                 <div
                   className={cn(
-                    'flex h-16 w-full flex-col justify-between border px-2 py-1 text-2xs',
+                    'flex h-16 w-full flex-col justify-between px-2 py-1 text-2xs',
                     isDisabled &&
-                      'border-dashed bg-muted text-muted-foreground opacity-80',
+                      'border border-dashed bg-muted text-muted-foreground opacity-80',
                   )}
                   style={{
                     background: isDisabled
@@ -549,6 +536,8 @@ export default function CreatePage() {
   const outputSpaceLabelId = useId()
   const optimizationLabelId = useId()
   const contrastLabelId = useId()
+  const paletteActionsRef = useRef<HTMLButtonElement>(null)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [lastSavedAt, setLastSavedAt] = useState<{
     paletteId: number
     timestamp: number
@@ -733,41 +722,59 @@ export default function CreatePage() {
       title="Edit palette"
       actions={
         <>
-          <ThemeToggle />
           <Button variant="outline" size="sm" onClick={handleCancel}>
             Cancel
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button variant="outline" size="sm" />}
+              render={
+                <Button
+                  ref={paletteActionsRef}
+                  variant="outline"
+                  size="icon-sm"
+                />
+              }
+              aria-label="More palette actions"
+              title="More palette actions"
             >
-              Share
+              <EllipsisVertical aria-hidden="true" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Share</DropdownMenuLabel>
-                <DropdownMenuItem onClick={handleCopyShareLink}>
-                  Copy share link
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleCopyJson}>
-                  Copy JSON
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleCopyDtcg}>
-                  Copy DTCG tokens
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleCopyTailwind}>
-                  Copy Tailwind theme
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
+            <DropdownMenuContent align="end" className="w-36">
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <Share2 aria-hidden="true" />
+                  Share
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="w-40">
+                  <DropdownMenuItem onClick={handleCopyShareLink}>
+                    Copy share link
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleCopyJson}>
+                    Copy JSON
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleCopyDtcg}>
+                    Copy DTCG tokens
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleCopyTailwind}>
+                    Copy Tailwind theme
+                  </DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setDeleteDialogOpen(true)}
+              >
+                <Trash2 aria-hidden="true" />
+                Delete palette
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <AlertDialog>
-            <AlertDialogTrigger
-              render={<Button variant="destructive" size="sm" />}
-            >
-              Delete
-            </AlertDialogTrigger>
-            <AlertDialogContent size="sm">
+          <AlertDialog
+            open={deleteDialogOpen}
+            onOpenChange={setDeleteDialogOpen}
+          >
+            <AlertDialogContent size="sm" finalFocus={paletteActionsRef}>
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete this palette?</AlertDialogTitle>
                 <AlertDialogDescription>
@@ -795,173 +802,138 @@ export default function CreatePage() {
         </>
       }
       sidebar={
-        <Sidebar>
-          <SidebarHeader>
-            <p className="text-sm font-semibold">
-              {paletteName.trim() || `Palette ${paletteId}`}
-            </p>
-          </SidebarHeader>
-          <SidebarContent>
-            <SidebarGroup>
-              <SidebarGroupLabel>Palette options</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <div className="space-y-2">
-                  <Label htmlFor={paletteNameId}>Palette name</Label>
-                  <Input
-                    id={paletteNameId}
-                    value={paletteName}
-                    onChange={(event) => setPaletteName(event.target.value)}
-                    placeholder="Palette name"
-                  />
-                </div>
-                {lastSavedAt?.paletteId === paletteId ? (
-                  <p className="text-xs text-muted-foreground">
-                    Saved just now.
-                  </p>
-                ) : null}
-                {hasInvalidKeys ? (
-                  <p className="text-xs text-destructive">
-                    Fix invalid keys before saving.
-                  </p>
-                ) : null}
-                <div className="space-y-2">
-                  <Label id={outputSpaceLabelId}>Output space</Label>
-                  <Select
-                    value={outputSpace}
-                    onValueChange={(value) =>
-                      setOutputSpace((value as OutputSpace) ?? 'auto')
-                    }
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-full"
-                      aria-labelledby={outputSpaceLabelId}
-                    >
-                      <SelectValue>
-                        {outputSpaceOptions.find(
-                          (item) => item.value === outputSpace,
-                        )?.label ?? 'Auto (match key)'}
-                      </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                      {outputSpaceOptions.map((item) => (
-                        <SelectItem
-                          key={item.value}
-                          value={item.value}
-                          label={item.label}
-                        >
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </SidebarGroupContent>
-            </SidebarGroup>
-            <SidebarGroup>
-              <SidebarGroupLabel>View options</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <div className="space-y-2">
-                  <Label id={optimizationLabelId}>Optimization</Label>
-                  <Select
-                    value={optimization}
-                    onValueChange={(value) =>
-                      setOptimization(
-                        value ?? optimizations[0]?.name ?? 'Universal',
-                      )
-                    }
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-full"
-                      aria-labelledby={optimizationLabelId}
-                    >
-                      <SelectValue placeholder="Select optimization" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {optimizations.map((item) => (
-                        <SelectItem key={item.name} value={item.name}>
-                          {item.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label id={contrastLabelId}>Contrast</Label>
-                  <Select
-                    value={contrast}
-                    onValueChange={(value) =>
-                      setContrast(
-                        isContrastMetric(value) ? value : contrastOptions[0],
-                      )
-                    }
-                  >
-                    <SelectTrigger
-                      size="sm"
-                      className="w-full"
-                      aria-labelledby={contrastLabelId}
-                    >
-                      <SelectValue placeholder="Select contrast" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {contrastOptions.map((item) => (
-                        <SelectItem key={item} value={item}>
-                          {item}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </SidebarGroupContent>
-            </SidebarGroup>
-            <SidebarGroup>
-              <SidebarGroupLabel>Scales</SidebarGroupLabel>
-              <SidebarGroupContent className="-mx-4 space-y-0 divide-y divide-border">
-                {scaleOrder.map((scaleId) => (
-                  <ScaleEditorCard key={scaleId} scaleId={scaleId} />
-                ))}
-                <div className="px-4 py-3">
-                  <Button
-                    variant="outline"
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupContent className="mt-0">
+              <div className="space-y-2">
+                <Label htmlFor={paletteNameId}>Palette name</Label>
+                <Input
+                  id={paletteNameId}
+                  value={paletteName}
+                  onChange={(event) => setPaletteName(event.target.value)}
+                  placeholder="Palette name"
+                />
+              </div>
+              {lastSavedAt?.paletteId === paletteId ? (
+                <p className="text-xs text-muted-foreground">Saved just now.</p>
+              ) : null}
+              {hasInvalidKeys ? (
+                <p className="text-xs text-destructive">
+                  Fix invalid keys before saving.
+                </p>
+              ) : null}
+              <div className="space-y-2">
+                <Label id={outputSpaceLabelId}>Output space</Label>
+                <Select
+                  value={outputSpace}
+                  onValueChange={(value) =>
+                    setOutputSpace((value as OutputSpace) ?? 'auto')
+                  }
+                >
+                  <SelectTrigger
                     size="sm"
                     className="w-full"
-                    onClick={addScale}
+                    aria-labelledby={outputSpaceLabelId}
                   >
-                    <Plus className="size-4" />
-                    Add scale
-                  </Button>
-                </div>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          </SidebarContent>
-        </Sidebar>
+                    <SelectValue>
+                      {outputSpaceOptions.find(
+                        (item) => item.value === outputSpace,
+                      )?.label ?? 'Auto (match key)'}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {outputSpaceOptions.map((item) => (
+                      <SelectItem
+                        key={item.value}
+                        value={item.value}
+                        label={item.label}
+                      >
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </SidebarGroupContent>
+          </SidebarGroup>
+          <SidebarGroup>
+            <SidebarGroupContent className="mt-0">
+              <div className="space-y-2">
+                <Label id={optimizationLabelId}>Optimization</Label>
+                <Select
+                  value={optimization}
+                  onValueChange={(value) =>
+                    setOptimization(
+                      value ?? optimizations[0]?.name ?? 'Universal',
+                    )
+                  }
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full"
+                    aria-labelledby={optimizationLabelId}
+                  >
+                    <SelectValue placeholder="Select optimization" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {optimizations.map((item) => (
+                      <SelectItem key={item.name} value={item.name}>
+                        {item.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label id={contrastLabelId}>Contrast</Label>
+                <Select
+                  value={contrast}
+                  onValueChange={(value) =>
+                    setContrast(
+                      isContrastMetric(value) ? value : contrastOptions[0],
+                    )
+                  }
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="w-full"
+                    aria-labelledby={contrastLabelId}
+                  >
+                    <SelectValue placeholder="Select contrast" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {contrastOptions.map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {item}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </SidebarGroupContent>
+          </SidebarGroup>
+          <SidebarGroup>
+            <SidebarGroupContent className="-mx-4 mt-0 space-y-0 divide-y divide-border">
+              {scaleOrder.map((scaleId) => (
+                <ScaleEditorCard key={scaleId} scaleId={scaleId} />
+              ))}
+              <div className="px-4 py-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={addScale}
+                >
+                  <Plus className="size-4" />
+                  Add scale
+                </Button>
+              </div>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
       }
     >
       <div className="flex h-full flex-col">
-        <section className="border-b border-border bg-card px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground">Reference</p>
-              <h2 className="text-balance text-sm font-semibold">
-                Tonal categories
-              </h2>
-            </div>
-            <a
-              href="https://medium.com/user-experience-design-1/the-universal-color-palette-9826deb94f7"
-              target="_blank"
-              rel="noreferrer"
-              title="Open Kevin Muldoon’s Universal Color Palette article"
-              aria-label="Open Kevin Muldoon’s Universal Color Palette article"
-              className="text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <ExternalLink className="size-4" />
-            </a>
-          </div>
-          <div className="mt-4">
-            <TonalGuide />
-          </div>
-        </section>
         <div className="divide-y divide-border">
           {scaleOrder.map((scaleId) => (
             <ScalePreviewCard
