@@ -1,87 +1,30 @@
-# Tonal Category Mapping
+# Mise en Mode token matrix
 
-## Mise en Mode ↔ Tonal Categories
+Use these assignments as starting points for Mise en Mode consumers. The [palette model](../../.agents/skills/tonal-foundry/references/model.md#tonal-categories) defines the tonal categories. Choose weights from the generated scale and check the contrast of each foreground against its actual background in each mode.
 
-Purpose category mapping (recommended):
+| Consumer token             | Light weight | Dark weight |
+| -------------------------- | ------------ | ----------- |
+| `surface.page`             | 075          | 950         |
+| `surface.chrome`           | 075          | 900         |
+| `surface.content`          | 050          | 800         |
+| `surface.raised`           | 025          | 900         |
+| `surface.overlay`          | 000          | 999         |
+| `control.bg`               | 025 or 050   | 850–900     |
+| `control.border`           | 150–200      | 800–850     |
+| `control.focusRing`        | 450–550      | 450–550     |
+| `action.primary.bg`        | 550          | 550         |
+| `action.primary.hover`     | 600          | 600         |
+| `action.primary.pressed`   | 650          | 650         |
+| `action.secondary.bg`      | 450          | 450         |
+| `action.secondary.hover`   | 500          | 500         |
+| `action.secondary.pressed` | 550          | 550         |
+| `text.primary`             | 900          | 050         |
+| `text.secondary`           | 650–700      | 300         |
+| `text.muted`               | 600          | 350–400     |
+| `border.default`           | 150          | 850         |
+| `border.subtle`            | 100          | 800         |
 
-- Surface (containers, overlays): Highlights in light mode (000/025/050) → Shadows in dark mode (900/950/999).
-- Action (interactive buttons): Mid Tones for fills (400–600), with text in Highlights on dark fills.
-- Control (form inputs/selects): Treat as surfaces (Highlights/Shadow surfaces), with borders in 1/4 Tones and focus rings in Mid Tones.
-- Text & Icons: 3/4 Tones + Shadows in light mode (650–900), Highlights in dark mode (025–050).
-- Borders & Dividers: 1/4 Tones only (100–350) in light mode; nearest step above base surface in dark mode (typically 800–850).
-
-## Token Matrix (Aligned to 22‑Step Weights)
-
-Use these weight assignments as a starting matrix; adjust per product needs while staying in-category.
-
-### Light Mode (Highlights / Mid / 3⁄4)
-
-Surface
-
-- surface.page: 075
-- surface.chrome (topbar/sidebar): 075
-- surface.content: 050
-- surface.raised: 025
-- surface.overlay: 000
-
-Controls (surface‑based)
-
-- control.bg: 025 (or 050 if you want more weight)
-- control.border: 150–200
-- control.focusRing: 450–550
-
-Actions
-
-- action.primary.bg: 550
-- action.primary.hover: 600
-- action.primary.pressed: 650
-- action.secondary.bg: 450
-- action.secondary.hover: 500
-- action.secondary.pressed: 550
-
-Text & Icons
-
-- text.primary: 900
-- text.secondary: 650–700
-- text.muted: 600
-
-Dividers
-
-- border.default: 150
-- border.subtle: 100
-
-### Dark Mode (Shadows / Mid / Highlights)
-
-Surface
-
-- surface.page: 950
-- surface.chrome (topbar/sidebar): 900
-- surface.content: 800
-- surface.raised: 900
-- surface.overlay: 999
-
-Controls (surface‑based)
-
-- control.bg: 900–850
-- control.border: 850–800
-- control.focusRing: 450–550
-
-Actions
-
-- action.primary.bg: 550 (in semantic scale)
-- action.primary.hover: 600
-- action.primary.pressed: 650
-- action.secondary.bg: 450
-- action.secondary.hover: 500
-- action.secondary.pressed: 550
-
-Text & Icons
-
-- text.primary: 050
-- text.secondary: 300
-- text.muted: 350–400
-
-Dividers
-
-- border.default: 850
-- border.subtle: 800
+- Surfaces use Highlights in light mode. In dark mode, page and overlay use Shadows. Chrome, content, raised surfaces, and control backgrounds use 3/4 Tones.
+- Light borders and dividers use 1/4 Tones. Dark borders and dividers use 3/4 Tones. Focus rings use Mid Tones in both modes.
+- Action fills use Mid Tones except for the primary pressed state. Its move from 600 to 650 carries it into 3/4 Tones. Try a Highlight foreground on a dark fill and verify the pair.
+- Light primary and secondary text use 3/4 Tones. Muted text uses a Mid Tone. In dark mode, primary text uses a Highlight, secondary text uses a 1/4 Tone, and muted text spans the 1/4 Tone and Mid Tone boundary.
