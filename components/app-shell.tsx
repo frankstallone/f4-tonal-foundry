@@ -4,6 +4,7 @@ import { useId, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import { BookOpenIcon, PanelLeftIcon, XIcon } from 'lucide-react'
 
+import { ThemeToggle } from '@/components/theme-toggle'
 import { TonalGuide } from '@/components/tonal-guide'
 import { Button } from '@/components/ui/button'
 import {
@@ -52,9 +53,9 @@ export function AppShell({ title, actions, sidebar, children }: AppShellProps) {
 
   const guideTrigger = (
     <Button
-      variant="ghost"
+      variant="outline"
       size="sm"
-      className="w-full justify-start"
+      className="h-auto min-h-8 min-w-0 flex-1 justify-start text-start whitespace-normal"
       aria-expanded={guideOpen}
       aria-controls={guideId}
       onClick={() => setGuideOpen((open) => !open)}
@@ -85,7 +86,10 @@ export function AppShell({ title, actions, sidebar, children }: AppShellProps) {
             </p>
           </SidebarHeader>
           {sidebar}
-          <SidebarFooter>{guideTrigger}</SidebarFooter>
+          <SidebarFooter>
+            {guideTrigger}
+            <ThemeToggle />
+          </SidebarFooter>
         </CollapsibleContent>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
@@ -145,6 +149,7 @@ export function AppShell({ title, actions, sidebar, children }: AppShellProps) {
                   {sidebar}
                   <SidebarFooter>
                     <Dialog.Close render={guideTrigger} />
+                    <ThemeToggle />
                   </SidebarFooter>
                 </Dialog.Popup>
               </Dialog.Portal>

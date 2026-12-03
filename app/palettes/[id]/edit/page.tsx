@@ -26,7 +26,6 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { AppShell } from '@/components/app-shell'
-import { ThemeToggle } from '@/components/theme-toggle'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -723,7 +722,6 @@ export default function CreatePage() {
       title="Edit palette"
       actions={
         <>
-          <ThemeToggle />
           <Button variant="outline" size="sm" onClick={handleCancel}>
             Cancel
           </Button>

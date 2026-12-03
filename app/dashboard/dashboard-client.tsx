@@ -28,7 +28,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { AppShell } from '@/components/app-shell'
-import { ThemeToggle } from '@/components/theme-toggle'
 import {
   SidebarContent,
   SidebarGroup,
@@ -269,7 +268,6 @@ export default function DashboardClient() {
       title="Dashboard"
       actions={
         <>
-          <ThemeToggle />
           <Button variant="outline" size="sm" onClick={handleEditPalette}>
             Edit palette
           </Button>
