@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   isEditorReady,
+  loadPalettes,
   parsePaletteRouteId,
   resolveEditorPalette,
   seedPalette,
@@ -61,7 +62,23 @@ describe('resolveEditorPalette', () => {
     expect(resolveEditorPalette(2, [palette(1), stored], staged)).toBe(stored)
   })
 
-  it('preserves a same-ID staged Share draft', () => {
+  it('saves a same-ID staged Share draft alongside the stored palette', ({
+    onTestFinished,
+  }) => {
+    const original = palette(1)
+    const storage = new Map([
+      ['tonalfoundry:palettes', JSON.stringify([original])],
+    ])
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => storage.set(key, value),
+      },
+    })
+    onTestFinished(() => {
+      vi.unstubAllGlobals()
+    })
+
     const staged = palette(3, {
       name: 'Shared',
       outputSpace: 'p3',
@@ -70,13 +87,11 @@ describe('resolveEditorPalette', () => {
         { index: 1, semantic: 'primary', keys: ['#3366ff'] },
       ],
     })
-    const original = JSON.stringify(palette(1))
-    const resolved = resolveEditorPalette(3, [palette(1)], staged)
-    const saved = upsertPalette(resolved, [palette(1)])
-
+    const resolved = resolveEditorPalette(3, loadPalettes(), staged)
     expect(resolved).toBe(staged)
-    expect(saved.find((item) => item.id === 3)).toEqual(staged)
-    expect(JSON.stringify(saved.find((item) => item.id === 1))).toBe(original)
+
+    upsertPalette(resolved)
+    expect(loadPalettes()).toEqual([original, staged])
   })
 
   it('ignores a stale draft and creates a route-scoped fallback', () => {

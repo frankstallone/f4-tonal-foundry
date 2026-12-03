@@ -4,7 +4,7 @@ import { targets } from '../constants'
 import { secondaryGolden, weightContract } from './fixtures/scale-goldens'
 
 const paletteSeed = [
-  { index: 1, semantic: 'primary', keys: ['oklch(52.95% 0.1609 244.63)'] },
+  { index: 9, semantic: 'primary', keys: ['oklch(52.95% 0.1609 244.63)'] },
   { index: 2, semantic: 'secondary', keys: ['#867356', '#3a2f1e', '#cec6b9'] },
   { index: 3, semantic: 'positive', keys: ['#007c00'] },
   { index: 4, semantic: 'negative', keys: ['#d80000'] },
@@ -19,17 +19,27 @@ const paletteSeed = [
 ]
 
 describe('buildPalette', () => {
-  it('builds all scales from seed data', () => {
-    const palette = buildPalette(paletteSeed)
+  it('preserves seed order, scale IDs, and the requested destination space', () => {
+    const expectedOrder = paletteSeed.map(({ index, semantic }) => [
+      index,
+      semantic,
+    ])
+    const palette = buildPalette(paletteSeed, { destinationSpace: 'srgb' })
 
-    expect(palette.values).toHaveLength(paletteSeed.length)
+    expect(palette.values.map(({ id, semantic }) => [id, semantic])).toEqual(
+      expectedOrder,
+    )
     palette.values.forEach((scale) => {
+      expect(scale.destinationSpace).toBe('srgb')
       expect(scale.swatches).toHaveLength(targets.length)
       expect(scale.swatches.map((swatch) => swatch.weight)).toEqual(
         weightContract,
       )
     })
 
+    expect(palette.values[0].swatches[0].value.destination).toBe(
+      'rgb(100% 100% 100%)',
+    )
     const secondary = palette.values.find(
       (scale) => scale.semantic === secondaryGolden.semantic,
     )

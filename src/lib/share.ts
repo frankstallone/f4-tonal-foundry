@@ -26,11 +26,13 @@ export type ExportPayload = {
   scales: ExportScale[]
 }
 
+type DtcgComponent = number | 'none'
+
 export type DtcgColorToken = {
   $type: 'color'
   $value: {
     colorSpace: 'oklch'
-    components: [number, number, number]
+    components: [DtcgComponent, DtcgComponent, DtcgComponent]
     alpha?: number
   }
   $extensions?: {
@@ -116,6 +118,12 @@ export const buildExportPayload = (
   }
 }
 
+const toDtcgComponent = (coordinate: number): DtcgComponent => {
+  // Color.js can represent an explicit CSS "none" as a boxed NaN.
+  const value = Number(coordinate)
+  return Number.isFinite(value) ? value : 'none'
+}
+
 export const buildDtcgTokens = (name: string, scales: Scale[]): DtcgTokens => {
   const paletteKey = name.trim() || 'palette'
   const color =
@@ -132,12 +140,16 @@ export const buildDtcgTokens = (name: string, scales: Scale[]): DtcgTokens => {
     scale.swatches.forEach((swatch) => {
       const colorValue = toColor(swatch.color)
       const oklch = colorValue.to('oklch')
-      const [l, c, h] = oklch.coords as [number, number, number]
+      const [lightness, chroma, hue] = oklch.coords
       scaleTokens[swatch.weight] = {
         $type: 'color',
         $value: {
           colorSpace: 'oklch',
-          components: [l, c, h],
+          components: [
+            toDtcgComponent(Math.min(1, Math.max(0, lightness))),
+            toDtcgComponent(chroma),
+            toDtcgComponent(hue),
+          ],
           alpha: typeof oklch.alpha === 'number' ? oklch.alpha : 1,
         },
         $extensions: {

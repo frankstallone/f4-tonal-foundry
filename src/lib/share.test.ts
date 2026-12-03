@@ -39,8 +39,8 @@ const restoreAmbient = (snapshot: AmbientSnapshot) => {
   })
 }
 
-const makeScale = (semantic: string) => {
-  const scale = buildScale({ id: 1, semantic, keys: ['#3366ff'] })
+const makeScale = (semantic: string, key = '#3366ff') => {
+  const scale = buildScale({ id: 1, semantic, keys: [key] })
   const anchor = scale.swatches.find((swatch) => swatch.isAnchor)
   if (!anchor) throw new Error('Missing fixture anchor')
   return { ...scale, swatches: [anchor] }
@@ -91,10 +91,32 @@ describe('buildDtcgTokens', () => {
     ).toContain(name)
   })
 
+  it('serializes missing endpoint hues in a full scale', () => {
+    const scale = buildScale({ id: 1, semantic: 'primary', keys: ['#3366ff'] })
+    const tokens = buildDtcgTokens('Prism', [scale])
+    const swatches = JSON.parse(JSON.stringify(tokens)).color.Prism.primary
+
+    expect(swatches['999'].$value.components).toEqual([0, 0, 'none'])
+    expect(swatches['000'].$value.components).toEqual([
+      1,
+      expect.closeTo(0, 12),
+      'none',
+    ])
+    expect(swatches['500'].$value.components[2]).toBeCloseTo(265.28, 2)
+  })
+
+  it('preserves explicitly missing OKLCH components in JSON', () => {
+    const scale = makeScale('neutral', 'oklch(50% none none)')
+    const tokens = buildDtcgTokens('Prism', [scale])
+    const swatches = JSON.parse(JSON.stringify(tokens)).color.Prism.neutral
+
+    expect(swatches['600'].$value.components).toEqual([0.5, 'none', 'none'])
+  })
+
   it('keeps the ordinary JSON contract and distinct Scale groups', () => {
     const tokens = buildDtcgTokens('Prism', [
       makeScale('primary'),
-      makeScale('secondary'),
+      makeScale('secondary', '#867356'),
     ])
 
     expect(JSON.parse(JSON.stringify(tokens))).toEqual({
@@ -122,13 +144,13 @@ describe('buildDtcgTokens', () => {
               $value: {
                 colorSpace: 'oklch',
                 components: [
-                  0.5725937358706883, 0.2337523292587603, 265.2835592281915,
+                  0.5657577786586568, 0.0482236064325899, 78.04336588596732,
                 ],
                 alpha: 1,
               },
               $extensions: {
-                hex: '#3366ff',
-                css: 'oklch(57.259% 0.23375 265.28)',
+                hex: '#867356',
+                css: 'oklch(56.576% 0.04822 78.043)',
               },
             },
           },
