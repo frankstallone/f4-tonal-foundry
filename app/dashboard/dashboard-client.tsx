@@ -434,15 +434,13 @@ export default function DashboardClient() {
         <div className="divide-y divide-border">
           {palette.values.map((scale) => (
             <section key={scale.id} className="bg-card px-6 py-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">
-                    {scale.destinationSpace.toUpperCase()} output
-                  </p>
-                  <h3 className="text-balance text-sm font-semibold capitalize">
-                    {scale.semantic}
-                  </h3>
-                </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <h3 className="min-w-0 text-balance text-sm font-semibold wrap-anywhere capitalize">
+                  {scale.semantic}
+                </h3>
+                <p className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
+                  {scale.destinationSpace.toUpperCase()} output
+                </p>
               </div>
               <div className="mt-4 grid grid-cols-swatch gap-2">
                 {scale.swatches.map((swatch, idx) => {
