@@ -313,8 +313,7 @@ export default function DashboardClient() {
       sidebar={
         <SidebarContent>
           <SidebarGroup>
-            <SidebarGroupLabel>View options</SidebarGroupLabel>
-            <SidebarGroupContent>
+            <SidebarGroupContent className="mt-0">
               <div className="space-y-2">
                 <Label id={optimizationLabelId}>Optimization</Label>
                 <Select
