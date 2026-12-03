@@ -15,6 +15,18 @@ import { Sidebar, SidebarHeader } from '@/components/ui/sidebar'
 const appName = 'Tonal Foundry'
 const desktopSidebarQuery = '(min-width: 48rem)'
 
+function SidebarBrand() {
+  return (
+    <span className="flex items-center gap-2.5 text-lg font-semibold">
+      <span
+        aria-hidden="true"
+        className="size-6 shrink-0 bg-current mask-[url('/tone-gauge.svg')] mask-contain mask-center mask-no-repeat"
+      />
+      {appName}
+    </span>
+  )
+}
+
 function subscribeToSidebarBreakpoint(onChange: () => void) {
   const media = window.matchMedia(desktopSidebarQuery)
   media.addEventListener('change', onChange)
@@ -51,7 +63,9 @@ export function AppShell({ title, actions, sidebar, children }: AppShellProps) {
           aria-label={appName}
         >
           <SidebarHeader>
-            <p className="text-lg font-semibold">{appName}</p>
+            <p>
+              <SidebarBrand />
+            </p>
           </SidebarHeader>
           {sidebar}
         </CollapsibleContent>
@@ -94,8 +108,8 @@ export function AppShell({ title, actions, sidebar, children }: AppShellProps) {
                   }
                 >
                   <SidebarHeader>
-                    <Dialog.Title className="text-balance text-lg font-semibold">
-                      {appName}
+                    <Dialog.Title>
+                      <SidebarBrand />
                     </Dialog.Title>
                     <Dialog.Close
                       render={
