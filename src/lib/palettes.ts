@@ -77,71 +77,83 @@ export const isEditorReady = (
 
 const getDefaultPalettes = (): PaletteRecord[] => [seedPalette]
 
+// Reading legacy data is side-effect free. Its first mutation migrates it under
+// the same lock as every other collection write.
+const readPalettes = (): PaletteRecord[] => {
+  const raw =
+    window.localStorage.getItem(storageKey) ??
+    window.localStorage.getItem(legacyStorageKey)
+  if (raw === null) return getDefaultPalettes()
+  const parsed: PaletteRecord[] = JSON.parse(raw)
+  if (!Array.isArray(parsed)) throw new Error('Invalid palette library')
+  return parsed.length ? parsed.map(normalizePalette) : getDefaultPalettes()
+}
+
 export const loadPalettes = (): PaletteRecord[] => {
   if (typeof window === 'undefined') return getDefaultPalettes()
   try {
-    const raw = window.localStorage.getItem(storageKey)
-    const fallback = raw ?? window.localStorage.getItem(legacyStorageKey)
-    if (!fallback) return getDefaultPalettes()
-    const parsed = JSON.parse(fallback) as PaletteRecord[]
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return getDefaultPalettes()
-    }
-    const normalized = parsed.map(normalizePalette)
-    if (!raw) {
-      savePalettes(normalized)
-    }
-    return normalized
+    return readPalettes()
   } catch {
     return getDefaultPalettes()
   }
 }
 
-export const savePalettes = (palettes: PaletteRecord[]) => {
-  if (typeof window === 'undefined') return
-  window.localStorage.setItem(storageKey, JSON.stringify(palettes))
-}
-
-export const upsertPalette = (
-  palette: PaletteRecord,
-  palettes?: PaletteRecord[],
-) => {
-  const normalized = normalizePalette(palette)
-  const next = palettes ? [...palettes] : loadPalettes()
-  const index = next.findIndex((item) => item.id === normalized.id)
-  if (index >= 0) {
-    next[index] = normalized
-  } else {
-    next.push(normalized)
+const withLibraryLock = async <T>(operation: () => T): Promise<T> => {
+  if (typeof window === 'undefined' || !navigator.locks) {
+    throw new Error(
+      'Palette changes require a browser with Web Locks on HTTPS or localhost.',
+    )
   }
-  savePalettes(next)
-  return next
+  return navigator.locks.request(storageKey, operation)
 }
 
-export const deletePalette = (id: number, palettes?: PaletteRecord[]) => {
-  const next = (palettes ? [...palettes] : loadPalettes()).filter(
-    (palette) => palette.id !== id,
-  )
-  savePalettes(next.length ? next : getDefaultPalettes())
-  return next
-}
-
-export const createPaletteRecord = (
-  palettes: PaletteRecord[],
-): PaletteRecord => {
-  const nextId = palettes.length
-    ? palettes.reduce((max, palette) => Math.max(max, palette.id), -Infinity) +
-      1
-    : 1
-  return normalizePalette({
-    id: nextId,
-    name: `New Palette ${nextId}`,
-    seed: [
-      {
-        index: 1,
-        semantic: 'Scale 1',
-        keys: ['#6366f1'],
-      },
-    ],
+const updatePalettes = (update: (stored: PaletteRecord[]) => PaletteRecord[]) =>
+  withLibraryLock(() => {
+    const next = update(readPalettes())
+    window.localStorage.setItem(
+      storageKey,
+      JSON.stringify(next.length ? next : getDefaultPalettes()),
+    )
+    return next
   })
-}
+
+export const upsertPalette = (palette: PaletteRecord) =>
+  updatePalettes((stored) => {
+    const record = normalizePalette(palette)
+    const index = stored.findIndex((item) => item.id === record.id)
+    if (index === -1) stored.push(record)
+    else stored[index] = record
+    return stored
+  })
+
+export const deletePalette = (id: number) =>
+  updatePalettes((stored) => stored.filter((palette) => palette.id !== id))
+
+const lastIdKey = 'tonalfoundry:last-palette-id'
+
+export const createPaletteRecord = () =>
+  withLibraryLock((): PaletteRecord => {
+    const lastReserved = window.localStorage.getItem(lastIdKey)
+    const highWater =
+      lastReserved === null ? 0 : parsePaletteRouteId(lastReserved)
+    if (highWater === null) throw new Error('Invalid palette ID counter')
+    const nextId =
+      readPalettes().reduce(
+        (max, palette) => Math.max(max, palette.id),
+        highWater,
+      ) + 1
+    if (!Number.isSafeInteger(nextId)) throw new Error('Palette IDs exhausted')
+    // Abandoned drafts leave gaps. Reusing their IDs could invalidate open links.
+    window.localStorage.setItem(lastIdKey, String(nextId))
+    return normalizePalette({
+      id: nextId,
+      name: `New Palette ${nextId}`,
+      seed: [
+        {
+          index: 1,
+          semantic: 'Scale 1',
+          keys: ['#6366f1'],
+        },
+      ],
+    })
+  })

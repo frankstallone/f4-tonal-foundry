@@ -72,3 +72,18 @@ npm run format
 
 Palette data is stored in the browser using localStorage under the
 `tonalfoundry:palettes` key (with legacy migration from `prismcolor:palettes`).
+
+Create reserves a numeric ID before opening the editor. Cancelled drafts can
+leave gaps. Creating, saving and deleting use an origin-wide Web Lock (HTTPS or
+localhost). Each save reads the current collection under that lock. If two tabs
+edit the same palette, the last completed save wins. Legacy collections move to
+the current key on the next save or delete.
+
+With the app running, run the two-tab regression with an installed Chrome and
+Playwright Core:
+
+```sh
+node qa/two-tab-palettes.mjs http://localhost:3000
+```
+
+Set `PLAYWRIGHT_CORE` to an external Playwright Core `index.mjs` if needed.

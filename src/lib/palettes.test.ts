@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createPaletteRecord,
+  deletePalette,
   isEditorReady,
   loadPalettes,
   parsePaletteRouteId,
@@ -27,18 +28,58 @@ const palette = (
   ...overrides,
 })
 
+const storageKey = 'tonalfoundry:palettes'
+let storage: Map<string, string>
+
+beforeEach(() => {
+  storage = new Map()
+  vi.stubGlobal('window', {
+    localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    },
+  })
+  // Model exclusive requests by name; the two-tab browser test uses real Web Locks.
+  const queues = new Map<string, Promise<unknown>>()
+  vi.stubGlobal('navigator', {
+    locks: {
+      request: (name: string, operation: () => unknown) => {
+        const result = (queues.get(name) ?? Promise.resolve()).then(operation)
+        queues.set(
+          name,
+          result.catch(() => {}),
+        )
+        return result
+      },
+    },
+  })
+})
+afterEach(() => vi.unstubAllGlobals())
+
 describe('createPaletteRecord', () => {
-  it('starts an empty library at ID 1', () => {
-    expect(createPaletteRecord([]).id).toBe(1)
+  it('reserves distinct IDs for simultaneous drafts without saving either', async () => {
+    const drafts = await Promise.all([
+      createPaletteRecord(),
+      createPaletteRecord(),
+    ])
+    expect(drafts.map((draft) => draft.id)).toEqual([2, 3])
+    expect(loadPalettes()).toEqual([seedPalette])
   })
 
-  it('allocates an ID above the maximum in a large, unsorted library', () => {
+  it('allocates above the maximum in a large, unsorted saved library', async () => {
     const size = 150_000
-    const records = Array.from({ length: size }, (_, index) => ({
-      ...seedPalette,
-      id: size - index,
-    }))
-    expect(createPaletteRecord(records).id).toBe(size + 1)
+    storage.set(
+      storageKey,
+      JSON.stringify(
+        Array.from({ length: size }, (_, i) => palette(size - i, { seed: [] })),
+      ),
+    )
+    expect((await createPaletteRecord()).id).toBe(size + 1)
+  })
+
+  it('refuses to allocate an unroutable ID after the maximum safe integer', async () => {
+    storage.set(storageKey, JSON.stringify([palette(Number.MAX_SAFE_INTEGER)]))
+    await expect(createPaletteRecord()).rejects.toThrow()
   })
 })
 
@@ -78,22 +119,9 @@ describe('resolveEditorPalette', () => {
     expect(resolveEditorPalette(2, [palette(1), stored], staged)).toBe(stored)
   })
 
-  it('saves a same-ID staged Share draft alongside the stored palette', ({
-    onTestFinished,
-  }) => {
+  it('saves a same-ID staged Share draft alongside the stored palette', async () => {
     const original = palette(1)
-    const storage = new Map([
-      ['tonalfoundry:palettes', JSON.stringify([original])],
-    ])
-    vi.stubGlobal('window', {
-      localStorage: {
-        getItem: (key: string) => storage.get(key) ?? null,
-        setItem: (key: string, value: string) => storage.set(key, value),
-      },
-    })
-    onTestFinished(() => {
-      vi.unstubAllGlobals()
-    })
+    storage.set(storageKey, JSON.stringify([original]))
 
     const staged = palette(3, {
       name: 'Shared',
@@ -106,7 +134,7 @@ describe('resolveEditorPalette', () => {
     const resolved = resolveEditorPalette(3, loadPalettes(), staged)
     expect(resolved).toBe(staged)
 
-    upsertPalette(resolved)
+    await upsertPalette(resolved)
     expect(loadPalettes()).toEqual([original, staged])
   })
 
@@ -135,4 +163,50 @@ describe('isEditorReady', () => {
       expect(isEditorReady(routeId, initializedId, storeId)).toBe(expected)
     },
   )
+})
+
+describe('concurrent palette writes', () => {
+  it('preserves a distinct save started between reading and replacing the library', async () => {
+    const original = palette(1)
+    const first = palette(2)
+    const second = palette(3)
+    storage.set(storageKey, JSON.stringify([original]))
+    let otherSave: ReturnType<typeof upsertPalette> | undefined
+    vi.spyOn(window.localStorage, 'getItem').mockImplementationOnce((key) => {
+      const snapshot = storage.get(key) ?? null
+      otherSave = upsertPalette(second)
+      return snapshot
+    })
+    await upsertPalette(first)
+    expect(otherSave).toBeDefined()
+    await otherSave
+    expect(loadPalettes()).toEqual([original, first, second])
+  })
+
+  it('preserves an independent save while deleting from a legacy library', async () => {
+    const keep = palette(12)
+    const added = palette(13)
+    storage.set('prismcolor:palettes', JSON.stringify([palette(11), keep]))
+    let otherSave: ReturnType<typeof upsertPalette> | undefined
+    vi.spyOn(window.localStorage, 'getItem').mockImplementationOnce((key) => {
+      const snapshot = storage.get(key) ?? null
+      otherSave = upsertPalette(added)
+      return snapshot
+    })
+    await deletePalette(11)
+    await otherSave
+    expect(loadPalettes()).toEqual([keep, added])
+  })
+
+  it('rejects a write if the latest library cannot be read', async () => {
+    const previous = JSON.stringify([palette(9)])
+    storage.set(storageKey, previous)
+    vi.spyOn(window.localStorage, 'getItem').mockImplementationOnce(() => {
+      throw new Error('Storage unavailable')
+    })
+    await expect(upsertPalette(palette(10))).rejects.toThrow(
+      'Storage unavailable',
+    )
+    expect(storage.get(storageKey)).toBe(previous)
+  })
 })

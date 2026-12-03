@@ -98,22 +98,33 @@ export default function DashboardClient() {
   const [paletteState, setPaletteState] = useState<DashboardState | null>(null)
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    let active = true
+    const timer = window.setTimeout(async () => {
       const stored = loadPalettes()
       const payload = share ? decodeSharePayload(share) : null
       if (payload) {
-        const nextPalette = createPaletteRecord(stored)
-        const sharedPalette = {
-          ...nextPalette,
-          name: payload.name?.trim() || `Shared Palette ${nextPalette.id}`,
-          seed: payload.seed,
-          outputSpace: payload.outputSpace ?? nextPalette.outputSpace,
+        try {
+          const nextPalette = await createPaletteRecord()
+          if (!active) return
+          const sharedPalette = {
+            ...nextPalette,
+            name: payload.name?.trim() || `Shared Palette ${nextPalette.id}`,
+            seed: payload.seed,
+            outputSpace: payload.outputSpace ?? nextPalette.outputSpace,
+          }
+          setPaletteState(() => ({
+            palettes: [sharedPalette, ...stored],
+            selected: generatePreview(sharedPalette),
+          }))
+          return
+        } catch (error) {
+          if (!active) return
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : 'Could not create the shared palette.',
+          )
         }
-        setPaletteState(() => ({
-          palettes: [sharedPalette, ...stored],
-          selected: generatePreview(sharedPalette),
-        }))
-        return
       }
 
       setPaletteState((previous) => {
@@ -127,7 +138,10 @@ export default function DashboardClient() {
         return { palettes: stored, selected: generatePreview(record) }
       })
     }, 0)
-    return () => window.clearTimeout(timer)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
   }, [share, selected])
 
   const selectPalette = useCallback((id: number) => {
@@ -206,10 +220,18 @@ export default function DashboardClient() {
     }
   }
 
-  const handleCreatePalette = () => {
-    const nextPalette = createPaletteRecord(paletteState.palettes)
-    usePaletteEditorStore.getState().stagePalette(nextPalette)
-    router.push(`/palettes/${nextPalette.id}/edit`)
+  const handleCreatePalette = async () => {
+    try {
+      const nextPalette = await createPaletteRecord()
+      usePaletteEditorStore.getState().stagePalette(nextPalette)
+      router.push(`/palettes/${nextPalette.id}/edit`)
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Could not create the palette.',
+      )
+    }
   }
 
   const handleEditPalette = () => {

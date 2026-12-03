@@ -452,7 +452,7 @@ function PaletteActions({
     }
   }
 
-  const handleSavePalette = () => {
+  const handleSavePalette = async () => {
     const state = usePaletteEditorStore.getState()
     if (
       hasInvalidKeys ||
@@ -469,7 +469,14 @@ function PaletteActions({
       outputSpace: state.outputSpace,
     }
 
-    upsertPalette(nextRecord)
+    try {
+      await upsertPalette(nextRecord)
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Could not save the palette.',
+      )
+      return
+    }
     onSaved({ paletteId, timestamp: Date.now() })
     router.push(`/dashboard?selected=${nextRecord.id}`)
   }
@@ -478,8 +485,17 @@ function PaletteActions({
     router.push('/dashboard')
   }
 
-  const handleDeletePalette = () => {
-    deletePalette(paletteId)
+  const handleDeletePalette = async () => {
+    try {
+      await deletePalette(paletteId)
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Could not delete the palette.',
+      )
+      return
+    }
     router.push('/dashboard')
   }
 
