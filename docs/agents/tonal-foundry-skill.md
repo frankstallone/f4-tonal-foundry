@@ -2,9 +2,9 @@
 
 The canonical agent skill for creating and using Tonal Foundry palettes lives in `.agents/skills/tonal-foundry/`.
 
-Use this repo copy as the versioned source of truth. Consumer apps can install it in either location:
+Copy the entire skill directory to a location your agent uses to discover skills:
 
-- Repo-local shared skill: copy `.agents/skills/tonal-foundry` into the consumer repo's `.agents/skills/` directory and commit it.
-- Codex user-global skill: copy `.agents/skills/tonal-foundry` into `${CODEX_HOME:-$HOME/.codex}/skills/` to make it available across repos on one machine.
+- For a project installation, use the consumer repo’s skills directory and commit the copy. For agents that discover `.agents/skills/`, the installed path is `.agents/skills/tonal-foundry/`.
+- For a user installation, use your agent’s user-level skills directory. For example, Codex uses `${CODEX_HOME:-$HOME/.codex}/skills/`.
 
-From the consumer repo, invoke `$tonal-foundry` and ask it to identify its loaded `SKILL.md` path and open the linked model, workflow, and examples. Verify that the path is under the chosen installation directory and all three references open from that copy.
+From the consumer repo, ask your agent to use the Tonal Foundry skill and report the path of the `SKILL.md` it loaded. Confirm that the path points to your chosen installation. Ask the agent to open the linked model, workflow, and examples from that copy and report any file it could not read.
