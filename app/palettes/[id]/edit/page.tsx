@@ -926,12 +926,9 @@ export default function CreatePage() {
       <div className="flex h-full flex-col">
         <section className="border-b border-border bg-card px-6 py-4">
           <div className="flex items-center justify-between">
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground">Reference</p>
-              <h2 className="text-balance text-sm font-semibold">
-                Tonal categories
-              </h2>
-            </div>
+            <h2 className="text-balance text-sm font-semibold">
+              Tonal categories
+            </h2>
             <a
               href="https://medium.com/user-experience-design-1/the-universal-color-palette-9826deb94f7"
               target="_blank"
