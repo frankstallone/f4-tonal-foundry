@@ -11,8 +11,8 @@ const metrics = (
   wcag_black: 3,
   apca_white: -80,
   apca_black: 30,
-  lab_d65_l: 50,
-  oklab_l: 0.5,
+  lab_d65_l: 42,
+  oklab_l: 0.63,
   cam16_j: 49,
   hct_t: 52,
   ...overrides,
@@ -66,8 +66,8 @@ describe('resolveSwatchDisplay', () => {
   it('formats each lightness metric with its correct unit', () => {
     const swatch = metrics()
 
-    expect(resolveSwatchDisplay(swatch, 'CIE L* (d65)').label).toBe('L* 50.00')
-    expect(resolveSwatchDisplay(swatch, 'Ok L*').label).toBe('L* 50.00')
+    expect(resolveSwatchDisplay(swatch, 'CIE L* (d65)').label).toBe('L* 42.00')
+    expect(resolveSwatchDisplay(swatch, 'Ok L*').label).toBe('L* 63.00')
     expect(resolveSwatchDisplay(swatch, 'CAM16').label).toBe('J 49.00')
     expect(resolveSwatchDisplay(swatch, 'HCT T%').label).toBe('T% 52.00')
   })
