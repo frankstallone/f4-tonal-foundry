@@ -52,7 +52,6 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
 } from '@/components/ui/sidebar'
 import {
   ColorArea,
@@ -795,8 +794,7 @@ export default function CreatePage() {
       sidebar={
         <SidebarContent>
           <SidebarGroup>
-            <SidebarGroupLabel>Palette options</SidebarGroupLabel>
-            <SidebarGroupContent>
+            <SidebarGroupContent className="mt-0">
               <div className="space-y-2">
                 <Label htmlFor={paletteNameId}>Palette name</Label>
                 <Input
@@ -849,8 +847,7 @@ export default function CreatePage() {
             </SidebarGroupContent>
           </SidebarGroup>
           <SidebarGroup>
-            <SidebarGroupLabel>View options</SidebarGroupLabel>
-            <SidebarGroupContent>
+            <SidebarGroupContent className="mt-0">
               <div className="space-y-2">
                 <Label id={optimizationLabelId}>Optimization</Label>
                 <Select
@@ -906,8 +903,7 @@ export default function CreatePage() {
             </SidebarGroupContent>
           </SidebarGroup>
           <SidebarGroup>
-            <SidebarGroupLabel>Scales</SidebarGroupLabel>
-            <SidebarGroupContent className="-mx-4 space-y-0 divide-y divide-border">
+            <SidebarGroupContent className="-mx-4 mt-0 space-y-0 divide-y divide-border">
               {scaleOrder.map((scaleId) => (
                 <ScaleEditorCard key={scaleId} scaleId={scaleId} />
               ))}
