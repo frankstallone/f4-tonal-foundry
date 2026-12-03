@@ -1,23 +1,12 @@
 import type { Metadata } from 'next'
-import { Geist, Geist_Mono, Roboto } from 'next/font/google'
+import { Roboto } from 'next/font/google'
 
-import { cn } from '@/lib/utils'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 
 import './globals.css'
 
 const roboto = Roboto({ subsets: ['latin'], variable: '--font-sans' })
-
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-})
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-})
 
 export const metadata: Metadata = {
   title: 'Tonal Foundry',
@@ -32,13 +21,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={roboto.variable} suppressHydrationWarning>
-      <body
-        className={cn(
-          geistSans.variable,
-          geistMono.variable,
-          'antialiased text-pretty',
-        )}
-      >
+      <body className="antialiased text-pretty">
         <ThemeProvider>
           <a
             href="#main"

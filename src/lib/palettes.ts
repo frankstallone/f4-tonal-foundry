@@ -130,7 +130,8 @@ export const createPaletteRecord = (
   palettes: PaletteRecord[],
 ): PaletteRecord => {
   const nextId = palettes.length
-    ? Math.max(...palettes.map((palette) => palette.id)) + 1
+    ? palettes.reduce((max, palette) => Math.max(max, palette.id), -Infinity) +
+      1
     : 1
   return normalizePalette({
     id: nextId,

@@ -64,7 +64,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { buildPalette, buildScale, colorToHex } from '@/src/engine'
+import { buildPalette, buildScaleRamp, colorToHex } from '@/src/engine'
 import type { PaletteSeed } from '@/src/engine'
 import {
   deletePalette,
@@ -367,37 +367,29 @@ const ScalePreviewCard = memo(
     outputSpace,
   }: ScalePreviewCardProps) => {
     const scale = usePaletteEditorStore((state) => state.scales[scaleId])
-    const deferredScale = useDeferredValue(scale)
+    // Let the controls paint before generating the first set of swatches.
+    const keys = useDeferredValue(scale?.keys ?? null, null)
+    const swatches = useMemo(() => {
+      if (!keys) return null
+      return buildScaleRamp(normalizeKeys(keys), {
+        destinationSpace: resolveOutputSpace(outputSpace),
+      }).swatches
+    }, [keys, outputSpace])
 
-    const scaleModel = useMemo(() => {
-      if (!deferredScale) return null
-      const keys = normalizeKeys(deferredScale.keys)
-      return buildScale(
-        {
-          id: deferredScale.id,
-          semantic: deferredScale.name,
-          keys,
-        },
-        {
-          destinationSpace: resolveOutputSpace(outputSpace),
-        },
-      )
-    }, [deferredScale, outputSpace])
-
-    if (!scaleModel) return null
+    if (!scale || !swatches) return null
 
     return (
       <section className="bg-card px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-balance text-sm font-semibold capitalize">
-            {scaleModel.semantic}
+            {scale.name}
           </h2>
           <p className="text-xs text-muted-foreground tabular-nums">
-            {scaleModel.swatches.length} swatches
+            {swatches.length} swatches
           </p>
         </div>
         <SwatchGrid
-          swatches={scaleModel.swatches}
+          swatches={swatches}
           contrast={contrast}
           optimizationWeights={optimizationWeights}
         />
@@ -410,12 +402,10 @@ ScalePreviewCard.displayName = 'ScalePreviewCard'
 function PaletteActions({
   paletteId,
   hasInvalidKeys,
-  editorReady,
   onSaved,
 }: {
   paletteId: number
   hasInvalidKeys: boolean
-  editorReady: boolean
   onSaved: (saved: { paletteId: number; timestamp: number }) => void
 }) {
   const router = useRouter()
@@ -611,11 +601,7 @@ function PaletteActions({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <Button
-        size="sm"
-        onClick={handleSavePalette}
-        disabled={hasInvalidKeys || !editorReady}
-      >
+      <Button size="sm" onClick={handleSavePalette} disabled={hasInvalidKeys}>
         Save palette
       </Button>
     </>
@@ -623,10 +609,6 @@ function PaletteActions({
 }
 
 export default function PaletteEditor({ paletteId }: { paletteId: number }) {
-  const paletteName = usePaletteEditorStore((state) => state.paletteName)
-  const setPaletteName = usePaletteEditorStore((state) => state.setPaletteName)
-  const outputSpace = usePaletteEditorStore((state) => state.outputSpace)
-  const setOutputSpace = usePaletteEditorStore((state) => state.setOutputSpace)
   const initializePalette = usePaletteEditorStore(
     (state) => state.initializePalette,
   )
@@ -634,33 +616,10 @@ export default function PaletteEditor({ paletteId }: { paletteId: number }) {
     (state) => state.initializedPaletteId,
   )
   const storePaletteId = usePaletteEditorStore((state) => state.paletteId)
-  const scaleOrder = usePaletteEditorStore((state) => state.scaleOrder)
-  const addScale = usePaletteEditorStore((state) => state.addScale)
-  const paletteNameId = useId()
-  const outputSpaceLabelId = useId()
-  const [lastSavedAt, setLastSavedAt] = useState<{
-    paletteId: number
-    timestamp: number
-  } | null>(null)
-  const preview = usePreviewSettings()
   const editorReady = isEditorReady(
     paletteId,
     initializedPaletteId,
     storePaletteId,
-  )
-
-  const hasInvalidKeys = usePaletteEditorStore(
-    useCallback(
-      (state) =>
-        state.scaleOrder.some((scaleId) => {
-          const scale = state.scales[scaleId]
-          if (!scale) return false
-          return scale.keys.some(
-            (key) => key.trim().length > 0 && !isValidColor(key),
-          )
-        }),
-      [],
-    ),
   )
 
   useEffect(() => {
@@ -675,6 +634,44 @@ export default function PaletteEditor({ paletteId }: { paletteId: number }) {
     initializePalette(paletteId, resolvedPalette)
   }, [initializePalette, paletteId])
 
+  if (!editorReady) {
+    return (
+      <main id="main" tabIndex={-1} className="min-h-dvh bg-background p-6">
+        <p role="status">Loading palette…</p>
+      </main>
+    )
+  }
+  return <ReadyPaletteEditor paletteId={paletteId} />
+}
+
+function ReadyPaletteEditor({ paletteId }: { paletteId: number }) {
+  const paletteName = usePaletteEditorStore((state) => state.paletteName)
+  const setPaletteName = usePaletteEditorStore((state) => state.setPaletteName)
+  const outputSpace = usePaletteEditorStore((state) => state.outputSpace)
+  const setOutputSpace = usePaletteEditorStore((state) => state.setOutputSpace)
+  const scaleOrder = usePaletteEditorStore((state) => state.scaleOrder)
+  const addScale = usePaletteEditorStore((state) => state.addScale)
+  const paletteNameId = useId()
+  const outputSpaceLabelId = useId()
+  const [lastSavedAt, setLastSavedAt] = useState<{
+    paletteId: number
+    timestamp: number
+  } | null>(null)
+  const preview = usePreviewSettings()
+  const hasInvalidKeys = usePaletteEditorStore(
+    useCallback(
+      (state) =>
+        state.scaleOrder.some((scaleId) => {
+          const scale = state.scales[scaleId]
+          if (!scale) return false
+          return scale.keys.some(
+            (key) => key.trim().length > 0 && !isValidColor(key),
+          )
+        }),
+      [],
+    ),
+  )
+
   return (
     <AppShell
       title="Edit palette"
@@ -682,7 +679,6 @@ export default function PaletteEditor({ paletteId }: { paletteId: number }) {
         <PaletteActions
           paletteId={paletteId}
           hasInvalidKeys={hasInvalidKeys}
-          editorReady={editorReady}
           onSaved={setLastSavedAt}
         />
       }

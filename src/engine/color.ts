@@ -20,12 +20,14 @@ export const toColorDTO = (color: Color): ColorDTO => {
 }
 
 export const gamutMap = (color: Color, space: string) => {
-  return color.clone().to(space).toString()
+  return color.to(space).toString()
 }
 
-export const colorToHex = (color: Color) => {
-  return rgbToHex(percentToEightBit(toCoords(gamutMap(color, 'srgb'))))
-}
+export const srgbCssToHex = (value: string) =>
+  rgbToHex(percentToEightBit(toCoords(value)))
+
+export const colorToHex = (color: Color) =>
+  srgbCssToHex(gamutMap(color, 'srgb'))
 
 export const colorToRgbObject = (color: Color) => {
   return rgbObject(percentToEightBit(toCoords(gamutMap(color, 'srgb'))))
