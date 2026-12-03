@@ -7,4 +7,4 @@ Use this repo copy as the versioned source of truth. Consumer apps can install i
 - Repo-local shared skill: copy `.agents/skills/tonal-foundry` into the consumer repo's `.agents/skills/` directory and commit it.
 - Codex user-global skill: copy `.agents/skills/tonal-foundry` into `${CODEX_HOME:-$HOME/.codex}/skills/` to make it available across repos on one machine.
 
-After installation, invoke it as `$tonal-foundry` when teaching humans or agents how to create palettes of named scales, define keys, generate weighted swatches, understand color-space and tonal-category behavior, or map Tonal Foundry primitives into consumer-owned semantic names.
+From the consumer repo, invoke `$tonal-foundry` and ask it to identify its loaded `SKILL.md` path and open the linked model, workflow, and examples. Verify that the path is under the chosen installation directory and all three references open from that copy.
