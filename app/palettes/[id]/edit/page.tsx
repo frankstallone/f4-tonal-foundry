@@ -258,13 +258,6 @@ const KeyRow = memo(
                   }
                 >
                   <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <ColorSwatch
-                        color={pickerColor}
-                        className="size-6 rounded-sm border"
-                      />
-                      <span>Drag to update the key color.</span>
-                    </div>
                     <ColorArea
                       colorSpace="hsb"
                       xChannel="saturation"
