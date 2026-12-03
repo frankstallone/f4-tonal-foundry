@@ -33,7 +33,7 @@ export function PageHeader({ breadcrumbs, title, actions }: PageHeaderProps) {
                 {breadcrumbs.map((crumb, index) => {
                   const isLast = index === breadcrumbs.length - 1
                   return (
-                    <Fragment key={`${crumb.label}-${index}`}>
+                    <Fragment key={crumb.href ?? crumb.label}>
                       <BreadcrumbItem>
                         {crumb.href && !isLast ? (
                           <BreadcrumbLink asChild>

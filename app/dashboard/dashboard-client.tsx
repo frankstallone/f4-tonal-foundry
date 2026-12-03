@@ -1,15 +1,8 @@
 'use client'
 
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ReactElement,
-} from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { AlertTriangle, Anchor, CheckIcon, Key, Lock } from 'lucide-react'
+import { CheckIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,14 +12,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { AppShell } from '@/components/app-shell'
 import {
   SidebarContent,
@@ -37,20 +22,13 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
-import { buildPalette, optimizations } from '@/src/engine'
-import type { Swatch } from '@/src/engine'
+import { buildPalette } from '@/src/engine'
 import {
   createPaletteRecord,
   loadPalettes,
   seedPalette,
   type OutputSpace,
 } from '@/src/lib/palettes'
-import {
-  contrastOptions,
-  isContrastMetric,
-  resolveSwatchDisplay,
-  type ContrastMetric,
-} from '@/src/lib/swatch-display'
 import { usePaletteEditorStore } from '@/src/store/palette-editor-store'
 import {
   buildDtcgTokens,
@@ -59,71 +37,19 @@ import {
   decodeSharePayload,
   encodeSharePayload,
 } from '@/src/lib/share'
-import { cn } from '@/lib/utils'
+import { PreviewControls } from '@/components/preview-controls'
+import { SwatchGrid } from '@/components/swatch-grid'
+import { usePreviewSettings } from '@/components/use-preview-settings'
 
 const resolveOutputSpace = (value?: OutputSpace) =>
   value && value !== 'auto' ? value : undefined
 
-const getSwatchIcons = (swatch: Swatch) => {
-  const icons: Array<{ key: string; node: ReactElement }> = []
-
-  if (swatch.isAnchor) {
-    icons.push({
-      key: 'anchor',
-      node: (
-        <span role="img" aria-label="Anchor color">
-          <Anchor size={12} strokeWidth={1.8} />
-        </span>
-      ),
-    })
-  }
-
-  if (swatch.isKey) {
-    icons.push({
-      key: 'key',
-      node: (
-        <span role="img" aria-label="Key color">
-          <Key size={12} strokeWidth={1.8} />
-        </span>
-      ),
-    })
-  }
-
-  if (swatch.isLock) {
-    icons.push({
-      key: 'lock',
-      node: (
-        <span role="img" aria-label="Locked endpoint">
-          <Lock size={12} strokeWidth={1.8} />
-        </span>
-      ),
-    })
-  }
-
-  if (swatch.isOutOfGamut) {
-    icons.push({
-      key: 'gamut',
-      node: (
-        <span role="img" aria-label="Out of sRGB gamut">
-          <AlertTriangle size={12} strokeWidth={1.8} />
-        </span>
-      ),
-    })
-  }
-
-  return icons
-}
-
 export default function DashboardClient() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const [optimization, setOptimization] = useState(
-    optimizations[0]?.name ?? 'Universal',
-  )
-  const [contrast, setContrast] = useState<ContrastMetric>(contrastOptions[0])
-  const optimizationLabelId = useId()
-  const contrastLabelId = useId()
-  const shareHandledRef = useRef(false)
+  const preview = usePreviewSettings()
+  const share = searchParams.get('share')
+  const selected = searchParams.get('selected')
 
   const [paletteState, setPaletteState] = useState(() => ({
     palettes: [seedPalette],
@@ -140,17 +66,6 @@ export default function DashboardClient() {
       destinationSpace: outputSpace,
     })
   }, [selectedPalette])
-  const optimizationWeights = useMemo(() => {
-    const selected =
-      optimizations.find((item) => item.name === optimization) ??
-      optimizations[0]
-    const map = new Map<number, string | undefined>()
-    selected?.values.forEach((value) => {
-      map.set(value.universalWeight, value.weight)
-    })
-    return map
-  }, [optimization])
-
   const handleCopyShareLink = async () => {
     if (!selectedPalette) return
     const payload = {
@@ -209,47 +124,39 @@ export default function DashboardClient() {
   }
 
   useEffect(() => {
-    const stored = loadPalettes()
-    const shareValue = searchParams.get('share')
-    if (shareValue) {
-      const payload = decodeSharePayload(shareValue)
+    let active = true
+    queueMicrotask(() => {
+      if (!active) return
+      const stored = loadPalettes()
+      const payload = share ? decodeSharePayload(share) : null
       if (payload) {
-        if (!shareHandledRef.current) {
-          shareHandledRef.current = true
-          const nextPalette = createPaletteRecord(stored)
-          const sharedPalette = {
-            ...nextPalette,
-            name: payload.name?.trim() || `Shared Palette ${nextPalette.id}`,
-            seed: payload.seed,
-            outputSpace: payload.outputSpace ?? nextPalette.outputSpace,
-          }
-          queueMicrotask(() => {
-            setPaletteState({
-              palettes: [sharedPalette, ...stored],
-              selectedId: sharedPalette.id,
-            })
-          })
+        const nextPalette = createPaletteRecord(stored)
+        const sharedPalette = {
+          ...nextPalette,
+          name: payload.name?.trim() || `Shared Palette ${nextPalette.id}`,
+          seed: payload.seed,
+          outputSpace: payload.outputSpace ?? nextPalette.outputSpace,
         }
+        setPaletteState({
+          palettes: [sharedPalette, ...stored],
+          selectedId: sharedPalette.id,
+        })
         return
       }
-    }
-    const selectedParam = searchParams.get('selected')
-    const selectedId = selectedParam ? Number(selectedParam) : null
-    queueMicrotask(() => {
-      setPaletteState((prev) => {
-        const resolvedSelectedId =
-          (selectedId &&
-            stored.find((palette) => palette.id === selectedId)?.id) ??
+
+      setPaletteState((prev) => ({
+        palettes: stored,
+        selectedId:
+          stored.find((palette) => palette.id === Number(selected))?.id ??
           stored.find((palette) => palette.id === prev.selectedId)?.id ??
           stored[0]?.id ??
-          seedPalette.id
-        return {
-          palettes: stored,
-          selectedId: resolvedSelectedId,
-        }
-      })
+          seedPalette.id,
+      }))
     })
-  }, [searchParams])
+    return () => {
+      active = false
+    }
+  }, [share, selected])
 
   const handleCreatePalette = () => {
     const nextPalette = createPaletteRecord(paletteState.palettes)
@@ -301,62 +208,7 @@ export default function DashboardClient() {
       }
       sidebar={
         <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupContent className="mt-0">
-              <div className="space-y-2">
-                <Label id={optimizationLabelId}>Optimization</Label>
-                <Select
-                  value={optimization}
-                  onValueChange={(value) =>
-                    setOptimization(
-                      value ?? optimizations[0]?.name ?? 'Universal',
-                    )
-                  }
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-full"
-                    aria-labelledby={optimizationLabelId}
-                  >
-                    <SelectValue placeholder="Select optimization" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {optimizations.map((item) => (
-                      <SelectItem key={item.name} value={item.name}>
-                        {item.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label id={contrastLabelId}>Contrast</Label>
-                <Select
-                  value={contrast}
-                  onValueChange={(value) =>
-                    setContrast(
-                      isContrastMetric(value) ? value : contrastOptions[0],
-                    )
-                  }
-                >
-                  <SelectTrigger
-                    size="sm"
-                    className="w-full"
-                    aria-labelledby={contrastLabelId}
-                  >
-                    <SelectValue placeholder="Select contrast" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {contrastOptions.map((item) => (
-                      <SelectItem key={item} value={item}>
-                        {item}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          <PreviewControls {...preview} />
           <SidebarGroup>
             <SidebarGroupLabel>Palettes</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -407,52 +259,11 @@ export default function DashboardClient() {
                   {scale.destinationSpace.toUpperCase()} output
                 </p>
               </div>
-              <div className="mt-4 grid grid-cols-swatch gap-y-2">
-                {scale.swatches.map((swatch, idx) => {
-                  const weightLabel = optimizationWeights.get(
-                    Number(swatch.weight),
-                  )
-                  const isDisabled = !weightLabel
-                  const presentation = resolveSwatchDisplay(swatch, contrast)
-                  return (
-                    <div
-                      key={`${scale.id}-${idx}`}
-                      className="flex flex-col items-center gap-2 text-xs font-medium tabular-nums"
-                    >
-                      <span className="text-muted-foreground">
-                        {weightLabel ?? '—'}
-                      </span>
-                      <div
-                        className={cn(
-                          'flex h-16 w-full flex-col justify-between px-2 py-1 text-2xs',
-                          isDisabled &&
-                            'border border-dashed bg-muted text-muted-foreground opacity-80',
-                        )}
-                        style={{
-                          background: isDisabled
-                            ? undefined
-                            : swatch.value.destination,
-                          color: isDisabled
-                            ? undefined
-                            : presentation.foreground,
-                        }}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-1">
-                            {getSwatchIcons(swatch).map((item) => (
-                              <span key={item.key}>{item.node}</span>
-                            ))}
-                          </div>
-                          <span>{swatch.weight}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span>{presentation.label}</span>
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+              <SwatchGrid
+                swatches={scale.swatches}
+                contrast={preview.contrast}
+                optimizationWeights={preview.optimizationWeights}
+              />
             </section>
           ))}
         </div>

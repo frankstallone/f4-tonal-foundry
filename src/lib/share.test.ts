@@ -60,25 +60,23 @@ const exportWithAmbientGuard = (paletteName: string, scaleName: string) => {
 
   if (!tokens || !after) throw new Error('DTCG export did not complete')
   expect(after).toEqual(before)
-  return tokens
+  return { tokens, json: JSON.stringify(tokens) }
 }
 
 describe('buildDtcgTokens', () => {
   it.each(inheritedNames)('treats %s as an inert Palette name', (name) => {
-    const tokens = exportWithAmbientGuard(name, 'primary')
+    const { tokens, json } = exportWithAmbientGuard(name, 'primary')
 
     expect(Object.getPrototypeOf(tokens.color)).toBeNull()
     expect(Object.hasOwn(tokens.color, name)).toBe(true)
     expect(Object.getPrototypeOf(tokens.color[name])).toBeNull()
     expect(Object.hasOwn(tokens.color[name], 'primary')).toBe(true)
     expect(Object.getPrototypeOf(tokens.color[name].primary)).toBeNull()
-    expect(Object.keys(JSON.parse(JSON.stringify(tokens)).color)).toContain(
-      name,
-    )
+    expect(Object.keys(JSON.parse(json).color)).toContain(name)
   })
 
   it.each(inheritedNames)('treats %s as an inert Scale name', (name) => {
-    const tokens = exportWithAmbientGuard('Prism', name)
+    const { tokens, json } = exportWithAmbientGuard('Prism', name)
     const palette = tokens.color.Prism
 
     expect(Object.getPrototypeOf(tokens.color)).toBeNull()
@@ -86,15 +84,13 @@ describe('buildDtcgTokens', () => {
     expect(Object.hasOwn(palette, name)).toBe(true)
     expect(Object.getPrototypeOf(palette[name])).toBeNull()
     expect(Object.hasOwn(palette[name], '500')).toBe(true)
-    expect(
-      Object.keys(JSON.parse(JSON.stringify(tokens)).color.Prism),
-    ).toContain(name)
+    expect(Object.keys(JSON.parse(json).color.Prism)).toContain(name)
   })
 
   it('serializes missing endpoint hues in a full scale', () => {
     const scale = buildScale({ id: 1, semantic: 'primary', keys: ['#3366ff'] })
-    const tokens = buildDtcgTokens('Prism', [scale])
-    const swatches = JSON.parse(JSON.stringify(tokens)).color.Prism.primary
+    const json = JSON.stringify(buildDtcgTokens('Prism', [scale]))
+    const swatches = JSON.parse(json).color.Prism.primary
 
     expect(swatches['999'].$value.components).toEqual([0, 0, 'none'])
     expect(swatches['000'].$value.components).toEqual([
@@ -107,19 +103,21 @@ describe('buildDtcgTokens', () => {
 
   it('preserves explicitly missing OKLCH components in JSON', () => {
     const scale = makeScale('neutral', 'oklch(50% none none)')
-    const tokens = buildDtcgTokens('Prism', [scale])
-    const swatches = JSON.parse(JSON.stringify(tokens)).color.Prism.neutral
+    const json = JSON.stringify(buildDtcgTokens('Prism', [scale]))
+    const swatches = JSON.parse(json).color.Prism.neutral
 
     expect(swatches['600'].$value.components).toEqual([0.5, 'none', 'none'])
   })
 
   it('keeps the ordinary JSON contract and distinct Scale groups', () => {
-    const tokens = buildDtcgTokens('Prism', [
-      makeScale('primary'),
-      makeScale('secondary', '#867356'),
-    ])
+    const json = JSON.stringify(
+      buildDtcgTokens('Prism', [
+        makeScale('primary'),
+        makeScale('secondary', '#867356'),
+      ]),
+    )
 
-    expect(JSON.parse(JSON.stringify(tokens))).toEqual({
+    expect(JSON.parse(json)).toEqual({
       color: {
         Prism: {
           primary: {
