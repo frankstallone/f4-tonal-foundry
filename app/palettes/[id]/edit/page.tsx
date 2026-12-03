@@ -464,14 +464,9 @@ const ScalePreviewCard = memo(
     return (
       <section className="bg-card px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="space-y-1">
-            <p className="text-xs text-muted-foreground">
-              {scaleModel.destinationSpace.toUpperCase()} output
-            </p>
-            <h3 className="text-balance text-sm font-semibold capitalize">
-              {scaleModel.semantic}
-            </h3>
-          </div>
+          <h3 className="text-balance text-sm font-semibold capitalize">
+            {scaleModel.semantic}
+          </h3>
           <p className="text-xs text-muted-foreground tabular-nums">
             {scaleModel.swatches.length} swatches
           </p>
