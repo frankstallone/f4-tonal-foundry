@@ -4,15 +4,17 @@ import {
   deletePalette,
   isEditorReady,
   loadPalettes,
+  loadPaletteLibrary,
   parsePaletteRouteId,
   resolveEditorPalette,
   seedPalette,
-  upsertPalette,
+  savePalette,
+  type PaletteId,
   type PaletteRecord,
 } from './palettes'
 
 const palette = (
-  id: number,
+  id: PaletteId,
   overrides: Partial<PaletteRecord> = {},
 ): PaletteRecord => ({
   id,
@@ -43,7 +45,11 @@ beforeEach(() => {
   const queues = new Map<string, Promise<unknown>>()
   vi.stubGlobal('navigator', {
     locks: {
-      request: (name: string, operation: () => unknown) => {
+      request: (
+        name: string,
+        _options: LockOptions,
+        operation: () => unknown,
+      ) => {
         const result = (queues.get(name) ?? Promise.resolve()).then(operation)
         queues.set(
           name,
@@ -57,29 +63,16 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('createPaletteRecord', () => {
-  it('reserves distinct IDs for simultaneous drafts without saving either', async () => {
-    const drafts = await Promise.all([
-      createPaletteRecord(),
-      createPaletteRecord(),
-    ])
-    expect(drafts.map((draft) => draft.id)).toEqual([2, 3])
+  it('creates routable IDs outside the numeric namespace without writing storage', () => {
+    const first = createPaletteRecord()
+    const second = createPaletteRecord()
+    expect(first.id).not.toEqual(second.id)
+    for (const draft of [first, second]) {
+      expect(draft.id).toMatch(/^p-[0-9a-f]{32}$/)
+      expect(parsePaletteRouteId(draft.id)).toBe(draft.id)
+    }
+    expect(storage.size).toBe(0)
     expect(loadPalettes()).toEqual([seedPalette])
-  })
-
-  it('allocates above the maximum in a large, unsorted saved library', async () => {
-    const size = 150_000
-    storage.set(
-      storageKey,
-      JSON.stringify(
-        Array.from({ length: size }, (_, i) => palette(size - i, { seed: [] })),
-      ),
-    )
-    expect((await createPaletteRecord()).id).toBe(size + 1)
-  })
-
-  it('refuses to allocate an unroutable ID after the maximum safe integer', async () => {
-    storage.set(storageKey, JSON.stringify([palette(Number.MAX_SAFE_INTEGER)]))
-    await expect(createPaletteRecord()).rejects.toThrow()
   })
 })
 
@@ -134,8 +127,8 @@ describe('resolveEditorPalette', () => {
     const resolved = resolveEditorPalette(3, loadPalettes(), staged)
     expect(resolved).toBe(staged)
 
-    await upsertPalette(resolved)
-    expect(loadPalettes()).toEqual([original, staged])
+    const id = await savePalette(resolved, null)
+    expect(loadPalettes()).toEqual([original, { ...staged, id }])
   })
 
   it('ignores a stale draft and creates a route-scoped fallback', () => {
@@ -168,16 +161,16 @@ describe('isEditorReady', () => {
 describe('concurrent palette writes', () => {
   it('preserves a distinct save started between reading and replacing the library', async () => {
     const original = palette(1)
-    const first = palette(2)
-    const second = palette(3)
+    const first = createPaletteRecord()
+    const second = createPaletteRecord()
     storage.set(storageKey, JSON.stringify([original]))
-    let otherSave: ReturnType<typeof upsertPalette> | undefined
+    let otherSave: ReturnType<typeof savePalette> | undefined
     vi.spyOn(window.localStorage, 'getItem').mockImplementationOnce((key) => {
       const snapshot = storage.get(key) ?? null
-      otherSave = upsertPalette(second)
+      otherSave = savePalette(second, null)
       return snapshot
     })
-    await upsertPalette(first)
+    await savePalette(first, null)
     expect(otherSave).toBeDefined()
     await otherSave
     expect(loadPalettes()).toEqual([original, first, second])
@@ -185,15 +178,16 @@ describe('concurrent palette writes', () => {
 
   it('preserves an independent save while deleting from a legacy library', async () => {
     const keep = palette(12)
-    const added = palette(13)
+    const added = createPaletteRecord()
     storage.set('prismcolor:palettes', JSON.stringify([palette(11), keep]))
-    let otherSave: ReturnType<typeof upsertPalette> | undefined
+    const originalInstance = loadPaletteLibrary().instanceOf(11)!
+    let otherSave: ReturnType<typeof savePalette> | undefined
     vi.spyOn(window.localStorage, 'getItem').mockImplementationOnce((key) => {
       const snapshot = storage.get(key) ?? null
-      otherSave = upsertPalette(added)
+      otherSave = savePalette(added, null)
       return snapshot
     })
-    await deletePalette(11)
+    await deletePalette(11, originalInstance)
     await otherSave
     expect(loadPalettes()).toEqual([keep, added])
   })
@@ -204,9 +198,88 @@ describe('concurrent palette writes', () => {
     vi.spyOn(window.localStorage, 'getItem').mockImplementationOnce(() => {
       throw new Error('Storage unavailable')
     })
-    await expect(upsertPalette(palette(10))).rejects.toThrow(
+    await expect(savePalette(palette(10), null)).rejects.toThrow(
       'Storage unavailable',
     )
     expect(storage.get(storageKey)).toBe(previous)
   })
+})
+
+describe('mixed-version saves', () => {
+  it.each(['before', 'after'])(
+    'keeps an older whole-collection save %s a new create',
+    async (when) => {
+      const oldDraft = palette(2)
+      const newDraft = createPaletteRecord()
+      const saveOnOldRelease = () =>
+        storage.set(storageKey, JSON.stringify([seedPalette, oldDraft]))
+      if (when === 'before') saveOnOldRelease()
+      await savePalette(newDraft, null)
+      if (when === 'after') saveOnOldRelease()
+      expect(loadPalettes()).toEqual([seedPalette, oldDraft, newDraft])
+    },
+  )
+
+  it('rejects a second first save for the same missing route', async () => {
+    const id = await savePalette(palette(42), null)
+    await expect(
+      savePalette(palette(42, { name: 'Another draft' }), null),
+    ).rejects.toThrow('already been saved')
+    expect(loadPalettes()).toEqual([seedPalette, { ...palette(42), id }])
+  })
+
+  it('preserves an unrelated edit from an old tab and picks up later changes to a numeric palette', async () => {
+    const old = palette(2)
+    storage.set(storageKey, JSON.stringify([seedPalette, old]))
+    const edited = { ...old, name: 'Edited in the new release' }
+    await savePalette(edited, loadPaletteLibrary().instanceOf(old.id))
+    const unrelated = palette(3)
+    storage.set(storageKey, JSON.stringify([seedPalette, old, unrelated]))
+    expect(loadPalettes()).toEqual([seedPalette, edited, unrelated])
+    const changed = { ...old, name: 'Later legacy edit' }
+    storage.set(storageKey, JSON.stringify([seedPalette, changed, unrelated]))
+    expect(loadPalettes()).toEqual([seedPalette, changed, unrelated])
+  })
+
+  it('restores the default after deleting the final record', async () => {
+    storage.set(storageKey, JSON.stringify([palette(7)]))
+    await deletePalette(7, loadPaletteLibrary().instanceOf(7)!)
+    const another = createPaletteRecord()
+    await savePalette(another, null)
+    expect(loadPalettes()).toEqual([seedPalette, another])
+  })
+})
+
+it('keeps a direct-link first save accessible when an old client later claims the numeric ID', async () => {
+  const draft = palette(2, { name: 'Opened by numeric link' })
+  const id = await savePalette(draft, null)
+  expect(loadPaletteLibrary().aliases.get(2)).toBe(id)
+  await savePalette(
+    { ...draft, id, name: 'Edited' },
+    loadPaletteLibrary().instanceOf(id),
+  )
+  expect(loadPaletteLibrary().aliases.get(2)).toBe(id)
+  storage.set(storageKey, JSON.stringify([seedPalette, palette(2)]))
+  expect(loadPaletteLibrary().aliases.has(2)).toBe(false)
+  expect(loadPalettes()).toEqual([
+    seedPalette,
+    palette(2),
+    { ...draft, id, name: 'Edited' },
+  ])
+})
+
+it('rejects a stale editor after a palette is deleted and the same route is recreated', async () => {
+  const original = createPaletteRecord()
+  await savePalette(original, null)
+  const originalInstance = loadPaletteLibrary().instanceOf(original.id)!
+  await deletePalette(original.id, originalInstance)
+  const replacement = { ...original, name: 'Different palette at this link' }
+  await savePalette(replacement, null)
+  await expect(savePalette(original, originalInstance)).rejects.toThrow(
+    'changed in another tab',
+  )
+  await expect(deletePalette(original.id, originalInstance)).rejects.toThrow(
+    'changed in another tab',
+  )
+  expect(loadPalettes()).toContainEqual(replacement)
 })

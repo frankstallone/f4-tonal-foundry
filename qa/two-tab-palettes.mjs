@@ -40,9 +40,7 @@ async function save(page, draft) {
     .waitFor()
 }
 
-async function saveUnderContention(pages) {
-  // Hold the real origin lock until both editor saves are queued.
-  const [gate] = pages
+async function holdLibraryLock(gate) {
   await gate.evaluate(
     () =>
       new Promise((acquired) => {
@@ -56,6 +54,10 @@ async function saveUnderContention(pages) {
         )
       }),
   )
+}
+async function saveUnderContention(pages) {
+  const [gate] = pages
+  await holdLibraryLock(gate)
   await Promise.all(
     pages.map((page) =>
       page.getByRole('button', { name: 'Save palette' }).click(),
@@ -128,3 +130,174 @@ for (const schedule of [
     assert.equal(await colorField(dashboard).inputValue(), '#334455')
   })
 }
+
+async function openTabs(t) {
+  const context = await browser.newContext()
+  context.setDefaultTimeout(8000)
+  t.after(() => context.close())
+  return Promise.all([context.newPage(), context.newPage()])
+}
+
+async function createFromDashboard(page, draft) {
+  await page.goto(origin + '/dashboard')
+  await page.getByRole('button', { name: 'Create palette' }).click()
+  await nameField(page).fill(draft.name)
+  await colorField(page).fill(draft.color)
+}
+
+async function assertDraft(page, link, draft) {
+  await page.goto(link)
+  await nameField(page).waitFor()
+  assert.equal(await nameField(page).inputValue(), draft.name)
+  assert.equal(await colorField(page).inputValue(), draft.color)
+}
+
+// Route the old tab's document, assets and navigations to a real build of the
+// base release, while the browser still sees one origin and one storage area.
+for (const legacyFirst of [true, false]) {
+  test(
+    `mixed release dashboard creates, legacy save first = ${legacyFirst}`,
+    { skip: !process.env.LEGACY_ORIGIN },
+    async (t) => {
+      const [oldTab, newTab] = await openTabs(t)
+      await oldTab.route(origin + '/**', async (route) => {
+        const url = new URL(route.request().url())
+        const response = await route.fetch({
+          url: new URL(url.pathname + url.search, process.env.LEGACY_ORIGIN)
+            .href,
+        })
+        await route.fulfill({ response })
+      })
+      await createFromDashboard(oldTab, drafts[0])
+      await createFromDashboard(newTab, drafts[1])
+      const links = [oldTab.url(), newTab.url()]
+      assert.match(new URL(links[0]).pathname, /\/palettes\/2\/edit$/)
+      for (const i of legacyFirst ? [0, 1] : [1, 0])
+        await save([oldTab, newTab][i], drafts[i])
+      await newTab.reload()
+      for (const draft of drafts)
+        await newTab
+          .getByRole('button', { name: draft.name, exact: true })
+          .waitFor()
+      await assertDraft(newTab, links[0], drafts[0])
+      await assertDraft(newTab, links[1], drafts[1])
+    },
+  )
+}
+
+test('an unsaved numeric link and a dashboard create keep independent identities', async (t) => {
+  const [direct, dashboard] = await openTabs(t)
+  const link = origin + '/palettes/2/edit'
+  await direct.goto(link)
+  await nameField(direct).fill(drafts[0].name)
+  await colorField(direct).first().fill(drafts[0].color)
+  await createFromDashboard(dashboard, drafts[1])
+  const newLink = dashboard.url()
+  await save(dashboard, drafts[1])
+  await save(direct, drafts[0])
+  await assertDraft(dashboard, newLink, drafts[1])
+  await direct.goto(link)
+  assert.equal(await nameField(direct).inputValue(), drafts[0].name)
+  assert.equal(await colorField(direct).first().inputValue(), drafts[0].color)
+})
+
+test('deleting the highest legacy ID leaves a stale editor unable to replace the next create', async (t) => {
+  const [stale, dashboard] = await openTabs(t)
+  await stale.goto(origin + '/icon.svg')
+  await stale.evaluate((record) => {
+    localStorage.setItem(
+      'tonalfoundry:palettes',
+      JSON.stringify([
+        { ...record, id: 1, name: 'Keep' },
+        { ...record, id: 2 },
+      ]),
+    )
+  }, existing)
+  const link = origin + '/palettes/2/edit'
+  await Promise.all([stale.goto(link), dashboard.goto(link)])
+  await nameField(stale).fill('Stale edit')
+  await dashboard.getByRole('button', { name: 'More palette actions' }).click()
+  await dashboard.getByRole('menuitem', { name: 'Delete palette' }).click()
+  await dashboard
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Delete palette' })
+    .click()
+  await dashboard.waitForURL('**/dashboard')
+  await createFromDashboard(dashboard, drafts[1])
+  const newLink = dashboard.url()
+  await save(dashboard, drafts[1])
+  await stale.getByRole('button', { name: 'Save palette' }).click()
+  await stale.getByText('This palette was deleted in another tab.').waitFor()
+  await dashboard.reload()
+  assert.equal(
+    await dashboard.getByRole('button', { name: 'Stale edit' }).count(),
+    0,
+  )
+  await dashboard.getByRole('button', { name: 'Keep', exact: true }).waitFor()
+  await assertDraft(dashboard, newLink, drafts[1])
+})
+
+for (const condition of ['full storage', 'missing Web Locks']) {
+  test(`share preview is read-only with ${condition}`, async (t) => {
+    const [page] = await openTabs(t)
+    await page.addInitScript((condition) => {
+      if (condition === 'missing Web Locks')
+        Object.defineProperty(navigator, 'locks', { value: undefined })
+      window.paletteWrites = []
+      const orig = Storage.prototype.setItem
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith('tonalfoundry:')) {
+          window.paletteWrites.push(key)
+          if (condition === 'full storage')
+            throw new DOMException('Full', 'QuotaExceededError')
+        }
+        return orig.call(this, key, value)
+      }
+    }, condition)
+    const share = encodeURIComponent(
+      Buffer.from(
+        JSON.stringify({ name: 'Shared preview', seed: existing.seed }),
+      ).toString('base64'),
+    )
+    await page.goto(origin + '/dashboard?share=' + share)
+    await page
+      .getByRole('button', { name: 'Shared preview', exact: true })
+      .waitFor()
+    await page.getByRole('heading', { name: 'existing', exact: true }).waitFor()
+    assert.deepEqual(await page.evaluate(() => window.paletteWrites), [])
+    await page.getByRole('button', { name: 'Edit palette' }).click()
+    assert.equal(await nameField(page).inputValue(), 'Shared preview')
+  })
+}
+
+test('Cancel aborts a queued save before another editor opens', async (t) => {
+  const [editor, gate] = await openTabs(t)
+  await createFromDashboard(editor, drafts[0])
+  await gate.goto(origin + '/dashboard')
+  await holdLibraryLock(gate)
+  await editor.getByRole('button', { name: 'Save palette' }).click()
+  await gate.waitForFunction(async () =>
+    (await navigator.locks.query()).pending.some(
+      (lock) => lock.name === 'tonalfoundry:palettes',
+    ),
+  )
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await editor.waitForURL('**/dashboard')
+  await editor.getByRole('button', { name: 'Edit palette' }).click()
+  await nameField(editor).fill('Another unsaved edit')
+  const secondLink = editor.url()
+  await gate.evaluate(async () => {
+    window.releaseLibraryLock()
+    await navigator.locks.request('tonalfoundry:palettes', () => {})
+  })
+  await gate.reload()
+  await gate.getByRole('button', { name: 'Prism', exact: true }).waitFor()
+  assert.equal(
+    await gate
+      .getByRole('button', { name: drafts[0].name, exact: true })
+      .count(),
+    0,
+  )
+  assert.equal(editor.url(), secondLink)
+  assert.equal(await nameField(editor).inputValue(), 'Another unsaved edit')
+})

@@ -70,14 +70,16 @@ npm run format
 
 ## Notes
 
-Palette data is stored in the browser using localStorage under the
-`tonalfoundry:palettes` key (with legacy migration from `prismcolor:palettes`).
+New palettes get a random, nonnumeric ID in memory, including previews opened
+from a share link. Existing numeric links still work. The app reads the original
+`tonalfoundry:palettes` or `prismcolor:palettes` collection alongside changes
+saved under `tonalfoundry:palette-changes:v1`. An older tab can still save its
+numeric collection without replacing new palettes.
 
-Create reserves a numeric ID before opening the editor. Cancelled drafts can
-leave gaps. Creating, saving and deleting use an origin-wide Web Lock (HTTPS or
-localhost). Each save reads the current collection under that lock. If two tabs
-edit the same palette, the last completed save wins. Legacy collections move to
-the current key on the next save or delete.
+Saving and deleting use an origin-wide Web Lock (HTTPS or localhost). Saves to
+the same existing palette take effect in lock order. If an editor's record has
+been deleted, its save reports the conflict. Cancel discards a queued save.
+Viewing a shared palette requires no storage write or Web Lock.
 
 With the app running, run the two-tab regression with an installed Chrome and
 Playwright Core:
@@ -87,3 +89,7 @@ node qa/two-tab-palettes.mjs http://localhost:3000
 ```
 
 Set `PLAYWRIGHT_CORE` to an external Playwright Core `index.mjs` if needed.
+
+To include the rollout cases, serve the pre-upgrade release separately and set
+`LEGACY_ORIGIN` to its origin. The test serves its actual dashboard and editor
+to one tab on the same browser origin as the updated app.

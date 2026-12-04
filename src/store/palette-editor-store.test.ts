@@ -17,6 +17,7 @@ const editorSnapshot = () => {
   return {
     paletteId: state.paletteId,
     initializedPaletteId: state.initializedPaletteId,
+    instanceAtOpen: state.instanceAtOpen,
     paletteName: state.paletteName,
     outputSpace: state.outputSpace,
     scaleOrder: state.scaleOrder,
@@ -30,13 +31,14 @@ describe('palette editor transitions', () => {
   })
 
   it('stages the draft and clears editor readiness', () => {
-    usePaletteEditorStore.getState().initializePalette(1, seedPalette)
+    usePaletteEditorStore.getState().initializePalette(1, seedPalette, 'saved')
 
     usePaletteEditorStore.getState().stagePalette(draftPalette)
 
     expect(editorSnapshot()).toEqual({
       paletteId: 2,
       initializedPaletteId: null,
+      instanceAtOpen: null,
       paletteName: 'Draft Palette',
       outputSpace: 'p3',
       scaleOrder: [4, 1],
@@ -57,13 +59,14 @@ describe('palette editor transitions', () => {
       notifications.push(editorSnapshot())
     })
 
-    usePaletteEditorStore.getState().initializePalette(2, draftPalette)
+    usePaletteEditorStore.getState().initializePalette(2, draftPalette, null)
     unsubscribe()
 
     expect(notifications).toHaveLength(1)
     expect(notifications[0]).toEqual({
       paletteId: 2,
       initializedPaletteId: 2,
+      instanceAtOpen: null,
       paletteName: 'Draft Palette',
       outputSpace: 'p3',
       scaleOrder: [4, 1],
@@ -82,7 +85,7 @@ describe('palette editor transitions', () => {
     usePaletteEditorStore.getState().stagePalette(draftPalette)
     const before = usePaletteEditorStore.getState()
 
-    usePaletteEditorStore.getState().initializePalette(3, draftPalette)
+    usePaletteEditorStore.getState().initializePalette(3, draftPalette, null)
 
     expect(usePaletteEditorStore.getState()).toBe(before)
   })

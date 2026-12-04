@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import {
   seedPalette,
+  type PaletteId,
   type PaletteRecord,
   type OutputSpace,
 } from '@/src/lib/palettes'
@@ -12,14 +13,19 @@ export type ScaleState = {
 }
 
 type PaletteEditorState = {
-  paletteId: number
-  initializedPaletteId: number | null
+  paletteId: PaletteId
+  initializedPaletteId: PaletteId | null
+  instanceAtOpen: string | null
   paletteName: string
   outputSpace: OutputSpace
   scaleOrder: number[]
   scales: Record<number, ScaleState>
   stagePalette: (palette: PaletteRecord) => void
-  initializePalette: (routeId: number, palette: PaletteRecord) => void
+  initializePalette: (
+    routeId: PaletteId,
+    palette: PaletteRecord,
+    instanceAtOpen: string | null,
+  ) => void
   setPaletteName: (name: string) => void
   setOutputSpace: (space: OutputSpace) => void
   updateScaleName: (id: number, name: string) => void
@@ -64,17 +70,20 @@ const initialPaletteState = buildPaletteState(seedPalette)
 export const usePaletteEditorStore = create<PaletteEditorState>((set) => ({
   ...initialPaletteState,
   initializedPaletteId: null,
+  instanceAtOpen: null,
   stagePalette: (palette) => {
     set({
       ...buildPaletteState(palette),
       initializedPaletteId: null,
+      instanceAtOpen: null,
     })
   },
-  initializePalette: (routeId, palette) => {
+  initializePalette: (routeId, palette, instanceAtOpen) => {
     if (routeId !== palette.id) return
     set({
       ...buildPaletteState(palette),
       initializedPaletteId: routeId,
+      instanceAtOpen,
     })
   },
   setPaletteName: (paletteName) => set({ paletteName }),

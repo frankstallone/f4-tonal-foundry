@@ -25,8 +25,10 @@ import {
 import { buildPalette, type Palette } from '@/src/engine'
 import {
   createPaletteRecord,
-  loadPalettes,
+  loadPaletteLibrary,
+  parsePaletteRouteId,
   seedPalette,
+  type PaletteId,
   type PaletteRecord,
 } from '@/src/lib/palettes'
 import { usePaletteEditorStore } from '@/src/store/palette-editor-store'
@@ -70,7 +72,7 @@ const PaletteMenuRow = memo(function PaletteMenuRow({
 }: {
   record: PaletteRecord
   isActive: boolean
-  onSelect: (id: number) => void
+  onSelect: (id: PaletteId) => void
 }) {
   return (
     <SidebarMenuItem>
@@ -98,38 +100,32 @@ export default function DashboardClient() {
   const [paletteState, setPaletteState] = useState<DashboardState | null>(null)
 
   useEffect(() => {
-    let active = true
-    const timer = window.setTimeout(async () => {
-      const stored = loadPalettes()
+    const timer = window.setTimeout(() => {
+      const { palettes: stored, aliases } = loadPaletteLibrary()
+      const routeId = parsePaletteRouteId(selected)
+      const selectedId =
+        typeof routeId === 'number'
+          ? (aliases.get(routeId) ?? routeId)
+          : routeId
       const payload = share ? decodeSharePayload(share) : null
       if (payload) {
-        try {
-          const nextPalette = await createPaletteRecord()
-          if (!active) return
-          const sharedPalette = {
-            ...nextPalette,
-            name: payload.name?.trim() || `Shared Palette ${nextPalette.id}`,
-            seed: payload.seed,
-            outputSpace: payload.outputSpace ?? nextPalette.outputSpace,
-          }
-          setPaletteState(() => ({
-            palettes: [sharedPalette, ...stored],
-            selected: generatePreview(sharedPalette),
-          }))
-          return
-        } catch (error) {
-          if (!active) return
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : 'Could not create the shared palette.',
-          )
+        const nextPalette = createPaletteRecord()
+        const sharedPalette = {
+          ...nextPalette,
+          name: payload.name?.trim() || 'Shared Palette',
+          seed: payload.seed,
+          outputSpace: payload.outputSpace ?? nextPalette.outputSpace,
         }
+        setPaletteState(() => ({
+          palettes: [sharedPalette, ...stored],
+          selected: generatePreview(sharedPalette),
+        }))
+        return
       }
 
       setPaletteState((previous) => {
         const record =
-          stored.find((palette) => palette.id === Number(selected)) ??
+          stored.find((palette) => palette.id === selectedId) ??
           stored.find(
             (palette) => palette.id === previous?.selected.record.id,
           ) ??
@@ -138,13 +134,10 @@ export default function DashboardClient() {
         return { palettes: stored, selected: generatePreview(record) }
       })
     }, 0)
-    return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
+    return () => window.clearTimeout(timer)
   }, [share, selected])
 
-  const selectPalette = useCallback((id: number) => {
+  const selectPalette = useCallback((id: PaletteId) => {
     setPaletteState((current) => {
       if (!current || current.selected.record.id === id) return current
       const record = current.palettes.find((palette) => palette.id === id)
@@ -220,18 +213,10 @@ export default function DashboardClient() {
     }
   }
 
-  const handleCreatePalette = async () => {
-    try {
-      const nextPalette = await createPaletteRecord()
-      usePaletteEditorStore.getState().stagePalette(nextPalette)
-      router.push(`/palettes/${nextPalette.id}/edit`)
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : 'Could not create the palette.',
-      )
-    }
+  const handleCreatePalette = () => {
+    const nextPalette = createPaletteRecord()
+    usePaletteEditorStore.getState().stagePalette(nextPalette)
+    router.push(`/palettes/${nextPalette.id}/edit`)
   }
 
   const handleEditPalette = () => {
