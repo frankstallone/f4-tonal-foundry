@@ -2,15 +2,16 @@ import type { PaletteSeed } from '@/src/engine'
 
 export type OutputSpace = 'auto' | 'srgb' | 'oklch' | 'p3'
 
+export type PaletteId = number | `p-${string}`
+
 export type PaletteRecord = {
-  id: number
+  id: PaletteId
   name: string
   seed: PaletteSeed[]
   outputSpace?: OutputSpace
 }
 
-const storageKey = 'tonalfoundry:palettes'
-const legacyStorageKey = 'prismcolor:palettes'
+const storageKey = 'tonalfoundry:library:v1'
 
 const defaultOutputSpace: OutputSpace = 'auto'
 
@@ -42,14 +43,16 @@ export const seedPalette: PaletteRecord = normalizePalette({
   ],
 })
 
-export const parsePaletteRouteId = (value: unknown): number | null => {
+export const parsePaletteRouteId = (value: unknown): PaletteId | null => {
+  if (typeof value === 'string' && /^p-[a-f0-9]{32}$/.test(value))
+    return value as PaletteId
   if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) return null
   const id = Number(value)
   return Number.isSafeInteger(id) ? id : null
 }
 
 export const resolveEditorPalette = (
-  routeId: number,
+  routeId: PaletteId,
   stored: PaletteRecord[],
   staged: PaletteRecord | null,
 ): PaletteRecord => {
@@ -69,79 +72,116 @@ export const resolveEditorPalette = (
 }
 
 export const isEditorReady = (
-  routeId: number | null,
-  initializedPaletteId: number | null,
-  paletteId: number,
+  routeId: PaletteId | null,
+  initializedPaletteId: PaletteId | null,
+  paletteId: PaletteId,
 ) =>
   routeId !== null && routeId === initializedPaletteId && routeId === paletteId
 
-const getDefaultPalettes = (): PaletteRecord[] => [seedPalette]
+type StoredPalette = { record: PaletteRecord; instance: string }
 
-export const loadPalettes = (): PaletteRecord[] => {
-  if (typeof window === 'undefined') return getDefaultPalettes()
-  try {
-    const raw = window.localStorage.getItem(storageKey)
-    const fallback = raw ?? window.localStorage.getItem(legacyStorageKey)
-    if (!fallback) return getDefaultPalettes()
-    const parsed = JSON.parse(fallback) as PaletteRecord[]
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return getDefaultPalettes()
-    }
-    const normalized = parsed.map(normalizePalette)
-    if (!raw) {
-      savePalettes(normalized)
-    }
-    return normalized
-  } catch {
-    return getDefaultPalettes()
+const starter = { record: seedPalette, instance: 'starter-prism' }
+
+const readEntries = (): StoredPalette[] => {
+  const raw = window.localStorage.getItem(storageKey)
+  if (raw === null) return [starter]
+  const entries: StoredPalette[] = JSON.parse(raw)
+  if (
+    !Array.isArray(entries) ||
+    !entries.length ||
+    !entries.every(
+      (entry) =>
+        entry?.record &&
+        typeof entry.instance === 'string' &&
+        parsePaletteRouteId(String(entry.record.id)) === entry.record.id &&
+        typeof entry.record.name === 'string' &&
+        Array.isArray(entry.record.seed),
+    )
+  ) {
+    throw new Error('Could not read the saved palette library.')
   }
+  return entries
 }
 
-export const savePalettes = (palettes: PaletteRecord[]) => {
-  if (typeof window === 'undefined') return
-  window.localStorage.setItem(storageKey, JSON.stringify(palettes))
-}
-
-export const upsertPalette = (
-  palette: PaletteRecord,
-  palettes?: PaletteRecord[],
-) => {
-  const normalized = normalizePalette(palette)
-  const next = palettes ? [...palettes] : loadPalettes()
-  const index = next.findIndex((item) => item.id === normalized.id)
-  if (index >= 0) {
-    next[index] = normalized
-  } else {
-    next.push(normalized)
+export const loadPaletteLibrary = () => {
+  let entries = [starter]
+  if (typeof window !== 'undefined') {
+    try {
+      entries = readEntries()
+    } catch {
+      // Keep read-only previews available. Writes must successfully read storage.
+    }
   }
-  savePalettes(next)
-  return next
-}
-
-export const deletePalette = (id: number, palettes?: PaletteRecord[]) => {
-  const next = (palettes ? [...palettes] : loadPalettes()).filter(
-    (palette) => palette.id !== id,
+  const instances = new Map(
+    entries.map(({ record, instance }) => [record.id, instance]),
   )
-  savePalettes(next.length ? next : getDefaultPalettes())
-  return next
+  return {
+    palettes: entries.map(({ record }) => record),
+    instanceOf: (id: PaletteId) => instances.get(id) ?? null,
+  }
 }
 
-export const createPaletteRecord = (
-  palettes: PaletteRecord[],
-): PaletteRecord => {
-  const nextId = palettes.length
-    ? palettes.reduce((max, palette) => Math.max(max, palette.id), -Infinity) +
-      1
-    : 1
+export const loadPalettes = () => loadPaletteLibrary().palettes
+
+const writePalette = async (
+  id: PaletteId,
+  record: PaletteRecord | null,
+  expectedInstance: string | null,
+  signal?: AbortSignal,
+): Promise<PaletteId> => {
+  if (typeof window === 'undefined' || !navigator.locks) {
+    throw new Error(
+      'Saving and deleting palettes require Web Locks on HTTPS or localhost.',
+    )
+  }
+  return navigator.locks.request(storageKey, { signal }, () => {
+    const entries = readEntries()
+    const index = entries.findIndex((entry) => entry.record.id === id)
+    const current = entries[index]
+    if (expectedInstance === null && current)
+      throw new Error(
+        'This palette ID has already been saved. Reopen it to edit.',
+      )
+    if (expectedInstance !== null && !current)
+      throw new Error('This palette was deleted in another tab.')
+    if (current && expectedInstance !== current.instance)
+      throw new Error('This palette changed in another tab. Reopen it to edit.')
+
+    if (record && current)
+      entries[index] = { record, instance: current.instance }
+    else if (record) entries.push({ record, instance: createPaletteId() })
+    else entries.splice(index, 1)
+    if (!entries.length)
+      entries.push({ record: seedPalette, instance: createPaletteId() })
+    window.localStorage.setItem(storageKey, JSON.stringify(entries))
+    return id
+  })
+}
+
+export const savePalette = (
+  palette: PaletteRecord,
+  expectedInstance: string | null,
+  signal?: AbortSignal,
+) =>
+  writePalette(palette.id, normalizePalette(palette), expectedInstance, signal)
+
+export const deletePalette = (
+  id: PaletteId,
+  expectedInstance: string,
+  signal?: AbortSignal,
+) => writePalette(id, null, expectedInstance, signal)
+
+const createPaletteId = (): `p-${string}` => {
+  // getRandomValues also works on HTTP. The p- namespace is disjoint from
+  // every ID old dashboards can allocate or users can open as a numeric link.
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return `p-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
+}
+
+export const createPaletteRecord = (): PaletteRecord => {
   return normalizePalette({
-    id: nextId,
-    name: `New Palette ${nextId}`,
-    seed: [
-      {
-        index: 1,
-        semantic: 'Scale 1',
-        keys: ['#6366f1'],
-      },
-    ],
+    id: createPaletteId(),
+    name: 'New Palette',
+    seed: [{ index: 1, semantic: 'Scale 1', keys: ['#6366f1'] }],
   })
 }

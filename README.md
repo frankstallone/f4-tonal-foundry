@@ -70,5 +70,21 @@ npm run format
 
 ## Notes
 
-Palette data is stored in the browser using localStorage under the
-`tonalfoundry:palettes` key (with legacy migration from `prismcolor:palettes`).
+A fresh library starts with the built-in Prism palette. Saving a palette writes
+the library to `tonalfoundry:library:v1` in the current browser's localStorage.
+It reopens on the same origin and browser profile. Previous releases' storage
+keys are left untouched.
+
+Saving and deleting use an origin-wide Web Lock (HTTPS or localhost). Saves to
+the same existing palette take effect in lock order. If an editor's record has
+been deleted, its save reports the conflict. Cancel discards a queued save.
+Viewing a shared palette requires no storage write or Web Lock.
+
+With the app running, run the two-tab regression with an installed Chrome and
+Playwright Core:
+
+```sh
+node qa/two-tab-palettes.mjs http://localhost:3000
+```
+
+Set `PLAYWRIGHT_CORE` to an external Playwright Core `index.mjs` if needed.

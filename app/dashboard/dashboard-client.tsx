@@ -25,8 +25,10 @@ import {
 import { buildPalette, type Palette } from '@/src/engine'
 import {
   createPaletteRecord,
-  loadPalettes,
+  loadPaletteLibrary,
+  parsePaletteRouteId,
   seedPalette,
+  type PaletteId,
   type PaletteRecord,
 } from '@/src/lib/palettes'
 import { usePaletteEditorStore } from '@/src/store/palette-editor-store'
@@ -47,6 +49,7 @@ type PalettePreview = {
 }
 
 type DashboardState = {
+  instanceOf: (id: PaletteId) => string | null
   palettes: PaletteRecord[]
   selected: PalettePreview
   previous?: PalettePreview
@@ -70,7 +73,7 @@ const PaletteMenuRow = memo(function PaletteMenuRow({
 }: {
   record: PaletteRecord
   isActive: boolean
-  onSelect: (id: number) => void
+  onSelect: (id: PaletteId) => void
 }) {
   return (
     <SidebarMenuItem>
@@ -99,17 +102,19 @@ export default function DashboardClient() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      const stored = loadPalettes()
+      const { palettes: stored, instanceOf } = loadPaletteLibrary()
+      const selectedId = parsePaletteRouteId(selected)
       const payload = share ? decodeSharePayload(share) : null
       if (payload) {
-        const nextPalette = createPaletteRecord(stored)
+        const nextPalette = createPaletteRecord()
         const sharedPalette = {
           ...nextPalette,
-          name: payload.name?.trim() || `Shared Palette ${nextPalette.id}`,
+          name: payload.name?.trim() || 'Shared Palette',
           seed: payload.seed,
           outputSpace: payload.outputSpace ?? nextPalette.outputSpace,
         }
         setPaletteState(() => ({
+          instanceOf,
           palettes: [sharedPalette, ...stored],
           selected: generatePreview(sharedPalette),
         }))
@@ -118,25 +123,29 @@ export default function DashboardClient() {
 
       setPaletteState((previous) => {
         const record =
-          stored.find((palette) => palette.id === Number(selected)) ??
+          stored.find((palette) => palette.id === selectedId) ??
           stored.find(
             (palette) => palette.id === previous?.selected.record.id,
           ) ??
           stored[0] ??
           seedPalette
-        return { palettes: stored, selected: generatePreview(record) }
+        return {
+          instanceOf,
+          palettes: stored,
+          selected: generatePreview(record),
+        }
       })
     }, 0)
     return () => window.clearTimeout(timer)
   }, [share, selected])
 
-  const selectPalette = useCallback((id: number) => {
+  const selectPalette = useCallback((id: PaletteId) => {
     setPaletteState((current) => {
       if (!current || current.selected.record.id === id) return current
       const record = current.palettes.find((palette) => palette.id === id)
       if (!record) return current
       return {
-        palettes: current.palettes,
+        ...current,
         selected:
           current.previous?.record === record
             ? current.previous
@@ -207,13 +216,18 @@ export default function DashboardClient() {
   }
 
   const handleCreatePalette = () => {
-    const nextPalette = createPaletteRecord(paletteState.palettes)
+    const nextPalette = createPaletteRecord()
     usePaletteEditorStore.getState().stagePalette(nextPalette)
     router.push(`/palettes/${nextPalette.id}/edit`)
   }
 
   const handleEditPalette = () => {
-    usePaletteEditorStore.getState().stagePalette(selectedPalette)
+    usePaletteEditorStore
+      .getState()
+      .stagePalette(
+        selectedPalette,
+        paletteState.instanceOf(selectedPalette.id),
+      )
     router.push(`/palettes/${selectedPalette.id}/edit`)
   }
 

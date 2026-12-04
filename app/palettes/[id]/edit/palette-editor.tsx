@@ -69,9 +69,10 @@ import type { PaletteSeed } from '@/src/engine'
 import {
   deletePalette,
   isEditorReady,
-  loadPalettes,
+  loadPaletteLibrary,
   resolveEditorPalette,
-  upsertPalette,
+  savePalette,
+  type PaletteId,
   type PaletteRecord,
   type OutputSpace,
 } from '@/src/lib/palettes'
@@ -404,13 +405,15 @@ function PaletteActions({
   hasInvalidKeys,
   onSaved,
 }: {
-  paletteId: number
+  paletteId: PaletteId
   hasInvalidKeys: boolean
-  onSaved: (saved: { paletteId: number; timestamp: number }) => void
+  onSaved: (saved: { paletteId: PaletteId; timestamp: number }) => void
 }) {
   const router = useRouter()
   const paletteActionsRef = useRef<HTMLButtonElement>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [paletteId])
   const buildPaletteSeed = () => {
     const state = usePaletteEditorStore.getState()
     return state.scaleOrder.map((scaleId, index) => {
@@ -452,7 +455,30 @@ function PaletteActions({
     }
   }
 
-  const handleSavePalette = () => {
+  const runMutation = async (
+    write: (signal: AbortSignal) => Promise<PaletteId>,
+    onSuccess: (id: PaletteId) => void,
+  ) => {
+    if (pending.current) return
+    const operation = new AbortController()
+    pending.current = operation
+    try {
+      const id = await write(operation.signal)
+      if (!operation.signal.aborted) onSuccess(id)
+    } catch (error) {
+      if (!operation.signal.aborted) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : 'Could not update the palette.',
+        )
+      }
+    } finally {
+      if (pending.current === operation) pending.current = null
+    }
+  }
+
+  const handleSavePalette = async () => {
     const state = usePaletteEditorStore.getState()
     if (
       hasInvalidKeys ||
@@ -469,18 +495,30 @@ function PaletteActions({
       outputSpace: state.outputSpace,
     }
 
-    upsertPalette(nextRecord)
-    onSaved({ paletteId, timestamp: Date.now() })
-    router.push(`/dashboard?selected=${nextRecord.id}`)
+    await runMutation(
+      (signal) => savePalette(nextRecord, state.instanceAtOpen, signal),
+      (savedId) => {
+        onSaved({ paletteId, timestamp: Date.now() })
+        router.push(`/dashboard?selected=${savedId}`)
+      },
+    )
   }
 
   const handleCancel = () => {
+    pending.current?.abort()
     router.push('/dashboard')
   }
 
-  const handleDeletePalette = () => {
-    deletePalette(paletteId)
-    router.push('/dashboard')
+  const handleDeletePalette = async () => {
+    const instance = usePaletteEditorStore.getState().instanceAtOpen
+    if (instance === null) {
+      handleCancel()
+      return
+    }
+    await runMutation(
+      (signal) => deletePalette(paletteId, instance, signal),
+      () => router.push('/dashboard'),
+    )
   }
 
   const handleCopyJson = async () => {
@@ -608,7 +646,8 @@ function PaletteActions({
   )
 }
 
-export default function PaletteEditor({ paletteId }: { paletteId: number }) {
+export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
+  const router = useRouter()
   const initializePalette = usePaletteEditorStore(
     (state) => state.initializePalette,
   )
@@ -624,15 +663,30 @@ export default function PaletteEditor({ paletteId }: { paletteId: number }) {
 
   useEffect(() => {
     const state = usePaletteEditorStore.getState()
-    const stagedPalette = toStagedPalette(state)
-    const stored = loadPalettes()
+    const stagedPalette =
+      state.initializedPaletteId === null && state.paletteId === paletteId
+        ? toStagedPalette(state)
+        : null
+    const { palettes: stored, instanceOf } = loadPaletteLibrary()
+    const currentInstance = instanceOf(paletteId)
+    if (
+      stagedPalette &&
+      state.instanceAtOpen !== null &&
+      state.instanceAtOpen !== currentInstance
+    ) {
+      toast.error(
+        'This palette changed or was deleted in another tab. Select it again.',
+      )
+      router.replace('/dashboard')
+      return
+    }
     const resolvedPalette = resolveEditorPalette(
       paletteId,
       stored,
       stagedPalette,
     )
-    initializePalette(paletteId, resolvedPalette)
-  }, [initializePalette, paletteId])
+    initializePalette(paletteId, resolvedPalette, currentInstance)
+  }, [initializePalette, paletteId, router])
 
   if (!editorReady) {
     return (
@@ -644,7 +698,7 @@ export default function PaletteEditor({ paletteId }: { paletteId: number }) {
   return <ReadyPaletteEditor paletteId={paletteId} />
 }
 
-function ReadyPaletteEditor({ paletteId }: { paletteId: number }) {
+function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
   const paletteName = usePaletteEditorStore((state) => state.paletteName)
   const setPaletteName = usePaletteEditorStore((state) => state.setPaletteName)
   const outputSpace = usePaletteEditorStore((state) => state.outputSpace)
@@ -654,7 +708,7 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: number }) {
   const paletteNameId = useId()
   const outputSpaceLabelId = useId()
   const [lastSavedAt, setLastSavedAt] = useState<{
-    paletteId: number
+    paletteId: PaletteId
     timestamp: number
   } | null>(null)
   const preview = usePreviewSettings()
