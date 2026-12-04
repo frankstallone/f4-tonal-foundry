@@ -28,6 +28,7 @@ import {
   loadPaletteLibrary,
   parsePaletteRouteId,
   seedPalette,
+  writePaletteDraft,
   type PaletteId,
   type PaletteRecord,
 } from '@/src/lib/palettes'
@@ -215,21 +216,16 @@ export default function DashboardClient() {
     }
   }
 
-  const handleCreatePalette = () => {
-    const nextPalette = createPaletteRecord()
-    usePaletteEditorStore.getState().stagePalette(nextPalette)
-    router.push(`/palettes/${nextPalette.id}/edit`)
+  const openEditor = (record: PaletteRecord, instance: string | null) => {
+    if (instance === null) writePaletteDraft(record)
+    usePaletteEditorStore.getState().stagePalette(record, instance)
+    router.push(`/palettes/${record.id}/edit`)
   }
 
-  const handleEditPalette = () => {
-    usePaletteEditorStore
-      .getState()
-      .stagePalette(
-        selectedPalette,
-        paletteState.instanceOf(selectedPalette.id),
-      )
-    router.push(`/palettes/${selectedPalette.id}/edit`)
-  }
+  const handleCreatePalette = () => openEditor(createPaletteRecord(), null)
+
+  const handleEditPalette = () =>
+    openEditor(selectedPalette, paletteState.instanceOf(selectedPalette.id))
 
   return (
     <AppShell

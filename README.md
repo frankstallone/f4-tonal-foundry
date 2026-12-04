@@ -78,7 +78,12 @@ keys are left untouched.
 Saving and deleting use an origin-wide Web Lock (HTTPS or localhost). Saves to
 the same existing palette take effect in lock order. If an editor's record has
 been deleted, its save reports the conflict. Cancel discards a queued save.
-Viewing a shared palette requires no storage write or Web Lock.
+Viewing a shared palette requires no storage write or Web Lock. When you edit
+a shared palette or create a new one, the draft stays in this tab's session
+storage until you save or cancel. Reloading restores the latest draft if session
+storage is available. Save adds it to the library. Cancel discards it. Reloading
+an existing saved palette opens its last saved version. A missing editor link
+offers a way back to the dashboard.
 
 With the app running, run the two-tab regression with an installed Chrome and
 Playwright Core:

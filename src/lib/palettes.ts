@@ -12,6 +12,7 @@ export type PaletteRecord = {
 }
 
 const storageKey = 'tonalfoundry:library:v1'
+const draftStorageKey = (id: PaletteId) => `tonalfoundry:palette-draft:v1:${id}`
 
 const defaultOutputSpace: OutputSpace = 'auto'
 
@@ -54,29 +55,69 @@ export const parsePaletteRouteId = (value: unknown): PaletteId | null => {
 export const resolveEditorPalette = (
   routeId: PaletteId,
   stored: PaletteRecord[],
-  staged: PaletteRecord | null,
-): PaletteRecord => {
+  draft: PaletteRecord | null,
+): PaletteRecord | null => {
   const storedPalette = stored.find((palette) => palette.id === routeId)
   if (storedPalette) return storedPalette
-  if (staged?.id === routeId) return staged
+  return draft?.id === routeId ? draft : null
+}
 
-  return {
-    ...seedPalette,
-    id: routeId,
-    name: `Palette ${routeId}`,
-    seed: seedPalette.seed.map((scale) => ({
-      ...scale,
-      keys: scale.keys ? [...scale.keys] : null,
-    })),
+export const isPaletteSeed = (value: unknown): value is PaletteSeed => {
+  if (!value || typeof value !== 'object') return false
+  const scale = value as PaletteSeed
+  return (
+    Number.isFinite(scale.index) &&
+    typeof scale.semantic === 'string' &&
+    (scale.keys === null ||
+      (Array.isArray(scale.keys) &&
+        scale.keys.every((key) => typeof key === 'string')))
+  )
+}
+
+export const readPaletteDraft = (id: PaletteId): PaletteRecord | null => {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.sessionStorage.getItem(draftStorageKey(id))
+    if (raw === null) return null
+    const draft = JSON.parse(raw) as PaletteRecord | null
+    if (
+      draft?.id !== id ||
+      typeof draft.name !== 'string' ||
+      !Array.isArray(draft.seed) ||
+      !draft.seed.every(isPaletteSeed) ||
+      (draft.outputSpace !== undefined &&
+        !['auto', 'srgb', 'oklch', 'p3'].includes(draft.outputSpace))
+    ) {
+      return null
+    }
+    return draft
+  } catch {
+    return null
   }
 }
 
-export const isEditorReady = (
-  routeId: PaletteId | null,
-  initializedPaletteId: PaletteId | null,
-  paletteId: PaletteId,
-) =>
-  routeId !== null && routeId === initializedPaletteId && routeId === paletteId
+export const clearPaletteDraft = (id: PaletteId): void => {
+  if (typeof window === 'undefined') return
+  try {
+    window.sessionStorage.removeItem(draftStorageKey(id))
+  } catch {
+    // Session storage can be unavailable even when the editor is open.
+  }
+}
+
+export const writePaletteDraft = (record: PaletteRecord): boolean => {
+  if (typeof window === 'undefined') return false
+  try {
+    window.sessionStorage.setItem(
+      draftStorageKey(record.id),
+      JSON.stringify(record),
+    )
+    return true
+  } catch {
+    clearPaletteDraft(record.id)
+    return false
+  }
+}
 
 type StoredPalette = { record: PaletteRecord; instance: string }
 

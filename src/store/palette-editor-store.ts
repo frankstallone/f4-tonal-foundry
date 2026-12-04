@@ -14,7 +14,9 @@ export type ScaleState = {
 
 type PaletteEditorState = {
   paletteId: PaletteId
-  initializedPaletteId: PaletteId | null
+  status: 'idle' | 'staged' | 'ready' | 'unavailable'
+  closeEditor: () => void
+  markUnavailable: (id: PaletteId) => void
   instanceAtOpen: string | null
   paletteName: string
   outputSpace: OutputSpace
@@ -69,12 +71,14 @@ const initialPaletteState = buildPaletteState(seedPalette)
 
 export const usePaletteEditorStore = create<PaletteEditorState>((set) => ({
   ...initialPaletteState,
-  initializedPaletteId: null,
+  status: 'idle',
+  closeEditor: () => set({ status: 'idle' }),
+  markUnavailable: (paletteId) => set({ paletteId, status: 'unavailable' }),
   instanceAtOpen: null,
   stagePalette: (palette, instanceAtOpen = null) => {
     set({
       ...buildPaletteState(palette),
-      initializedPaletteId: null,
+      status: 'staged',
       instanceAtOpen,
     })
   },
@@ -82,7 +86,7 @@ export const usePaletteEditorStore = create<PaletteEditorState>((set) => ({
     if (routeId !== palette.id) return
     set({
       ...buildPaletteState(palette),
-      initializedPaletteId: routeId,
+      status: 'ready',
       instanceAtOpen,
     })
   },

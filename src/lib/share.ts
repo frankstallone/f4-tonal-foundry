@@ -1,5 +1,5 @@
 import type { PaletteSeed, Scale } from '@/src/engine'
-import type { OutputSpace } from '@/src/lib/palettes'
+import { isPaletteSeed, type OutputSpace } from '@/src/lib/palettes'
 import { toColor } from '@/src/engine/color'
 import type Color from 'colorjs.io'
 
@@ -51,16 +51,6 @@ export type TailwindThemeExport = {
 }
 
 const createDictionary = <T>(): Record<string, T> => Object.create(null)
-
-const isPaletteSeed = (value: unknown): value is PaletteSeed => {
-  if (!value || typeof value !== 'object') return false
-  const candidate = value as PaletteSeed
-  if (typeof candidate.index !== 'number') return false
-  if (typeof candidate.semantic !== 'string') return false
-  if (candidate.keys === null) return true
-  if (!Array.isArray(candidate.keys)) return false
-  return candidate.keys.every((item) => typeof item === 'string')
-}
 
 export const isSharePayload = (value: unknown): value is SharePayload => {
   if (!value || typeof value !== 'object') return false

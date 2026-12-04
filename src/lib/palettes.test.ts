@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  clearPaletteDraft,
   createPaletteRecord,
   deletePalette,
-  isEditorReady,
   loadPalettes,
   loadPaletteLibrary,
   parsePaletteRouteId,
+  readPaletteDraft,
   resolveEditorPalette,
   seedPalette,
   savePalette,
+  writePaletteDraft,
   type PaletteId,
   type PaletteRecord,
 } from './palettes'
@@ -32,13 +34,20 @@ const palette = (
 
 const storageKey = 'tonalfoundry:library:v1'
 let storage: Map<string, string>
+let sessionStorage: Map<string, string>
 
 beforeEach(() => {
   storage = new Map()
+  sessionStorage = new Map()
   vi.stubGlobal('window', {
     localStorage: {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => storage.set(key, value),
+    },
+    sessionStorage: {
+      getItem: (key: string) => sessionStorage.get(key) ?? null,
+      setItem: (key: string, value: string) => sessionStorage.set(key, value),
+      removeItem: (key: string) => sessionStorage.delete(key),
     },
   })
   // Model exclusive requests by name; the two-tab browser test uses real Web Locks.
@@ -72,6 +81,7 @@ describe('createPaletteRecord', () => {
       expect(parsePaletteRouteId(draft.id)).toBe(draft.id)
     }
     expect(storage.size).toBe(0)
+    expect(sessionStorage.size).toBe(0)
     expect(loadPalettes()).toEqual([seedPalette])
   })
 })
@@ -104,6 +114,111 @@ describe('parsePaletteRouteId', () => {
   })
 })
 
+describe('palette draft storage', () => {
+  it('preserves exact editor input in session storage', () => {
+    const draft = palette(createPaletteRecord().id, {
+      name: '',
+      outputSpace: 'p3',
+      seed: [
+        { index: 3, semantic: '  ', keys: ['', ' oklch(52%', ' #abcd '] },
+        { index: 1, semantic: '', keys: [] },
+        { index: 2, semantic: 'neutral', keys: null },
+      ],
+    })
+
+    expect(writePaletteDraft(draft)).toBe(true)
+    expect(readPaletteDraft(draft.id)).toEqual(draft)
+    expect(storage.size).toBe(0)
+  })
+
+  it('keeps drafts separate when updating and clearing one palette', () => {
+    const first = palette(1)
+    const second = palette(2, { seed: [], outputSpace: undefined })
+    expect(readPaletteDraft(first.id)).toBeNull()
+    writePaletteDraft(first)
+    writePaletteDraft(second)
+    const update = { ...first, name: 'Updated' }
+    writePaletteDraft(update)
+
+    expect(readPaletteDraft(first.id)).toEqual(update)
+    clearPaletteDraft(first.id)
+    expect(readPaletteDraft(first.id)).toBeNull()
+    expect(readPaletteDraft(second.id)).toEqual(second)
+  })
+
+  it.each([
+    ['invalid JSON', '{'],
+    ['null', 'null'],
+    ['a different ID', JSON.stringify(palette(2))],
+    ['an invalid name', JSON.stringify({ ...palette(1), name: 42 })],
+    [
+      'an invalid output space',
+      JSON.stringify({ ...palette(1), outputSpace: 'lab' }),
+    ],
+    ['an invalid seed', JSON.stringify({ ...palette(1), seed: null })],
+    ['an invalid scale', JSON.stringify({ ...palette(1), seed: [null] })],
+    [
+      'an invalid scale index',
+      JSON.stringify({
+        ...palette(1),
+        seed: [{ index: '1', semantic: '', keys: null }],
+      }),
+    ],
+    [
+      'an invalid scale name',
+      JSON.stringify({
+        ...palette(1),
+        seed: [{ index: 1, semantic: false, keys: null }],
+      }),
+    ],
+    [
+      'an invalid color key',
+      JSON.stringify({
+        ...palette(1),
+        seed: [{ index: 1, semantic: '', keys: [null] }],
+      }),
+    ],
+  ])('ignores %s in a stored draft', (_description, raw) => {
+    vi.spyOn(window.sessionStorage, 'getItem').mockReturnValue(raw)
+
+    expect(readPaletteDraft(1)).toBeNull()
+  })
+
+  it('discards the stale snapshot if writing the latest draft fails', () => {
+    const first = palette(1)
+    const second = palette(2)
+    writePaletteDraft(first)
+    writePaletteDraft(second)
+    vi.spyOn(window.sessionStorage, 'setItem').mockImplementationOnce(() => {
+      throw new Error('Storage quota exceeded')
+    })
+
+    expect(writePaletteDraft({ ...first, name: 'Latest' })).toBe(false)
+    expect(readPaletteDraft(first.id)).toBeNull()
+    expect(readPaletteDraft(second.id)).toEqual(second)
+  })
+
+  it('handles blocked session storage', () => {
+    vi.stubGlobal('window', {
+      get sessionStorage() {
+        throw new Error('Storage unavailable')
+      },
+    })
+
+    expect(readPaletteDraft(1)).toBeNull()
+    expect(writePaletteDraft(palette(1))).toBe(false)
+    expect(() => clearPaletteDraft(1)).not.toThrow()
+  })
+
+  it('handles calls outside the browser', () => {
+    vi.stubGlobal('window', undefined)
+
+    expect(readPaletteDraft(1)).toBeNull()
+    expect(writePaletteDraft(palette(1))).toBe(false)
+    expect(() => clearPaletteDraft(1)).not.toThrow()
+  })
+})
+
 describe('resolveEditorPalette', () => {
   it('prefers the stored record for the route ID', () => {
     const stored = palette(2, { name: 'Stored' })
@@ -126,35 +241,14 @@ describe('resolveEditorPalette', () => {
     const resolved = resolveEditorPalette(3, loadPalettes(), staged)
     expect(resolved).toBe(staged)
 
-    const id = await savePalette(resolved, null)
+    const id = await savePalette(resolved!, null)
     expect(loadPalettes()).toEqual([original, { ...staged, id }])
   })
 
-  it('ignores a stale draft and creates a route-scoped fallback', () => {
-    const resolved = resolveEditorPalette(42, [palette(1)], palette(2))
-
-    expect(resolved.id).toBe(42)
-    expect(resolved.name).toBe('Palette 42')
-    expect(resolved.seed).toEqual(seedPalette.seed)
-    expect(resolved.seed).not.toBe(seedPalette.seed)
+  it('returns null without a stored record or a same-ID draft', () => {
+    expect(resolveEditorPalette(42, [palette(1)], palette(2))).toBeNull()
+    expect(resolveEditorPalette(42, [palette(1)], null)).toBeNull()
   })
-})
-
-describe('isEditorReady', () => {
-  it.each([
-    [1, 1, 1, true],
-    [2, 2, 2, true],
-    [null, 1, 1, false],
-    [1, null, 1, false],
-    [1, 1, 2, false],
-    [2, 1, 1, false],
-    [2, 2, 1, false],
-  ] as const)(
-    'checks route %s, initialized %s, and store %s',
-    (routeId, initializedId, storeId, expected) => {
-      expect(isEditorReady(routeId, initializedId, storeId)).toBe(expected)
-    },
-  )
 })
 
 describe('concurrent palette writes', () => {

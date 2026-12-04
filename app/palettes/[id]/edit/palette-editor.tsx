@@ -10,6 +10,7 @@ import {
   useState,
   useId,
 } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import Color from 'colorjs.io'
 import { Copy, EllipsisVertical, Plus, Share2, Trash2 } from 'lucide-react'
@@ -68,7 +69,9 @@ import { buildPalette, buildScaleRamp, colorToHex } from '@/src/engine'
 import type { PaletteSeed } from '@/src/engine'
 import {
   deletePalette,
-  isEditorReady,
+  clearPaletteDraft,
+  readPaletteDraft,
+  writePaletteDraft,
   loadPaletteLibrary,
   resolveEditorPalette,
   savePalette,
@@ -105,7 +108,7 @@ type EditorStoreSnapshot = ReturnType<
   (typeof usePaletteEditorStore)['getState']
 >
 
-const toStagedPalette = (state: EditorStoreSnapshot): PaletteRecord => ({
+const toDraftRecord = (state: EditorStoreSnapshot): PaletteRecord => ({
   id: state.paletteId,
   name: state.paletteName,
   outputSpace: state.outputSpace,
@@ -403,11 +406,9 @@ ScalePreviewCard.displayName = 'ScalePreviewCard'
 function PaletteActions({
   paletteId,
   hasInvalidKeys,
-  onSaved,
 }: {
   paletteId: PaletteId
   hasInvalidKeys: boolean
-  onSaved: (saved: { paletteId: PaletteId; timestamp: number }) => void
 }) {
   const router = useRouter()
   const paletteActionsRef = useRef<HTMLButtonElement>(null)
@@ -482,7 +483,8 @@ function PaletteActions({
     const state = usePaletteEditorStore.getState()
     if (
       hasInvalidKeys ||
-      !isEditorReady(paletteId, state.initializedPaletteId, state.paletteId)
+      state.status !== 'ready' ||
+      state.paletteId !== paletteId
     ) {
       return
     }
@@ -498,13 +500,19 @@ function PaletteActions({
     await runMutation(
       (signal) => savePalette(nextRecord, state.instanceAtOpen, signal),
       (savedId) => {
-        onSaved({ paletteId, timestamp: Date.now() })
+        closeEditor()
         router.push(`/dashboard?selected=${savedId}`)
       },
     )
   }
 
+  const closeEditor = () => {
+    usePaletteEditorStore.getState().closeEditor()
+    clearPaletteDraft(paletteId)
+  }
+
   const handleCancel = () => {
+    closeEditor()
     pending.current?.abort()
     router.push('/dashboard')
   }
@@ -517,7 +525,7 @@ function PaletteActions({
     }
     await runMutation(
       (signal) => deletePalette(paletteId, instance, signal),
-      () => router.push('/dashboard'),
+      handleCancel,
     )
   }
 
@@ -648,31 +656,20 @@ function PaletteActions({
 
 export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
   const router = useRouter()
-  const initializePalette = usePaletteEditorStore(
-    (state) => state.initializePalette,
-  )
-  const initializedPaletteId = usePaletteEditorStore(
-    (state) => state.initializedPaletteId,
-  )
-  const storePaletteId = usePaletteEditorStore((state) => state.paletteId)
-  const editorReady = isEditorReady(
-    paletteId,
-    initializedPaletteId,
-    storePaletteId,
+  const status = usePaletteEditorStore((state) =>
+    state.paletteId === paletteId ? state.status : 'idle',
   )
 
   useEffect(() => {
     const state = usePaletteEditorStore.getState()
-    const stagedPalette =
-      state.initializedPaletteId === null && state.paletteId === paletteId
-        ? toStagedPalette(state)
-        : null
-    const { palettes: stored, instanceOf } = loadPaletteLibrary()
-    const currentInstance = instanceOf(paletteId)
+    const { palettes, instanceOf } = loadPaletteLibrary()
+    const instance = instanceOf(paletteId)
+    const samePalette = state.paletteId === paletteId
     if (
-      stagedPalette &&
+      samePalette &&
+      state.status === 'staged' &&
       state.instanceAtOpen !== null &&
-      state.instanceAtOpen !== currentInstance
+      state.instanceAtOpen !== instance
     ) {
       toast.error(
         'This palette changed or was deleted in another tab. Select it again.',
@@ -680,15 +677,46 @@ export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
       router.replace('/dashboard')
       return
     }
-    const resolvedPalette = resolveEditorPalette(
-      paletteId,
-      stored,
-      stagedPalette,
-    )
-    initializePalette(paletteId, resolvedPalette, currentInstance)
-  }, [initializePalette, paletteId, router])
 
-  if (!editorReady) {
+    const sessionDraft = readPaletteDraft(paletteId)
+    const liveDraft =
+      samePalette &&
+      state.instanceAtOpen === null &&
+      (state.status === 'staged' || state.status === 'ready')
+        ? toDraftRecord(state)
+        : null
+    const record = resolveEditorPalette(
+      paletteId,
+      palettes,
+      liveDraft ?? sessionDraft,
+    )
+    if (!record) {
+      state.markUnavailable(paletteId)
+      return
+    }
+
+    state.initializePalette(paletteId, record, instance)
+    if (instance !== null && sessionDraft) clearPaletteDraft(paletteId)
+  }, [paletteId, router])
+
+  if (status === 'unavailable') {
+    return (
+      <main id="main" tabIndex={-1} className="mx-auto max-w-lg px-6 py-16">
+        <h1 className="text-2xl font-semibold">This palette is unavailable</h1>
+        <p className="mt-2 text-muted-foreground">
+          Open a saved palette from the dashboard. If someone shared this
+          palette with you, reopen the original share link.
+        </p>
+        <Link
+          href="/dashboard"
+          className="mt-6 inline-block text-sm font-medium underline underline-offset-4"
+        >
+          Back to dashboard
+        </Link>
+      </main>
+    )
+  }
+  if (status !== 'ready') {
     return (
       <main id="main" tabIndex={-1} className="min-h-dvh bg-background p-6">
         <p role="status">Loading palette…</p>
@@ -698,7 +726,35 @@ export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
   return <ReadyPaletteEditor paletteId={paletteId} />
 }
 
+function DraftRecoveryNotice({ paletteId }: { paletteId: PaletteId }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    // Capture each edit before the browser can reload, including incomplete keys.
+    const persist = (next: EditorStoreSnapshot) => {
+      if (
+        next.paletteId !== paletteId ||
+        next.status !== 'ready' ||
+        next.instanceAtOpen !== null
+      )
+        return
+      setFailed(!writePaletteDraft(toDraftRecord(next)))
+    }
+    persist(usePaletteEditorStore.getState())
+    return usePaletteEditorStore.subscribe(persist)
+  }, [paletteId])
+
+  return failed ? (
+    <p role="status" className="border-b bg-muted px-4 py-3 text-sm sm:px-6">
+      Your browser could not keep this draft. Save before reloading to keep your
+      edits.
+    </p>
+  ) : null
+}
+
 function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
+  const isDraft = usePaletteEditorStore(
+    (state) => state.instanceAtOpen === null,
+  )
   const paletteName = usePaletteEditorStore((state) => state.paletteName)
   const setPaletteName = usePaletteEditorStore((state) => state.setPaletteName)
   const outputSpace = usePaletteEditorStore((state) => state.outputSpace)
@@ -707,10 +763,6 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
   const addScale = usePaletteEditorStore((state) => state.addScale)
   const paletteNameId = useId()
   const outputSpaceLabelId = useId()
-  const [lastSavedAt, setLastSavedAt] = useState<{
-    paletteId: PaletteId
-    timestamp: number
-  } | null>(null)
   const preview = usePreviewSettings()
   const hasInvalidKeys = usePaletteEditorStore(
     useCallback(
@@ -730,11 +782,7 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
     <AppShell
       title="Edit palette"
       actions={
-        <PaletteActions
-          paletteId={paletteId}
-          hasInvalidKeys={hasInvalidKeys}
-          onSaved={setLastSavedAt}
-        />
+        <PaletteActions paletteId={paletteId} hasInvalidKeys={hasInvalidKeys} />
       }
       sidebar={
         <SidebarContent>
@@ -749,9 +797,6 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
                   placeholder="Palette name"
                 />
               </div>
-              {lastSavedAt?.paletteId === paletteId ? (
-                <p className="text-xs text-muted-foreground">Saved just now.</p>
-              ) : null}
               {hasInvalidKeys ? (
                 <p className="text-xs text-destructive">
                   Fix invalid keys before saving.
@@ -814,6 +859,7 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
       }
     >
       <div className="flex h-full flex-col">
+        {isDraft && <DraftRecoveryNotice paletteId={paletteId} />}
         <div className="divide-y divide-border">
           {scaleOrder.map((scaleId) => (
             <ScalePreviewCard
