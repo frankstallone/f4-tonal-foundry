@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { measure } from '@/src/lib/analytics'
 import { AppShell } from '@/components/app-shell'
 import {
   SidebarContent,
@@ -172,6 +173,7 @@ export default function DashboardClient() {
     const shareUrl = `${window.location.origin}/dashboard?share=${encodeSharePayload(payload)}`
     try {
       await navigator.clipboard.writeText(shareUrl)
+      measure('share_link_copied', 'dashboard')
       toast.success('Share link copied.')
     } catch {
       window.prompt('Copy this share link:', shareUrl)
@@ -222,7 +224,10 @@ export default function DashboardClient() {
     router.push(`/palettes/${record.id}/edit`)
   }
 
-  const handleCreatePalette = () => openEditor(createPaletteRecord(), null)
+  const handleCreatePalette = () => {
+    openEditor(createPaletteRecord(), null)
+    measure('palette_started', 'dashboard')
+  }
 
   const handleEditPalette = () =>
     openEditor(selectedPalette, paletteState.instanceOf(selectedPalette.id))

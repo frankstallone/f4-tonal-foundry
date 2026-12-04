@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation'
 import Color from 'colorjs.io'
 import { Copy, EllipsisVertical, Plus, Share2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { measure } from '@/src/lib/analytics'
 import { AppShell } from '@/components/app-shell'
 import {
   AlertDialog,
@@ -450,6 +451,7 @@ function PaletteActions({
     const shareUrl = `${window.location.origin}/dashboard?share=${encodeSharePayload(payload)}`
     try {
       await navigator.clipboard.writeText(shareUrl)
+      measure('share_link_copied', 'editor')
       toast.success('Share link copied.')
     } catch {
       window.prompt('Copy this share link:', shareUrl)
@@ -500,6 +502,7 @@ function PaletteActions({
     await runMutation(
       (signal) => savePalette(nextRecord, state.instanceAtOpen, signal),
       (savedId) => {
+        measure('palette_saved', 'editor')
         closeEditor()
         router.push(`/dashboard?selected=${savedId}`)
       },
