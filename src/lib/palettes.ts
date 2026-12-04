@@ -103,7 +103,49 @@ const readArray = <T>(raw: string | null): T[] => {
   return value
 }
 
+// Old releases can delete a numeric record and recreate identical bytes at the
+// same ID. Keep a document-local witness of removals while a view is open.
+type LegacyLifetimes = { reset: number; removed: Map<PaletteId, number> }
+const observedWindows = new WeakMap<Window, LegacyLifetimes>()
+const observeLegacyLifetimes = () => {
+  const active = observedWindows.get(window)
+  if (active) return active
+  const lifetimes: LegacyLifetimes = { reset: 0, removed: new Map() }
+  observedWindows.set(window, lifetimes)
+  const invalidateAll = () => {
+    lifetimes.reset++
+    lifetimes.removed.clear()
+  }
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) invalidateAll()
+  })
+  window.addEventListener('storage', (event) => {
+    if (event.storageArea !== window.localStorage) return
+    if (event.key === null) return invalidateAll()
+    if (event.key !== storageKey && event.key !== legacyStorageKey) return
+    if (
+      event.key === legacyStorageKey &&
+      window.localStorage.getItem(storageKey) !== null
+    )
+      return
+    try {
+      const before = readArray<PaletteRecord>(event.oldValue)
+      const after = new Set(
+        readArray<PaletteRecord>(event.newValue).map((record) => record.id),
+      )
+      for (const { id } of before) {
+        if (!after.has(id))
+          lifetimes.removed.set(id, (lifetimes.removed.get(id) ?? 0) + 1)
+      }
+    } catch {
+      invalidateAll()
+    }
+  })
+  return lifetimes
+}
+
 const readLibrary = () => {
+  const lifetimes = observeLegacyLifetimes()
   const storage = window.localStorage
   const raw = storage.getItem(storageKey) ?? storage.getItem(legacyStorageKey)
   const old = readArray<PaletteRecord>(raw)
@@ -139,10 +181,15 @@ const readLibrary = () => {
   }
   // Legacy records have no generation token. A changed legacy value may be a
   // different palette reusing that numeric ID, so an open editor must reload.
-  const instanceOf = (id: PaletteId): string | null =>
-    visible.has(id)
-      ? (instances.get(id) ?? JSON.stringify(legacy.get(id)))
-      : null
+  const reset = lifetimes.reset
+  const removed = new Map(lifetimes.removed)
+  const instanceOf = (id: PaletteId): string | null => {
+    if (!visible.has(id)) return null
+    const token = instances.get(id) ?? JSON.stringify(legacy.get(id))
+    return typeof id === 'number'
+      ? `${reset}/${removed.get(id) ?? 0}/${token}`
+      : token
+  }
   return { legacy, visible, changes, aliases, instances, instanceOf }
 }
 

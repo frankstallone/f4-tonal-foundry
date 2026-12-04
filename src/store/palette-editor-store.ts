@@ -20,7 +20,7 @@ type PaletteEditorState = {
   outputSpace: OutputSpace
   scaleOrder: number[]
   scales: Record<number, ScaleState>
-  stagePalette: (palette: PaletteRecord) => void
+  stagePalette: (palette: PaletteRecord, instance?: string | null) => void
   initializePalette: (
     routeId: PaletteId,
     palette: PaletteRecord,
@@ -71,11 +71,11 @@ export const usePaletteEditorStore = create<PaletteEditorState>((set) => ({
   ...initialPaletteState,
   initializedPaletteId: null,
   instanceAtOpen: null,
-  stagePalette: (palette) => {
+  stagePalette: (palette, instanceAtOpen = null) => {
     set({
       ...buildPaletteState(palette),
       initializedPaletteId: null,
-      instanceAtOpen: null,
+      instanceAtOpen,
     })
   },
   initializePalette: (routeId, palette, instanceAtOpen) => {

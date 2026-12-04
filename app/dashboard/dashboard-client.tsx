@@ -49,6 +49,7 @@ type PalettePreview = {
 }
 
 type DashboardState = {
+  instanceOf: (id: PaletteId) => string | null
   palettes: PaletteRecord[]
   selected: PalettePreview
   previous?: PalettePreview
@@ -101,7 +102,7 @@ export default function DashboardClient() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      const { palettes: stored, aliases } = loadPaletteLibrary()
+      const { palettes: stored, aliases, instanceOf } = loadPaletteLibrary()
       const routeId = parsePaletteRouteId(selected)
       const selectedId =
         typeof routeId === 'number'
@@ -117,6 +118,7 @@ export default function DashboardClient() {
           outputSpace: payload.outputSpace ?? nextPalette.outputSpace,
         }
         setPaletteState(() => ({
+          instanceOf,
           palettes: [sharedPalette, ...stored],
           selected: generatePreview(sharedPalette),
         }))
@@ -131,7 +133,11 @@ export default function DashboardClient() {
           ) ??
           stored[0] ??
           seedPalette
-        return { palettes: stored, selected: generatePreview(record) }
+        return {
+          instanceOf,
+          palettes: stored,
+          selected: generatePreview(record),
+        }
       })
     }, 0)
     return () => window.clearTimeout(timer)
@@ -143,7 +149,7 @@ export default function DashboardClient() {
       const record = current.palettes.find((palette) => palette.id === id)
       if (!record) return current
       return {
-        palettes: current.palettes,
+        ...current,
         selected:
           current.previous?.record === record
             ? current.previous
@@ -220,7 +226,12 @@ export default function DashboardClient() {
   }
 
   const handleEditPalette = () => {
-    usePaletteEditorStore.getState().stagePalette(selectedPalette)
+    usePaletteEditorStore
+      .getState()
+      .stagePalette(
+        selectedPalette,
+        paletteState.instanceOf(selectedPalette.id),
+      )
     router.push(`/palettes/${selectedPalette.id}/edit`)
   }
 

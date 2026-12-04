@@ -36,6 +36,7 @@ let storage: Map<string, string>
 beforeEach(() => {
   storage = new Map()
   vi.stubGlobal('window', {
+    addEventListener: vi.fn(),
     localStorage: {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => storage.set(key, value),

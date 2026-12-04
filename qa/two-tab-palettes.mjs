@@ -154,20 +154,31 @@ async function assertDraft(page, link, draft) {
 
 // Route the old tab's document, assets and navigations to a real build of the
 // base release, while the browser still sees one origin and one storage area.
+async function useOldRelease(page) {
+  await page.route(origin + '/**', async (route) => {
+    const url = new URL(route.request().url())
+    const response = await route.fetch({
+      url: new URL(url.pathname + url.search, process.env.LEGACY_ORIGIN).href,
+    })
+    await route.fulfill({ response })
+  })
+}
+async function deleteFromEditor(page) {
+  await page.getByRole('button', { name: 'More palette actions' }).click()
+  await page.getByRole('menuitem', { name: 'Delete palette' }).click()
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Delete palette' })
+    .click()
+  await page.waitForURL('**/dashboard')
+}
 for (const legacyFirst of [true, false]) {
   test(
     `mixed release dashboard creates, legacy save first = ${legacyFirst}`,
     { skip: !process.env.LEGACY_ORIGIN },
     async (t) => {
       const [oldTab, newTab] = await openTabs(t)
-      await oldTab.route(origin + '/**', async (route) => {
-        const url = new URL(route.request().url())
-        const response = await route.fetch({
-          url: new URL(url.pathname + url.search, process.env.LEGACY_ORIGIN)
-            .href,
-        })
-        await route.fulfill({ response })
-      })
+      await useOldRelease(oldTab)
       await createFromDashboard(oldTab, drafts[0])
       await createFromDashboard(newTab, drafts[1])
       const links = [oldTab.url(), newTab.url()]
@@ -301,3 +312,59 @@ test('Cancel aborts a queued save before another editor opens', async (t) => {
   assert.equal(editor.url(), secondLink)
   assert.equal(await nameField(editor).inputValue(), 'Another unsaved edit')
 })
+
+test('a stale dashboard cannot turn its deleted saved selection into a draft', async (t) => {
+  const [cached, deleting] = await openTabs(t)
+  await createFromDashboard(cached, drafts[0])
+  const link = cached.url()
+  await save(cached, drafts[0])
+  await deleting.goto(link)
+  await deleteFromEditor(deleting)
+  await cached.getByRole('button', { name: 'Edit palette' }).click()
+  await cached
+    .getByText(
+      'This palette changed or was deleted in another tab. Select it again.',
+    )
+    .waitFor()
+  await cached.getByRole('button', { name: 'Create palette' }).waitFor()
+  await cached.reload()
+  await cached.getByRole('button', { name: 'Prism', exact: true }).waitFor()
+  assert.equal(
+    await cached
+      .getByRole('button', { name: drafts[0].name, exact: true })
+      .count(),
+    0,
+  )
+})
+
+test(
+  'an old release deleting and recreating identical bytes invalidates a live numeric editor',
+  { skip: !process.env.LEGACY_ORIGIN },
+  async (t) => {
+    const [old, stale] = await openTabs(t)
+    await useOldRelease(old)
+    const original = { name: 'New Palette 2', color: '#6366f1' }
+    await createFromDashboard(old, original)
+    const link = old.url()
+    await save(old, original)
+    const before = await old.evaluate(() =>
+      localStorage.getItem('tonalfoundry:palettes'),
+    )
+    await stale.goto(link)
+    await nameField(stale).fill('Edit from a previous lifetime')
+    await old.goto(link)
+    await deleteFromEditor(old)
+    await createFromDashboard(old, original)
+    assert.equal(old.url(), link)
+    await save(old, original)
+    assert.equal(
+      await old.evaluate(() => localStorage.getItem('tonalfoundry:palettes')),
+      before,
+    )
+    await stale.getByRole('button', { name: 'Save palette' }).click()
+    await stale
+      .getByText('This palette changed in another tab. Reopen it to edit.')
+      .waitFor()
+    await assertDraft(stale, link, original)
+  },
+)

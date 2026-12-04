@@ -663,8 +663,23 @@ export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
 
   useEffect(() => {
     const state = usePaletteEditorStore.getState()
-    const stagedPalette = toStagedPalette(state)
+    const stagedPalette =
+      state.initializedPaletteId === null && state.paletteId === paletteId
+        ? toStagedPalette(state)
+        : null
     const { palettes: stored, aliases, instanceOf } = loadPaletteLibrary()
+    const currentInstance = instanceOf(paletteId)
+    if (
+      stagedPalette &&
+      state.instanceAtOpen !== null &&
+      state.instanceAtOpen !== currentInstance
+    ) {
+      toast.error(
+        'This palette changed or was deleted in another tab. Select it again.',
+      )
+      router.replace('/dashboard')
+      return
+    }
     const canonical = typeof paletteId === 'number' && aliases.get(paletteId)
     if (canonical) {
       router.replace(`/palettes/${canonical}/edit`)
@@ -675,7 +690,7 @@ export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
       stored,
       stagedPalette,
     )
-    initializePalette(paletteId, resolvedPalette, instanceOf(paletteId))
+    initializePalette(paletteId, resolvedPalette, currentInstance)
   }, [initializePalette, paletteId, router])
 
   if (!editorReady) {
