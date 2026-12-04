@@ -16,7 +16,7 @@ const editorSnapshot = () => {
   const state = usePaletteEditorStore.getState()
   return {
     paletteId: state.paletteId,
-    initializedPaletteId: state.initializedPaletteId,
+    status: state.status,
     instanceAtOpen: state.instanceAtOpen,
     paletteName: state.paletteName,
     outputSpace: state.outputSpace,
@@ -37,7 +37,7 @@ describe('palette editor transitions', () => {
 
     expect(editorSnapshot()).toEqual({
       paletteId: 2,
-      initializedPaletteId: null,
+      status: 'staged',
       instanceAtOpen: null,
       paletteName: 'Draft Palette',
       outputSpace: 'p3',
@@ -65,7 +65,7 @@ describe('palette editor transitions', () => {
     expect(notifications).toHaveLength(1)
     expect(notifications[0]).toEqual({
       paletteId: 2,
-      initializedPaletteId: 2,
+      status: 'ready',
       instanceAtOpen: null,
       paletteName: 'Draft Palette',
       outputSpace: 'p3',

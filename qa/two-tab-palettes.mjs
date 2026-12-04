@@ -26,10 +26,28 @@ const existing = {
   name: 'Already saved',
   seed: [{ index: 1, semantic: 'existing', keys: ['#334455'] }],
 }
+const shared = {
+  name: 'Shared source',
+  outputSpace: 'srgb',
+  seed: [
+    { index: 4, semantic: 'Shared ocean', keys: ['#334455'] },
+    { index: 1, semantic: 'Shared clay', keys: ['#aa5533'] },
+  ],
+}
 const nameField = (page) =>
   page.getByRole('textbox', { name: 'Palette name', exact: true })
-const colorField = (page) =>
-  page.getByRole('textbox', { name: 'Key color 1', exact: true })
+const colorField = (page, number = 1) =>
+  page.getByRole('textbox', { name: `Key color ${number}`, exact: true })
+const scaleNameField = (page) =>
+  page.getByRole('textbox', { name: 'Scale name', exact: true })
+const outputSpaceField = (page) =>
+  page.getByRole('combobox', { name: 'Output space', exact: true })
+const fieldValues = (locator) =>
+  locator.evaluateAll((fields) => fields.map((field) => field.value))
+const shareLink = (payload) =>
+  origin +
+  '/dashboard?share=' +
+  encodeURIComponent(Buffer.from(JSON.stringify(payload)).toString('base64'))
 
 async function save(page, draft) {
   await page.getByRole('button', { name: 'Save palette' }).click()
@@ -141,8 +159,7 @@ async function openTabs(t) {
 }
 
 async function createFromDashboard(page, draft) {
-  await page.goto(origin + '/dashboard')
-  await page.getByRole('button', { name: 'Create palette' }).click()
+  await openDraft(page, 'new')
   await nameField(page).fill(draft.name)
   await colorField(page).fill(draft.color)
 }
@@ -154,6 +171,50 @@ async function assertDraft(page, link, draft) {
   assert.equal(await colorField(page).inputValue(), draft.color)
 }
 
+async function assertUnavailable(page) {
+  await page
+    .getByRole('heading', { name: 'This palette is unavailable', exact: true })
+    .waitFor()
+  const dashboardLink = page.getByRole('link', {
+    name: 'Back to dashboard',
+    exact: true,
+  })
+  await dashboardLink.waitFor()
+  assert.equal(await dashboardLink.getAttribute('href'), '/dashboard')
+  assert.equal(
+    await page.getByRole('button', { name: 'Save palette' }).count(),
+    0,
+  )
+}
+
+async function assertLibrary(page, names) {
+  await page.getByRole('button', { name: 'Prism', exact: true }).waitFor()
+  assert.deepEqual(
+    (await page.locator('aside ul button').allTextContents()).sort(),
+    names.toSorted(),
+  )
+}
+
+async function openDraft(page, source) {
+  if (source === 'shared') {
+    await page.goto(shareLink(shared))
+    await page.getByRole('button', { name: 'Edit palette' }).click()
+    assert.equal(await nameField(page).inputValue(), shared.name)
+    assert.deepEqual(
+      await fieldValues(scaleNameField(page)),
+      shared.seed.map((scale) => scale.semantic),
+    )
+    assert.deepEqual(
+      await fieldValues(colorField(page)),
+      shared.seed.map((scale) => scale.keys[0]),
+    )
+    return
+  }
+  await page.goto(origin + '/dashboard')
+  await page.getByRole('button', { name: 'Create palette' }).click()
+  await nameField(page).waitFor()
+}
+
 async function deleteFromEditor(page) {
   await page.getByRole('button', { name: 'More palette actions' }).click()
   await page.getByRole('menuitem', { name: 'Delete palette' }).click()
@@ -163,20 +224,157 @@ async function deleteFromEditor(page) {
     .click()
   await page.waitForURL('**/dashboard')
 }
-test('an unsaved numeric link and a dashboard create keep independent identities', async (t) => {
-  const [direct, dashboard] = await openTabs(t)
-  const link = origin + '/palettes/2/edit'
-  await direct.goto(link)
-  await nameField(direct).fill(drafts[0].name)
-  await colorField(direct).first().fill(drafts[0].color)
-  await createFromDashboard(dashboard, drafts[1])
-  const newLink = dashboard.url()
-  await save(dashboard, drafts[1])
-  await save(direct, drafts[0])
-  await assertDraft(dashboard, newLink, drafts[1])
-  await direct.goto(link)
-  assert.equal(await nameField(direct).inputValue(), drafts[0].name)
-  assert.equal(await colorField(direct).first().inputValue(), drafts[0].color)
+
+for (const source of ['new', 'shared']) {
+  test(`reload restores the latest ${source} draft in its tab until Save`, async (t) => {
+    const [editor, observer] = await openTabs(t)
+    await openDraft(editor, source)
+    const link = editor.url()
+    const draft = drafts[0]
+    await nameField(editor).fill('First edit')
+    await scaleNameField(editor).first().fill('First scale')
+    await colorField(editor).first().fill('#123456')
+    await editor
+      .getByRole('button', { name: 'Add key', exact: true })
+      .first()
+      .click()
+    await colorField(editor, 2).fill('#112233')
+    await editor.getByRole('button', { name: 'Add scale', exact: true }).click()
+    await scaleNameField(editor).last().fill('Last scale')
+    await colorField(editor).last().fill('#abcdef')
+    await outputSpaceField(editor).click()
+    await editor
+      .getByRole('option', { name: 'Display P3', exact: true })
+      .click()
+    await nameField(editor).fill(draft.name)
+    await colorField(editor).first().fill(draft.color)
+    await editor.reload()
+
+    assert.equal(editor.url(), link)
+    assert.equal(await nameField(editor).inputValue(), draft.name)
+    const middle = source === 'shared' ? [shared.seed[1]] : []
+    assert.deepEqual(await fieldValues(scaleNameField(editor)), [
+      'First scale',
+      ...middle.map((scale) => scale.semantic),
+      'Last scale',
+    ])
+    assert.deepEqual(await fieldValues(colorField(editor)), [
+      draft.color,
+      ...middle.map((scale) => scale.keys[0]),
+      '#abcdef',
+    ])
+    assert.deepEqual(await fieldValues(colorField(editor, 2)), ['#112233'])
+    await outputSpaceField(editor)
+      .getByText('Display P3', { exact: true })
+      .waitFor()
+
+    await observer.goto(link)
+    await assertUnavailable(observer)
+    await observer.goto(origin + '/dashboard')
+    await assertLibrary(observer, ['Prism'])
+    assert.equal(
+      await observer.evaluate(() =>
+        localStorage.getItem('tonalfoundry:library:v1'),
+      ),
+      null,
+    )
+    await save(editor, draft)
+    await observer.reload()
+    await assertLibrary(observer, ['Prism', draft.name])
+  })
+
+  test(`Cancel makes a ${source} draft unavailable on Back and direct re-entry`, async (t) => {
+    const [page] = await openTabs(t)
+    await openDraft(page, source)
+    const link = page.url()
+    await nameField(page).fill('Canceled draft')
+    await colorField(page).first().fill('#123456')
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await page.waitForURL('**/dashboard')
+    await assertLibrary(page, ['Prism'])
+    await page.goBack()
+    assert.equal(page.url(), link)
+    await assertUnavailable(page)
+    await page.goto(link)
+    await assertUnavailable(page)
+    await page.getByRole('link', { name: 'Back to dashboard' }).click()
+    await page.waitForURL('**/dashboard')
+    await assertLibrary(page, ['Prism'])
+    if (source === 'shared') await openDraft(page, source)
+  })
+}
+
+test('reload and Cancel discard edits to an already saved palette', async (t) => {
+  const [page] = await openTabs(t)
+  const draft = drafts[0]
+  await createFromDashboard(page, draft)
+  const link = page.url()
+  await save(page, draft)
+
+  await assertDraft(page, link, draft)
+  await nameField(page).fill('Discard on reload')
+  await colorField(page).fill('#123456')
+  await page.reload()
+  assert.equal(await nameField(page).inputValue(), draft.name)
+  assert.equal(await colorField(page).inputValue(), draft.color)
+
+  await nameField(page).fill('Discard on Cancel')
+  await colorField(page).fill('#abcdef')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.waitForURL('**/dashboard')
+  await assertLibrary(page, ['Prism', draft.name])
+  await page.goBack()
+  assert.equal(page.url(), link)
+  assert.equal(await nameField(page).inputValue(), draft.name)
+  assert.equal(await colorField(page).inputValue(), draft.color)
+})
+
+test('a failed Save leaves the draft available to reload and retry', async (t) => {
+  const [page] = await openTabs(t)
+  await createFromDashboard(page, drafts[0])
+  const link = page.url()
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (this === localStorage) throw new Error('The library is full.')
+      return write.call(this, key, value)
+    }
+  })
+  await page.getByRole('button', { name: 'Save palette' }).click()
+  await page.getByText('The library is full.').waitFor()
+  assert.equal(page.url(), link)
+  await page.reload()
+  assert.equal(await nameField(page).inputValue(), drafts[0].name)
+  assert.equal(await colorField(page).inputValue(), drafts[0].color)
+  await save(page, drafts[0])
+})
+
+test('a missing numeric palette link opens the unavailable view', async (t) => {
+  const [page] = await openTabs(t)
+  await page.goto(origin + '/palettes/2/edit')
+  await assertUnavailable(page)
+})
+
+test('a draft can be edited and saved live with session storage blocked', async (t) => {
+  const [page] = await openTabs(t)
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'sessionStorage', {
+      get() {
+        throw new DOMException('Blocked', 'SecurityError')
+      },
+    })
+  })
+  await createFromDashboard(page, drafts[0])
+  await page
+    .getByRole('status')
+    .filter({
+      hasText:
+        'Your browser could not keep this draft. Save before reloading to keep your edits.',
+    })
+    .waitFor()
+  const link = page.url()
+  await save(page, drafts[0])
+  await assertDraft(page, link, drafts[0])
 })
 
 test('deleting a palette leaves its stale editor unable to replace the next create', async (t) => {
@@ -186,13 +384,7 @@ test('deleting a palette leaves its stale editor unable to replace the next crea
   await save(dashboard, drafts[0])
   await Promise.all([stale.goto(link), dashboard.goto(link)])
   await nameField(stale).fill('Stale edit')
-  await dashboard.getByRole('button', { name: 'More palette actions' }).click()
-  await dashboard.getByRole('menuitem', { name: 'Delete palette' }).click()
-  await dashboard
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Delete palette' })
-    .click()
-  await dashboard.waitForURL('**/dashboard')
+  await deleteFromEditor(dashboard)
   await createFromDashboard(dashboard, drafts[1])
   const newLink = dashboard.url()
   await save(dashboard, drafts[1])
@@ -205,6 +397,8 @@ test('deleting a palette leaves its stale editor unable to replace the next crea
   )
   await dashboard.getByRole('button', { name: 'Prism', exact: true }).waitFor()
   await assertDraft(dashboard, newLink, drafts[1])
+  await dashboard.goto(link)
+  await assertUnavailable(dashboard)
 })
 
 for (const condition of ['full storage', 'missing Web Locks']) {
@@ -224,12 +418,7 @@ for (const condition of ['full storage', 'missing Web Locks']) {
         return orig.call(this, key, value)
       }
     }, condition)
-    const share = encodeURIComponent(
-      Buffer.from(
-        JSON.stringify({ name: 'Shared preview', seed: existing.seed }),
-      ).toString('base64'),
-    )
-    await page.goto(origin + '/dashboard?share=' + share)
+    await page.goto(shareLink({ name: 'Shared preview', seed: existing.seed }))
     await page
       .getByRole('button', { name: 'Shared preview', exact: true })
       .waitFor()
