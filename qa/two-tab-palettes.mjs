@@ -215,13 +215,17 @@ async function openDraft(page, source) {
   await nameField(page).waitFor()
 }
 
-async function deleteFromEditor(page) {
+const confirmDeleteButton = (page) =>
+  page.getByRole('alertdialog').getByRole('button', { name: 'Delete palette' })
+
+async function confirmDeleteFromEditor(page) {
   await page.getByRole('button', { name: 'More palette actions' }).click()
   await page.getByRole('menuitem', { name: 'Delete palette' }).click()
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Delete palette' })
-    .click()
+  await confirmDeleteButton(page).click()
+}
+
+async function deleteFromEditor(page) {
+  await confirmDeleteFromEditor(page)
   await page.waitForURL('**/dashboard')
 }
 
@@ -347,6 +351,49 @@ test('a failed Save leaves the draft available to reload and retry', async (t) =
   assert.equal(await nameField(page).inputValue(), drafts[0].name)
   assert.equal(await colorField(page).inputValue(), drafts[0].color)
   await save(page, drafts[0])
+})
+
+test('a failed Delete preserves the saved palette and can be retried in the editor', async (t) => {
+  const [page] = await openTabs(t)
+  const draft = drafts[0]
+  await createFromDashboard(page, draft)
+  const link = page.url()
+  await save(page, draft)
+  await assertDraft(page, link, draft)
+
+  const libraryKey = 'tonalfoundry:library:v1'
+  const message = 'The library write failed.'
+  const savedLibrary = await page.evaluate(
+    ({ libraryKey, message }) => {
+      const write = Storage.prototype.setItem
+      Storage.prototype.setItem = function (key, value) {
+        if (this === localStorage && key === libraryKey) {
+          Storage.prototype.setItem = write
+          throw new Error(message)
+        }
+        return write.call(this, key, value)
+      }
+      return localStorage.getItem(libraryKey)
+    },
+    { libraryKey, message },
+  )
+  assert.ok(savedLibrary)
+
+  await confirmDeleteFromEditor(page)
+  await page.getByText(message, { exact: true }).waitFor()
+  assert.equal(page.url(), link)
+  assert.equal(
+    await page.evaluate((key) => localStorage.getItem(key), libraryKey),
+    savedLibrary,
+  )
+
+  await confirmDeleteButton(page).click()
+  await page.waitForURL('**/dashboard')
+  await assertLibrary(page, ['Prism'])
+  await page.reload()
+  await assertLibrary(page, ['Prism'])
+  await page.goto(link)
+  await assertUnavailable(page)
 })
 
 test('a missing numeric palette link opens the unavailable view', async (t) => {
