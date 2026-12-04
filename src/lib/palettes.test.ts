@@ -30,13 +30,12 @@ const palette = (
   ...overrides,
 })
 
-const storageKey = 'tonalfoundry:palettes'
+const storageKey = 'tonalfoundry:library:v1'
 let storage: Map<string, string>
 
 beforeEach(() => {
   storage = new Map()
   vi.stubGlobal('window', {
-    addEventListener: vi.fn(),
     localStorage: {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => storage.set(key, value),
@@ -114,8 +113,7 @@ describe('resolveEditorPalette', () => {
   })
 
   it('saves a same-ID staged Share draft alongside the stored palette', async () => {
-    const original = palette(1)
-    storage.set(storageKey, JSON.stringify([original]))
+    const original = seedPalette
 
     const staged = palette(3, {
       name: 'Shared',
@@ -161,10 +159,9 @@ describe('isEditorReady', () => {
 
 describe('concurrent palette writes', () => {
   it('preserves a distinct save started between reading and replacing the library', async () => {
-    const original = palette(1)
+    const original = seedPalette
     const first = createPaletteRecord()
     const second = createPaletteRecord()
-    storage.set(storageKey, JSON.stringify([original]))
     let otherSave: ReturnType<typeof savePalette> | undefined
     vi.spyOn(window.localStorage, 'getItem').mockImplementationOnce((key) => {
       const snapshot = storage.get(key) ?? null
@@ -177,10 +174,11 @@ describe('concurrent palette writes', () => {
     expect(loadPalettes()).toEqual([original, first, second])
   })
 
-  it('preserves an independent save while deleting from a legacy library', async () => {
+  it('preserves an independent save while deleting another palette', async () => {
     const keep = palette(12)
     const added = createPaletteRecord()
-    storage.set('prismcolor:palettes', JSON.stringify([palette(11), keep]))
+    await savePalette(palette(11), null)
+    await savePalette(keep, null)
     const originalInstance = loadPaletteLibrary().instanceOf(11)!
     let otherSave: ReturnType<typeof savePalette> | undefined
     vi.spyOn(window.localStorage, 'getItem').mockImplementationOnce((key) => {
@@ -190,7 +188,7 @@ describe('concurrent palette writes', () => {
     })
     await deletePalette(11, originalInstance)
     await otherSave
-    expect(loadPalettes()).toEqual([keep, added])
+    expect(loadPalettes()).toEqual([seedPalette, keep, added])
   })
 
   it('rejects a write if the latest library cannot be read', async () => {
@@ -206,67 +204,39 @@ describe('concurrent palette writes', () => {
   })
 })
 
-describe('mixed-version saves', () => {
-  it.each(['before', 'after'])(
-    'keeps an older whole-collection save %s a new create',
-    async (when) => {
-      const oldDraft = palette(2)
-      const newDraft = createPaletteRecord()
-      const saveOnOldRelease = () =>
-        storage.set(storageKey, JSON.stringify([seedPalette, oldDraft]))
-      if (when === 'before') saveOnOldRelease()
-      await savePalette(newDraft, null)
-      if (when === 'after') saveOnOldRelease()
-      expect(loadPalettes()).toEqual([seedPalette, oldDraft, newDraft])
-    },
-  )
-
-  it('rejects a second first save for the same missing route', async () => {
-    const id = await savePalette(palette(42), null)
-    await expect(
-      savePalette(palette(42, { name: 'Another draft' }), null),
-    ).rejects.toThrow('already been saved')
-    expect(loadPalettes()).toEqual([seedPalette, { ...palette(42), id }])
-  })
-
-  it('preserves an unrelated edit from an old tab and picks up later changes to a numeric palette', async () => {
-    const old = palette(2)
-    storage.set(storageKey, JSON.stringify([seedPalette, old]))
-    const edited = { ...old, name: 'Edited in the new release' }
-    await savePalette(edited, loadPaletteLibrary().instanceOf(old.id))
-    const unrelated = palette(3)
-    storage.set(storageKey, JSON.stringify([seedPalette, old, unrelated]))
-    expect(loadPalettes()).toEqual([seedPalette, edited, unrelated])
-    const changed = { ...old, name: 'Later legacy edit' }
-    storage.set(storageKey, JSON.stringify([seedPalette, changed, unrelated]))
-    expect(loadPalettes()).toEqual([seedPalette, changed, unrelated])
-  })
-
-  it('restores the default after deleting the final record', async () => {
-    storage.set(storageKey, JSON.stringify([palette(7)]))
-    await deletePalette(7, loadPaletteLibrary().instanceOf(7)!)
-    const another = createPaletteRecord()
-    await savePalette(another, null)
-    expect(loadPalettes()).toEqual([seedPalette, another])
-  })
+it('starts with Prism and leaves every earlier storage format untouched on save', async () => {
+  const oldKeys = [
+    'prismcolor:palettes',
+    'tonalfoundry:palettes',
+    'tonalfoundry:palette-changes:v1',
+  ]
+  for (const key of oldKeys) storage.set(key, 'old data')
+  expect(loadPalettes()).toEqual([seedPalette])
+  const added = createPaletteRecord()
+  await savePalette(added, null)
+  expect(JSON.parse(storage.get(storageKey)!)).toHaveLength(2)
+  expect(loadPalettes()).toEqual([seedPalette, added])
+  for (const key of oldKeys) expect(storage.get(key)).toBe('old data')
 })
 
-it('keeps a direct-link first save accessible when an old client later claims the numeric ID', async () => {
-  const draft = palette(2, { name: 'Opened by numeric link' })
-  const id = await savePalette(draft, null)
-  expect(loadPaletteLibrary().aliases.get(2)).toBe(id)
-  await savePalette(
-    { ...draft, id, name: 'Edited' },
-    loadPaletteLibrary().instanceOf(id),
+it('can edit the starter and restores Prism when the last palette is deleted', async () => {
+  const initial = loadPaletteLibrary().instanceOf(seedPalette.id)!
+  await savePalette({ ...seedPalette, name: 'Custom Prism' }, initial)
+  expect(loadPalettes()[0].name).toBe('Custom Prism')
+  await deletePalette(seedPalette.id, initial)
+  expect(loadPalettes()).toEqual([seedPalette])
+  await expect(deletePalette(seedPalette.id, initial)).rejects.toThrow(
+    'changed in another tab',
   )
-  expect(loadPaletteLibrary().aliases.get(2)).toBe(id)
-  storage.set(storageKey, JSON.stringify([seedPalette, palette(2)]))
-  expect(loadPaletteLibrary().aliases.has(2)).toBe(false)
-  expect(loadPalettes()).toEqual([
-    seedPalette,
-    palette(2),
-    { ...draft, id, name: 'Edited' },
-  ])
+})
+
+it('rejects a second first save at an occupied ID', async () => {
+  const draft = createPaletteRecord()
+  await savePalette(draft, null)
+  await expect(
+    savePalette({ ...draft, name: 'Another draft' }, null),
+  ).rejects.toThrow('already been saved')
+  expect(loadPalettes()).toEqual([seedPalette, draft])
 })
 
 it('rejects a stale editor after a palette is deleted and the same route is recreated', async () => {

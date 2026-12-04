@@ -70,11 +70,10 @@ npm run format
 
 ## Notes
 
-New palettes get a random, nonnumeric ID in memory, including previews opened
-from a share link. Existing numeric links still work. The app reads the original
-`tonalfoundry:palettes` or `prismcolor:palettes` collection alongside changes
-saved under `tonalfoundry:palette-changes:v1`. An older tab can still save its
-numeric collection without replacing new palettes.
+A fresh library starts with the built-in Prism palette. Saving a palette writes
+the library to `tonalfoundry:library:v1` in the current browser's localStorage.
+It reopens on the same origin and browser profile. Previous releases' storage
+keys are left untouched.
 
 Saving and deleting use an origin-wide Web Lock (HTTPS or localhost). Saves to
 the same existing palette take effect in lock order. If an editor's record has
@@ -89,7 +88,3 @@ node qa/two-tab-palettes.mjs http://localhost:3000
 ```
 
 Set `PLAYWRIGHT_CORE` to an external Playwright Core `index.mjs` if needed.
-
-To include the rollout cases, serve the pre-upgrade release separately and set
-`LEGACY_ORIGIN` to its origin. The test serves its actual dashboard and editor
-to one tab on the same browser origin as the updated app.

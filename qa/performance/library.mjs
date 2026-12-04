@@ -88,7 +88,12 @@ try {
     viewport: { width: 1440, height: 1000 },
   })
   await page.addInitScript((fixture) => {
-    localStorage.setItem('tonalfoundry:palettes', JSON.stringify(fixture))
+    localStorage.setItem(
+      'tonalfoundry:library:v1',
+      JSON.stringify(
+        fixture.map((record) => ({ record, instance: String(record.id) })),
+      ),
+    )
     Object.defineProperty(navigator, 'clipboard', {
       value: {
         writeText: async (text) => {

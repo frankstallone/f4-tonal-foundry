@@ -23,7 +23,7 @@ const drafts = [
 ]
 const existing = {
   id: 41,
-  name: 'Saved before upgrade',
+  name: 'Already saved',
   seed: [{ index: 1, semantic: 'existing', keys: ['#334455'] }],
 }
 const nameField = (page) =>
@@ -45,7 +45,7 @@ async function holdLibraryLock(gate) {
     () =>
       new Promise((acquired) => {
         navigator.locks.request(
-          'tonalfoundry:palettes',
+          'tonalfoundry:library:v1',
           () =>
             new Promise((release) => {
               window.releaseLibraryLock = release
@@ -66,7 +66,7 @@ async function saveUnderContention(pages) {
   await gate.waitForFunction(
     async () =>
       (await navigator.locks.query()).pending.filter(
-        (lock) => lock.name === 'tonalfoundry:palettes',
+        (lock) => lock.name === 'tonalfoundry:library:v1',
       ).length === 2,
   )
   await gate.evaluate(() => window.releaseLibraryLock())
@@ -85,13 +85,15 @@ for (const schedule of [
     t.after(() => context.close())
     const pages = await Promise.all([context.newPage(), context.newPage()])
     const [dashboard] = pages
-    await dashboard.goto(origin)
-    await dashboard.evaluate((record) => {
-      localStorage.setItem('tonalfoundry:palettes', JSON.stringify([record]))
-    }, existing)
+    await createFromDashboard(dashboard, {
+      name: existing.name,
+      color: '#334455',
+    })
+    const existingLink = dashboard.url()
+    await save(dashboard, existing)
     await Promise.all(
       pages.map(async (page, i) => {
-        await page.goto(origin + '/dashboard?selected=41')
+        await page.goto(origin + '/dashboard')
         await page
           .getByRole('button', { name: existing.name, exact: true })
           .waitFor()
@@ -115,7 +117,7 @@ for (const schedule of [
     const names = await dashboard.locator('aside ul button').allTextContents()
     assert.deepEqual(
       names.sort(),
-      [existing.name, ...drafts.map((d) => d.name)].sort(),
+      ['Prism', existing.name, ...drafts.map((d) => d.name)].sort(),
     )
     assert.notEqual(editLinks[0], editLinks[1])
     for (const [i, { name, color }] of drafts.entries()) {
@@ -124,7 +126,7 @@ for (const schedule of [
       assert.equal(await nameField(dashboard).inputValue(), name)
       assert.equal(await colorField(dashboard).inputValue(), color)
     }
-    await dashboard.goto(origin + '/palettes/41/edit')
+    await dashboard.goto(existingLink)
     await nameField(dashboard).waitFor()
     assert.equal(await nameField(dashboard).inputValue(), existing.name)
     assert.equal(await colorField(dashboard).inputValue(), '#334455')
@@ -152,17 +154,6 @@ async function assertDraft(page, link, draft) {
   assert.equal(await colorField(page).inputValue(), draft.color)
 }
 
-// Route the old tab's document, assets and navigations to a real build of the
-// base release, while the browser still sees one origin and one storage area.
-async function useOldRelease(page) {
-  await page.route(origin + '/**', async (route) => {
-    const url = new URL(route.request().url())
-    const response = await route.fetch({
-      url: new URL(url.pathname + url.search, process.env.LEGACY_ORIGIN).href,
-    })
-    await route.fulfill({ response })
-  })
-}
 async function deleteFromEditor(page) {
   await page.getByRole('button', { name: 'More palette actions' }).click()
   await page.getByRole('menuitem', { name: 'Delete palette' }).click()
@@ -172,30 +163,6 @@ async function deleteFromEditor(page) {
     .click()
   await page.waitForURL('**/dashboard')
 }
-for (const legacyFirst of [true, false]) {
-  test(
-    `mixed release dashboard creates, legacy save first = ${legacyFirst}`,
-    { skip: !process.env.LEGACY_ORIGIN },
-    async (t) => {
-      const [oldTab, newTab] = await openTabs(t)
-      await useOldRelease(oldTab)
-      await createFromDashboard(oldTab, drafts[0])
-      await createFromDashboard(newTab, drafts[1])
-      const links = [oldTab.url(), newTab.url()]
-      assert.match(new URL(links[0]).pathname, /\/palettes\/2\/edit$/)
-      for (const i of legacyFirst ? [0, 1] : [1, 0])
-        await save([oldTab, newTab][i], drafts[i])
-      await newTab.reload()
-      for (const draft of drafts)
-        await newTab
-          .getByRole('button', { name: draft.name, exact: true })
-          .waitFor()
-      await assertDraft(newTab, links[0], drafts[0])
-      await assertDraft(newTab, links[1], drafts[1])
-    },
-  )
-}
-
 test('an unsaved numeric link and a dashboard create keep independent identities', async (t) => {
   const [direct, dashboard] = await openTabs(t)
   const link = origin + '/palettes/2/edit'
@@ -212,19 +179,11 @@ test('an unsaved numeric link and a dashboard create keep independent identities
   assert.equal(await colorField(direct).first().inputValue(), drafts[0].color)
 })
 
-test('deleting the highest legacy ID leaves a stale editor unable to replace the next create', async (t) => {
+test('deleting a palette leaves its stale editor unable to replace the next create', async (t) => {
   const [stale, dashboard] = await openTabs(t)
-  await stale.goto(origin + '/icon.svg')
-  await stale.evaluate((record) => {
-    localStorage.setItem(
-      'tonalfoundry:palettes',
-      JSON.stringify([
-        { ...record, id: 1, name: 'Keep' },
-        { ...record, id: 2 },
-      ]),
-    )
-  }, existing)
-  const link = origin + '/palettes/2/edit'
+  await createFromDashboard(dashboard, drafts[0])
+  const link = dashboard.url()
+  await save(dashboard, drafts[0])
   await Promise.all([stale.goto(link), dashboard.goto(link)])
   await nameField(stale).fill('Stale edit')
   await dashboard.getByRole('button', { name: 'More palette actions' }).click()
@@ -244,7 +203,7 @@ test('deleting the highest legacy ID leaves a stale editor unable to replace the
     await dashboard.getByRole('button', { name: 'Stale edit' }).count(),
     0,
   )
-  await dashboard.getByRole('button', { name: 'Keep', exact: true }).waitFor()
+  await dashboard.getByRole('button', { name: 'Prism', exact: true }).waitFor()
   await assertDraft(dashboard, newLink, drafts[1])
 })
 
@@ -289,7 +248,7 @@ test('Cancel aborts a queued save before another editor opens', async (t) => {
   await editor.getByRole('button', { name: 'Save palette' }).click()
   await gate.waitForFunction(async () =>
     (await navigator.locks.query()).pending.some(
-      (lock) => lock.name === 'tonalfoundry:palettes',
+      (lock) => lock.name === 'tonalfoundry:library:v1',
     ),
   )
   await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -299,7 +258,7 @@ test('Cancel aborts a queued save before another editor opens', async (t) => {
   const secondLink = editor.url()
   await gate.evaluate(async () => {
     window.releaseLibraryLock()
-    await navigator.locks.request('tonalfoundry:palettes', () => {})
+    await navigator.locks.request('tonalfoundry:library:v1', () => {})
   })
   await gate.reload()
   await gate.getByRole('button', { name: 'Prism', exact: true }).waitFor()
@@ -337,34 +296,40 @@ test('a stale dashboard cannot turn its deleted saved selection into a draft', a
   )
 })
 
-test(
-  'an old release deleting and recreating identical bytes invalidates a live numeric editor',
-  { skip: !process.env.LEGACY_ORIGIN },
-  async (t) => {
-    const [old, stale] = await openTabs(t)
-    await useOldRelease(old)
-    const original = { name: 'New Palette 2', color: '#6366f1' }
-    await createFromDashboard(old, original)
-    const link = old.url()
-    await save(old, original)
-    const before = await old.evaluate(() =>
-      localStorage.getItem('tonalfoundry:palettes'),
-    )
-    await stale.goto(link)
-    await nameField(stale).fill('Edit from a previous lifetime')
-    await old.goto(link)
-    await deleteFromEditor(old)
-    await createFromDashboard(old, original)
-    assert.equal(old.url(), link)
-    await save(old, original)
-    assert.equal(
-      await old.evaluate(() => localStorage.getItem('tonalfoundry:palettes')),
-      before,
-    )
-    await stale.getByRole('button', { name: 'Save palette' }).click()
-    await stale
-      .getByText('This palette changed in another tab. Reopen it to edit.')
-      .waitFor()
-    await assertDraft(stale, link, original)
-  },
-)
+test('begins with Prism, isolates old data and saves into the new library', async (t) => {
+  const [page, other] = await openTabs(t)
+  const oldKeys = [
+    'tonalfoundry:palettes',
+    'prismcolor:palettes',
+    'tonalfoundry:palette-changes:v1',
+  ]
+  await page.goto(origin + '/icon.svg')
+  const old = JSON.stringify([existing])
+  await page.evaluate(
+    ({ oldKeys, old }) => {
+      for (const key of oldKeys) localStorage.setItem(key, old)
+    },
+    { oldKeys, old },
+  )
+  await page.goto(origin + '/dashboard')
+  await page.getByRole('button', { name: 'Prism', exact: true }).waitFor()
+  assert.deepEqual(await page.locator('aside ul button').allTextContents(), [
+    'Prism',
+  ])
+  await createFromDashboard(page, drafts[0])
+  const link = page.url()
+  await save(page, drafts[0])
+  assert.deepEqual(
+    await page.evaluate(
+      (keys) => keys.map((key) => localStorage.getItem(key)),
+      oldKeys,
+    ),
+    oldKeys.map(() => old),
+  )
+  await other.goto(origin + '/dashboard')
+  await other
+    .getByRole('button', { name: drafts[0].name, exact: true })
+    .waitFor()
+  await other.getByRole('button', { name: 'Prism', exact: true }).waitFor()
+  await assertDraft(other, link, drafts[0])
+})

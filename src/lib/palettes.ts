@@ -11,8 +11,7 @@ export type PaletteRecord = {
   outputSpace?: OutputSpace
 }
 
-const storageKey = 'tonalfoundry:palettes'
-const legacyStorageKey = 'prismcolor:palettes'
+const storageKey = 'tonalfoundry:library:v1'
 
 const defaultOutputSpace: OutputSpace = 'auto'
 
@@ -79,139 +78,46 @@ export const isEditorReady = (
 ) =>
   routeId !== null && routeId === initializedPaletteId && routeId === paletteId
 
-const getDefaultPalettes = (): PaletteRecord[] => [seedPalette]
+type StoredPalette = { record: PaletteRecord; instance: string }
 
-// Older tabs still own these collection keys. Keep their changes visible and
-// store writes from this release separately, so an old whole-array save can
-// never replace a new dashboard draft.
-const changesKey = 'tonalfoundry:palette-changes:v1'
-type PaletteChange = {
-  id: PaletteId
-  record: PaletteRecord | null
-  // For numeric IDs an old tab can still edit the same record. If its value
-  // changes after our write, the later legacy edit (or delete) takes effect.
-  legacy?: PaletteRecord | null
-  // A first save through a missing numeric link keeps that link as an alias.
-  alias?: number
-  instance?: string
-}
+const starter = { record: seedPalette, instance: 'starter-prism' }
 
-const readArray = <T>(raw: string | null): T[] => {
-  if (raw === null) return []
-  const value: unknown = JSON.parse(raw)
-  if (!Array.isArray(value)) throw new Error('Invalid palette library')
-  return value
-}
-
-// Old releases can delete a numeric record and recreate identical bytes at the
-// same ID. Keep a document-local witness of removals while a view is open.
-type LegacyLifetimes = { reset: number; removed: Map<PaletteId, number> }
-const observedWindows = new WeakMap<Window, LegacyLifetimes>()
-const observeLegacyLifetimes = () => {
-  const active = observedWindows.get(window)
-  if (active) return active
-  const lifetimes: LegacyLifetimes = { reset: 0, removed: new Map() }
-  observedWindows.set(window, lifetimes)
-  const invalidateAll = () => {
-    lifetimes.reset++
-    lifetimes.removed.clear()
-  }
-  window.addEventListener('pageshow', (event) => {
-    if (event.persisted) invalidateAll()
-  })
-  window.addEventListener('storage', (event) => {
-    if (event.storageArea !== window.localStorage) return
-    if (event.key === null) return invalidateAll()
-    if (event.key !== storageKey && event.key !== legacyStorageKey) return
-    if (
-      event.key === legacyStorageKey &&
-      window.localStorage.getItem(storageKey) !== null
+const readEntries = (): StoredPalette[] => {
+  const raw = window.localStorage.getItem(storageKey)
+  if (raw === null) return [starter]
+  const entries: StoredPalette[] = JSON.parse(raw)
+  if (
+    !Array.isArray(entries) ||
+    !entries.length ||
+    !entries.every(
+      (entry) =>
+        entry?.record &&
+        typeof entry.instance === 'string' &&
+        parsePaletteRouteId(String(entry.record.id)) === entry.record.id &&
+        typeof entry.record.name === 'string' &&
+        Array.isArray(entry.record.seed),
     )
-      return
-    try {
-      const before = readArray<PaletteRecord>(event.oldValue)
-      const after = new Set(
-        readArray<PaletteRecord>(event.newValue).map((record) => record.id),
-      )
-      for (const { id } of before) {
-        if (!after.has(id))
-          lifetimes.removed.set(id, (lifetimes.removed.get(id) ?? 0) + 1)
-      }
-    } catch {
-      invalidateAll()
-    }
-  })
-  return lifetimes
-}
-
-const readLibrary = () => {
-  const lifetimes = observeLegacyLifetimes()
-  const storage = window.localStorage
-  const raw = storage.getItem(storageKey) ?? storage.getItem(legacyStorageKey)
-  const old = readArray<PaletteRecord>(raw)
-  const legacy = new Map(
-    (old.length ? old : getDefaultPalettes()).map((record) => [
-      record.id,
-      normalizePalette(record),
-    ]),
-  )
-  const visible = new Map(legacy)
-  const changes = readArray<PaletteChange>(storage.getItem(changesKey))
-  const instances = new Map<PaletteId, string>()
-  for (const change of changes) {
-    if (
-      typeof change.id === 'number' &&
-      JSON.stringify(legacy.get(change.id) ?? null) !==
-        JSON.stringify(change.legacy)
-    )
-      continue
-    if (change.instance) instances.set(change.id, change.instance)
-    if (change.record) visible.set(change.id, change.record)
-    else visible.delete(change.id)
+  ) {
+    throw new Error('Could not read the saved palette library.')
   }
-  const aliases = new Map<number, PaletteId>()
-  for (const change of changes) {
-    if (
-      change.alias !== undefined &&
-      visible.has(change.id) &&
-      !visible.has(change.alias)
-    ) {
-      aliases.set(change.alias, change.id)
-    }
-  }
-  // Legacy records have no generation token. A changed legacy value may be a
-  // different palette reusing that numeric ID, so an open editor must reload.
-  const reset = lifetimes.reset
-  const removed = new Map(lifetimes.removed)
-  const instanceOf = (id: PaletteId): string | null => {
-    if (!visible.has(id)) return null
-    const token = instances.get(id) ?? JSON.stringify(legacy.get(id))
-    return typeof id === 'number'
-      ? `${reset}/${removed.get(id) ?? 0}/${token}`
-      : token
-  }
-  return { legacy, visible, changes, aliases, instances, instanceOf }
+  return entries
 }
 
 export const loadPaletteLibrary = () => {
+  let entries = [starter]
   if (typeof window !== 'undefined') {
     try {
-      const { visible, aliases, instanceOf } = readLibrary()
-      return {
-        palettes: visible.size
-          ? Array.from(visible.values())
-          : getDefaultPalettes(),
-        aliases,
-        instanceOf,
-      }
+      entries = readEntries()
     } catch {
-      // Reads can still render the default palette when storage is unavailable.
+      // Keep read-only previews available. Writes must successfully read storage.
     }
   }
+  const instances = new Map(
+    entries.map(({ record, instance }) => [record.id, instance]),
+  )
   return {
-    palettes: getDefaultPalettes(),
-    aliases: new Map<number, PaletteId>(),
-    instanceOf: (): string | null => null,
+    palettes: entries.map(({ record }) => record),
+    instanceOf: (id: PaletteId) => instances.get(id) ?? null,
   }
 }
 
@@ -229,64 +135,26 @@ const writePalette = async (
     )
   }
   return navigator.locks.request(storageKey, { signal }, () => {
-    const { legacy, visible, changes, aliases, instances, instanceOf } =
-      readLibrary()
-    const instance = instanceOf(id)
-    if (
-      expectedInstance === null &&
-      (instance !== null || (typeof id === 'number' && aliases.has(id)))
-    ) {
+    const entries = readEntries()
+    const index = entries.findIndex((entry) => entry.record.id === id)
+    const current = entries[index]
+    if (expectedInstance === null && current)
       throw new Error(
         'This palette ID has already been saved. Reopen it to edit.',
       )
-    }
-    if (expectedInstance !== null && instance === null)
+    if (expectedInstance !== null && !current)
       throw new Error('This palette was deleted in another tab.')
-    if (expectedInstance !== instance)
+    if (current && expectedInstance !== current.instance)
       throw new Error('This palette changed in another tab. Reopen it to edit.')
-    const changeFor = (
-      key: PaletteId,
-      value: PaletteRecord | null,
-    ): PaletteChange => ({
-      id: key,
-      record: value,
-      ...(typeof key === 'number' && { legacy: legacy.get(key) ?? null }),
-    })
-    const next = new Map(changes.map((change) => [change.id, change]))
-    let savedId = id
-    if (expectedInstance === null && typeof id === 'number' && record) {
-      // An older tab may already be staging this same numeric ID. Give both
-      // first saves durable identities even if the old tab writes after ours.
-      savedId = createPaletteId()
-      if (visible.has(savedId))
-        throw new Error('Could not allocate a new palette ID. Try again.')
-      next.set(savedId, {
-        id: savedId,
-        record: { ...record, id: savedId },
-        alias: id,
-        instance: createPaletteId(),
-      })
-    } else if (!record && !legacy.has(id)) {
-      next.delete(id)
-    } else {
-      next.set(id, {
-        ...changeFor(id, record),
-        alias: next.get(id)?.alias,
-        instance: instance === null ? createPaletteId() : instances.get(id),
-      })
-    }
-    // Deleting the final palette restores the default library, including when a
-    // subsequent create adds a second palette.
-    if (!record && visible.size <= 1)
-      next.set(seedPalette.id, {
-        ...changeFor(seedPalette.id, seedPalette),
-        instance: createPaletteId(),
-      })
-    window.localStorage.setItem(
-      changesKey,
-      JSON.stringify(Array.from(next.values())),
-    )
-    return savedId
+
+    if (record && current)
+      entries[index] = { record, instance: current.instance }
+    else if (record) entries.push({ record, instance: createPaletteId() })
+    else entries.splice(index, 1)
+    if (!entries.length)
+      entries.push({ record: seedPalette, instance: createPaletteId() })
+    window.localStorage.setItem(storageKey, JSON.stringify(entries))
+    return id
   })
 }
 

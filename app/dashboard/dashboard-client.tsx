@@ -102,12 +102,8 @@ export default function DashboardClient() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      const { palettes: stored, aliases, instanceOf } = loadPaletteLibrary()
-      const routeId = parsePaletteRouteId(selected)
-      const selectedId =
-        typeof routeId === 'number'
-          ? (aliases.get(routeId) ?? routeId)
-          : routeId
+      const { palettes: stored, instanceOf } = loadPaletteLibrary()
+      const selectedId = parsePaletteRouteId(selected)
       const payload = share ? decodeSharePayload(share) : null
       if (payload) {
         const nextPalette = createPaletteRecord()

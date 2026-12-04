@@ -667,7 +667,7 @@ export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
       state.initializedPaletteId === null && state.paletteId === paletteId
         ? toStagedPalette(state)
         : null
-    const { palettes: stored, aliases, instanceOf } = loadPaletteLibrary()
+    const { palettes: stored, instanceOf } = loadPaletteLibrary()
     const currentInstance = instanceOf(paletteId)
     if (
       stagedPalette &&
@@ -678,11 +678,6 @@ export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
         'This palette changed or was deleted in another tab. Select it again.',
       )
       router.replace('/dashboard')
-      return
-    }
-    const canonical = typeof paletteId === 'number' && aliases.get(paletteId)
-    if (canonical) {
-      router.replace(`/palettes/${canonical}/edit`)
       return
     }
     const resolvedPalette = resolveEditorPalette(
