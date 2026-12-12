@@ -14,6 +14,7 @@ import { PreviewControls } from '@/components/preview-controls'
 import { TonalGuide } from '@/components/tonal-guide'
 import type { usePreviewSettings } from '@/components/use-preview-settings'
 import { usePaletteEditorStore } from '@/src/store/palette-editor-store'
+import { measure } from '@/src/lib/analytics'
 import { normalizeKeys } from '@/src/lib/inspector'
 import {
   deletePalette,
@@ -132,6 +133,7 @@ export function EditorToolbar({
     await runMutation(
       (signal) => savePalette(nextRecord, state.instanceAtOpen, signal),
       (savedId) => {
+        measure('palette_saved', 'editor')
         closeEditor()
         router.push(`/dashboard?selected=${savedId}`)
       },
@@ -234,7 +236,11 @@ export function EditorToolbar({
             <Plus />
             <span>Add scale</span>
           </Button>
-          <PaletteExport paletteData={paletteData} disabled={hasInvalidKeys} />
+          <PaletteExport
+            page="editor"
+            paletteData={paletteData}
+            disabled={hasInvalidKeys}
+          />
         </div>
         <div className={styles.actions}>
           <Button variant="ghost" onClick={handleCancel}>

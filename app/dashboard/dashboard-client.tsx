@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { PaletteExport } from '@/components/palette-export'
 import { PreviewControls } from '@/components/preview-controls'
 import { usePreviewSettings } from '@/components/use-preview-settings'
+import { measure } from '@/src/lib/analytics'
 import { buildPalette, type Palette } from '@/src/engine'
 import {
   createPaletteRecord,
@@ -137,7 +138,10 @@ export default function DashboardClient() {
     router.push(`/palettes/${record.id}/edit`)
   }
 
-  const handleCreatePalette = () => openEditor(createPaletteRecord(), null)
+  const handleCreatePalette = () => {
+    openEditor(createPaletteRecord(), null)
+    measure('palette_started', 'dashboard')
+  }
 
   const handleEditPalette = () =>
     openEditor(selectedPalette, paletteState.instanceOf(selectedPalette.id))
@@ -172,6 +176,7 @@ export default function DashboardClient() {
           <ThemeToggle />
           <div className={workspace.separator} />
           <PaletteExport
+            page="dashboard"
             disabled={!palette}
             generated={palette}
             paletteData={() => ({

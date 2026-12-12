@@ -1,5 +1,6 @@
 import { ChevronDown, Download } from 'lucide-react'
 import { toast } from 'sonner'
+import { measure, type AnalyticsPage } from '@/src/lib/analytics'
 import { buildPalette, type Palette } from '@/src/engine'
 import type { PaletteRecord } from '@/src/lib/palettes'
 import { resolveOutputSpace } from '@/src/lib/inspector'
@@ -19,10 +20,12 @@ import {
 } from '@/src/lib/share'
 
 export function PaletteExport({
+  page,
   paletteData,
   generated,
   disabled = false,
 }: {
+  page: AnalyticsPage
   paletteData: () => Omit<PaletteRecord, 'id'>
   generated?: Palette
   disabled?: boolean
@@ -32,6 +35,7 @@ export function PaletteExport({
     const shareUrl = `${window.location.origin}/dashboard?share=${encodeSharePayload(payload)}`
     try {
       await navigator.clipboard.writeText(shareUrl)
+      measure('share_link_copied', page)
       toast.success('Share link copied.')
     } catch {
       window.prompt('Copy share link', shareUrl)

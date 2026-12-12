@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Tonal Foundry</title>
+    <!-- Enhanced measurement considers an empty, viewport-sized page fully
+         scrolled. Keep the hidden helper taller than its viewport. -->
+    <style>
+      body {
+        min-height: max(1000px, 200vh);
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      ;(() => {
+        const site = 'https://tonal.frankstall.one'
+        const helper = 'https://f4-tonal-foundry.vercel.app/measurement.html'
+        if (
+          location.href !== helper ||
+          window === parent ||
+          parent !== top ||
+          window.credentialless !== true ||
+          document.referrer !== ''
+        )
+          return
+
+        const id = 'G-NJMVWJT1D7'
+        const pages = {
+          dashboard: site + '/dashboard',
+          editor: site + '/palettes/edit',
+        }
+        const events = [
+          'page_view',
+          'palette_started',
+          'palette_saved',
+          'share_link_copied',
+        ]
+        function gtag() {
+          window.dataLayer.push(arguments)
+        }
+
+        addEventListener('message', (message) => {
+          if (message.source !== parent || message.origin !== site) return
+          const hit = message.data
+          if (
+            !hit ||
+            !events.includes(hit.name) ||
+            typeof hit.page !== 'string' ||
+            !Object.hasOwn(pages, hit.page)
+          )
+            return
+          if (!window.dataLayer) {
+            window.dataLayer = []
+            gtag('js', new Date())
+            gtag('config', id, {
+              send_page_view: false,
+              page_location: site + '/',
+              page_title: 'Tonal Foundry',
+              page_referrer: '',
+              cookie_domain: 'none',
+              cookie_flags: 'SameSite=None;Secure;Partitioned',
+              allow_google_signals: false,
+              allow_ad_personalization_signals: false,
+            })
+            const tag = document.createElement('script')
+            tag.async = true
+            tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + id
+            document.head.append(tag)
+          }
+          gtag('event', hit.name, {
+            send_to: id,
+            page_location: pages[hit.page],
+          })
+        })
+      })()
+    </script>
+  </body>
+</html>

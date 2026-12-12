@@ -93,3 +93,20 @@ node qa/two-tab-palettes.mjs http://localhost:3000
 ```
 
 Set `PLAYWRIGHT_CORE` to an external Playwright Core `index.mjs` if needed.
+
+## Production analytics
+
+On `tonal.frankstall.one`, GA4 records dashboard and editor views using fixed
+page labels. `palette_started` counts the dashboard's Create palette action.
+`palette_saved` counts each successful Save to the local library, including
+updates. `share_link_copied` counts successful clipboard writes from either
+Share menu.
+
+The Google tag runs in an isolated, credentialless frame on the production
+Vercel alias. It receives only the event name and one of two page labels. The
+frame cannot access the app document or its storage. Browsers without
+credentialless iframe support skip measurement. Its temporary storage makes
+counts of returning users and cross-reload sessions unreliable.
+
+To exercise the actual shared tag against a local production build, follow the
+setup at the top of `qa/analytics.mjs`. The test intercepts external requests.

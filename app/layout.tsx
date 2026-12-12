@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Roboto } from 'next/font/google'
 
+import { AnalyticsPageView } from '@/components/analytics-page-view'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Toaster } from '@/components/ui/sonner'
 
@@ -40,6 +41,7 @@ export default function RootLayout({
           >
             Skip to content
           </a>
+          <AnalyticsPageView />
           {children}
           <Toaster />
         </ThemeProvider>
