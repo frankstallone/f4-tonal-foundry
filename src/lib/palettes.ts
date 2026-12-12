@@ -1,6 +1,7 @@
 import type { PaletteSeed } from '@/src/engine'
+import type { OutputSpace } from '@/src/engine/serialize'
 
-export type OutputSpace = 'auto' | 'srgb' | 'oklch' | 'p3'
+export type { OutputSpace }
 
 export type PaletteId = number | `p-${string}`
 

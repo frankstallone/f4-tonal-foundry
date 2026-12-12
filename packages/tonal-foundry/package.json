@@ -1,0 +1,41 @@
+{
+  "name": "tonal-foundry",
+  "version": "1.0.0",
+  "license": "MIT",
+  "author": "Frank Stallone",
+  "description": "Generate weighted color scales from anchor and supporting colors with the Tonal Foundry engine.",
+  "keywords": [
+    "color",
+    "palette",
+    "oklch",
+    "design-tokens",
+    "color-scales"
+  ],
+  "homepage": "https://tonal.frankstall.one",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/frankstallone/f4-tonal-foundry.git",
+    "directory": "packages/tonal-foundry"
+  },
+  "type": "commonjs",
+  "main": "./dist/generate.js",
+  "types": "./dist/generate.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/generate.d.ts",
+      "default": "./dist/generate.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "prepack": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "colorjs.io": "0.5.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

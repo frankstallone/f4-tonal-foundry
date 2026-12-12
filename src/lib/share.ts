@@ -1,30 +1,8 @@
-import type { PaletteSeed, Scale } from '@/src/engine'
-import { isPaletteSeed, type OutputSpace } from '@/src/lib/palettes'
+import type { Scale } from '@/src/engine'
+import { isPaletteSeed } from '@/src/lib/palettes'
 import { toColor } from '@/src/engine/color'
+import { exportSwatch, type SharePayload } from '@/src/engine/serialize'
 import type Color from 'colorjs.io'
-
-export type SharePayload = {
-  name?: string
-  seed: PaletteSeed[]
-  scales?: Scale[]
-  outputSpace?: OutputSpace
-}
-
-export type ExportSwatch = {
-  weight: string
-  hex: string
-  oklch: string
-}
-
-export type ExportScale = {
-  name: string
-  swatches: ExportSwatch[]
-}
-
-export type ExportPayload = {
-  name: string
-  scales: ExportScale[]
-}
 
 type DtcgComponent = number | 'none'
 
@@ -71,14 +49,7 @@ export const isSharePayload = (value: unknown): value is SharePayload => {
   return candidate.seed.every(isPaletteSeed)
 }
 
-const encodeBase64 = (value: string) =>
-  btoa(unescape(encodeURIComponent(value)))
 const decodeBase64 = (value: string) => decodeURIComponent(escape(atob(value)))
-
-export const encodeSharePayload = (payload: SharePayload) => {
-  const json = JSON.stringify(payload)
-  return encodeURIComponent(encodeBase64(json))
-}
 
 export const decodeSharePayload = (value: string) => {
   try {
@@ -91,22 +62,13 @@ export const decodeSharePayload = (value: string) => {
   }
 }
 
-export const buildExportPayload = (
-  name: string,
-  scales: Scale[],
-): ExportPayload => {
-  return {
-    name,
-    scales: scales.map((scale) => ({
-      name: scale.semantic,
-      swatches: scale.swatches.map((swatch) => ({
-        weight: swatch.weight,
-        hex: swatch.hex ?? swatch.value.hex,
-        oklch: toColor(swatch.color).to('oklch').toString(),
-      })),
-    })),
-  }
-}
+export const buildExportPayload = (name: string, scales: Scale[]) => ({
+  name,
+  scales: scales.map((scale) => ({
+    name: scale.semantic,
+    swatches: scale.swatches.map(exportSwatch),
+  })),
+})
 
 const toDtcgComponent = (coordinate: number): DtcgComponent => {
   // Color.js can represent an explicit CSS "none" as a boxed NaN.

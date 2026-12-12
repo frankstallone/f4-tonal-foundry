@@ -5,6 +5,29 @@ contrast metrics, and previewing optimized swatches in real time. It is a
 modern take on Kevin Muldoon's original Prism Color work, inspired by
 [prismcolor.io](https://github.com/caoimghgin/prismcolor.io).
 
+## Generate palettes in code
+
+Install [tonal-foundry](https://www.npmjs.com/package/tonal-foundry) with
+`npm install tonal-foundry` to generate palettes locally.
+
+```js
+import { generatePalette } from 'tonal-foundry'
+
+const palette = generatePalette({
+  name: 'Coast',
+  scales: [
+    { name: 'ocean', anchor: '#2563eb', supporting: ['#67e8f9'] },
+    { name: 'coral', anchor: '#f06449' },
+  ],
+})
+```
+
+The public API accepts the same input as JSON at
+`POST https://tonal.frankstall.one/api/v1/palettes`. Both return 23 swatches
+per scale and a link to review the result. See the
+[package and API reference](packages/tonal-foundry/README.md) for examples,
+supported colors, limits, and errors.
+
 ## Highlights
 
 - Create and manage multiple palettes with local persistence.
@@ -20,7 +43,8 @@ modern take on Kevin Muldoon's original Prism Color work, inspired by
 2. Create or select a palette to open the editor (`/palettes/[id]/edit`).
 3. Adjust key colors, locks, and scale settings to regenerate swatches live.
 4. Review contrast metrics and optimization presets to validate the system.
-5. Changes persist locally in the browser (no backend required).
+5. Changes persist locally in the browser. The editor generates palettes
+   locally even when the public API is offline.
 
 ## Tech stack
 
@@ -67,6 +91,24 @@ npm run format
     ├── lib/             # Client utilities and local storage helpers
     └── store/           # Zustand state containers
 ```
+
+## Maintain the package and public API
+
+The npm package and the route both use `src/engine/generate.ts`. After
+`npm ci`, run `npm pack ./packages/tonal-foundry` from the repository root.
+The package compiles the engine and its types during packing. Test the
+tarball in a clean project before publishing it. Keep the package's
+`colorjs.io` version in sync with the app lockfile.
+
+The API runs locally by default. On Vercel, first configure a firewall rule
+for `POST /api/v1/palettes` with a fixed window of ten requests per minute
+per IP. Then set `PALETTE_API_ENABLED=1` on that project and deploy.
+Other Vercel projects serving this repository return 503 for generation.
+
+Monitor the team's rolling CPU usage. A per-IP limit does not cap total CPU
+use. Set `PALETTE_API_ENABLED=0` and redeploy to pause new deployments. To
+stop requests to all deployments immediately, deny that POST route in the
+project firewall. The dashboard, editor, and npm package stay available.
 
 ## Notes
 

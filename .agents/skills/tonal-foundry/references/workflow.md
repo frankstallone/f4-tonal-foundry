@@ -12,9 +12,24 @@
 
 Choose scales the team can remember. Separate neutral scales from chromatic scales when the UI needs stable surfaces and text. Include feedback-like or status-like scales only if the product needs them. Avoid naming every scale after a UI component or treating any preset semantic name set as required.
 
+## Generate In Code
+
+Use `generatePalette` from the [tonal-foundry npm package](https://www.npmjs.com/package/tonal-foundry) for local generation. For public colors you can also send the same JSON to `POST https://tonal.frankstall.one/api/v1/palettes` with `Content-Type: application/json`.
+
+```json
+{
+  "name": "Coast",
+  "scales": [
+    { "name": "ocean", "anchor": "#2563eb", "supporting": ["#67e8f9"] }
+  ]
+}
+```
+
+The API accepts up to five scales with one anchor and up to four supporting keys each. Use the returned swatches for primitives. Open `previewUrl` to inspect contrast or edit a copy. The URL encodes the input colors and names. Keep confidential palettes local and avoid sharing or opening their links.
+
 ## Read Generated Output
 
-Use the CLI or app output as the source of color facts. The human/agent job is to interpret the output:
+Use the generated output as the source of color facts. Interpret it with these questions.
 
 - Does each scale have a clear reason to exist?
 - Are important keys represented acceptably?
