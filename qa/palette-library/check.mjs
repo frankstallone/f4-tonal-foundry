@@ -1,0 +1,390 @@
+// Run against a production build. All local storage and clipboard data are fixtures.
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+
+const { chromium } = await import(
+  process.env.PLAYWRIGHT_CORE || 'playwright-core'
+)
+const [origin = 'http://localhost:3000'] = process.argv.slice(2)
+const dashboard = origin + '/dashboard'
+const libraryKey = 'tonalfoundry:library:v1'
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const picker = (page) => page.getByRole('combobox', { name: 'Switch palette' })
+const details = (page) => page.getByRole('region', { name: 'Swatch details' })
+const selected = (page) =>
+  page.locator('button[data-weight][aria-pressed=true]')
+const option = (page, name) => page.getByRole('option', { name, exact: true })
+
+let browser
+before(async () => {
+  browser = await chromium.launch(
+    process.env.CHROME_PATH
+      ? { executablePath: process.env.CHROME_PATH }
+      : { channel: 'chrome' },
+  )
+})
+after(() => browser?.close())
+
+async function open(t, phone = false) {
+  const page = await browser.newPage({
+    viewport: phone
+      ? { width: 390, height: 844 }
+      : { width: 1600, height: 900 },
+    hasTouch: phone,
+    colorScheme: 'light',
+  })
+  page.setDefaultTimeout(6000)
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  t.after(async () => {
+    await page.context().close()
+    assert.deepEqual(errors, [])
+  })
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          window.copied = text
+        },
+      },
+    })
+  })
+  await page.goto(dashboard)
+  await selected(page).waitFor()
+  return page
+}
+
+async function choose(page, name, value) {
+  await page.getByRole('combobox', { name, exact: true }).click()
+  await option(page, value).click()
+}
+async function copy(page, format) {
+  await page.evaluate(() => {
+    delete window.copied
+  })
+  await button(page, 'Export').click()
+  await page
+    .getByRole('menuitem', { name: 'Copy ' + format, exact: true })
+    .click()
+  await page.waitForFunction(() => window.copied)
+  return page.evaluate(() => window.copied)
+}
+
+test('the ruler follows all 184 swatches at phone, tablet and desktop widths', async (t) => {
+  const page = await open(t)
+  for (const width of [
+    320, 360, 390, 430, 768, 820, 1000, 1101, 1280, 1440, 1600,
+  ]) {
+    await page.setViewportSize({ width, height: width < 820 ? 844 : 900 })
+    const { overflow, clipped, ruler, cells, inside } = await page.evaluate(
+      () => {
+        function center(el) {
+          const r = el.getBoundingClientRect()
+          return innerWidth < 820 ? r.top + r.height / 2 : r.left + r.width / 2
+        }
+        const swatches = Array.from(document.querySelectorAll('[data-weight]'))
+        const top = document
+          .querySelector('header')
+          .getBoundingClientRect().bottom
+        const bottom = document
+          .querySelector('[aria-label="Swatch details"]')
+          .getBoundingClientRect().top
+        return {
+          overflow: document.documentElement.scrollWidth > innerWidth,
+          clipped: Array.from(
+            document.querySelectorAll('main h2 span, [data-current-palette]'),
+          )
+            .filter(
+              (el) => el.clientWidth && el.scrollWidth > el.clientWidth + 1,
+            )
+            .map((el) => el.textContent),
+          ruler: Array.from(
+            document.querySelectorAll('span[title^="Universal "]'),
+            center,
+          ),
+          cells: swatches.map(center),
+          inside: swatches.every((el) => {
+            const r = el.getBoundingClientRect()
+            return (
+              r.top >= top &&
+              r.bottom <= bottom &&
+              r.left >= 0 &&
+              r.right <= innerWidth
+            )
+          }),
+        }
+      },
+    )
+    assert.equal(overflow, false, 'Document overflow at ' + width)
+    assert.deepEqual(clipped, [], 'Clipped heading at ' + width)
+    assert.equal(ruler.length, 23)
+    assert.equal(cells.length, 184)
+    assert.ok(
+      cells.every((c, i) => Math.abs(c - ruler[i % 23]) < 1),
+      'Misaligned grid at ' + width,
+    )
+    if (width >= 390) assert.ok(inside, 'Clipped grid at ' + width)
+  }
+})
+
+test('the guide distinguishes targets from measured lightness and follows keyboard selection', async (t) => {
+  const page = await open(t)
+  const summary = await details(page).innerText()
+  for (const text of [
+    'Primary 550',
+    '45.60',
+    '5.26:1',
+    '3.99:1',
+    'Outside sRGB',
+    'sRGB fallback',
+    '#0070C1',
+  ])
+    assert.ok(summary.includes(text), text)
+  await button(page, 'Tonal categories').click()
+  const guide = page.getByRole('region', { name: 'Tonal category chart' })
+  assert.equal(await guide.locator('small').count(), 23)
+  assert.equal(await guide.locator('div[style]').count(), 5)
+  assert.equal(
+    await guide.locator('small[data-selected=true]').innerText(),
+    '45',
+  )
+  const [label, first] = await Promise.all([
+    page.getByText('Weight', { exact: true }).boundingBox(),
+    page.locator('[title="Universal 000"]').boundingBox(),
+  ])
+  assert.ok(
+    Math.abs(label.y + label.height / 2 - first.y - first.height / 2) < 1,
+    'Weight label must share the ruler baseline',
+  )
+  const offsets = await guide.locator('small').evaluateAll((nodes) => {
+    const weights = document.querySelectorAll('span[title^="Universal "]')
+    return nodes.map((el, i) =>
+      Math.abs(
+        el.getBoundingClientRect().x - weights[i].getBoundingClientRect().x,
+      ),
+    )
+  })
+  assert.ok(offsets.every((offset) => offset < 1))
+  await selected(page).press('ArrowRight')
+  assert.equal(await selected(page).getAttribute('data-weight'), '600')
+  assert.equal(
+    await guide.locator('small[data-selected=true]').innerText(),
+    '40',
+  )
+  await button(page, 'Inspect primary').click()
+  await choose(page, 'Contrast', 'APCA')
+  await details(page).getByText('APCA on white').waitFor()
+  await choose(page, 'Optimization', 'Genome')
+  assert.equal(
+    await page.locator('span[title="Universal 550"]').innerText(),
+    '400',
+  )
+  await button(page, 'Tonal categories').click()
+  assert.equal(await guide.count(), 0)
+})
+
+test('phone inspection, keyboard selection and copies preserve the correct color', async (t) => {
+  const page = await open(t, true)
+  await picker(page).tap()
+  const popup = page.getByRole('dialog')
+  await popup.evaluate((el) =>
+    Promise.all(el.getAnimations().map((animation) => animation.finished)),
+  )
+  const menu = await popup.boundingBox()
+  assert.ok(Math.abs(menu.x * 2 + menu.width - 390) < 2)
+  await page.keyboard.press('Escape')
+  await button(page, 'Inspect swatch').tap()
+  assert.match(await details(page).innerText(), /5\.26:1/)
+  await button(page, 'Copy hex').tap()
+  assert.equal(
+    (await page.evaluate(() => window.copied)).toUpperCase(),
+    '#0070C1',
+  )
+  await button(page, 'Copy CSS').tap()
+  assert.match(await page.evaluate(() => window.copied), /^oklch\(/)
+  await button(page, 'Close swatch details').tap()
+  await selected(page).press('ArrowDown')
+  assert.equal(await selected(page).getAttribute('data-weight'), '600')
+  await button(page, 'Tonal categories').tap()
+  await page.getByText('Universal 600 · L* 40').waitFor()
+})
+
+test('all export formats, search, switching and editing a shared copy use the current record', async (t) => {
+  const page = await open(t)
+  const json = JSON.parse(await copy(page, 'JSON'))
+  assert.equal(json.scales.length, 8)
+  assert.equal(json.scales[0].swatches[13].hex.toUpperCase(), '#0070C1')
+  assert.equal(
+    JSON.parse(await copy(page, 'DTCG tokens')).color.Prism.primary['550']
+      .$type,
+    'color',
+  )
+  assert.match(
+    await copy(page, 'Tailwind theme'),
+    /--color-primary-550: oklch\(/,
+  )
+  const url = new URL(await copy(page, 'share link'))
+  const shared = JSON.parse(
+    Buffer.from(url.searchParams.get('share'), 'base64'),
+  )
+  assert.equal(shared.name, 'Prism')
+  shared.name = 'Prism proof'
+  url.searchParams.set(
+    'share',
+    Buffer.from(JSON.stringify(shared)).toString('base64'),
+  )
+  await page.goto(url.href)
+  await button(page, 'Edit a copy').waitFor()
+  await picker(page).click()
+  for (const name of ['On this device', 'Shared link'])
+    await page.getByRole('group', { name, exact: true }).waitFor()
+  const search = page.getByRole('combobox', { name: 'Find a palette' })
+  await search.fill('no matches')
+  await page.getByText('No matching palettes').waitFor()
+  await search.fill('prism')
+  await option(page, 'Prism').click()
+  await button(page, 'Edit palette').waitFor()
+  assert.equal(JSON.parse(await copy(page, 'JSON')).name, 'Prism')
+  await picker(page).click()
+  await search.fill('proof')
+  assert.equal(await page.getByRole('option').count(), 1)
+  await search.press('ArrowDown')
+  await search.press('Enter')
+  await button(page, 'Edit a copy').click()
+  assert.equal(
+    await page.getByLabel('Palette name').inputValue(),
+    'Prism proof',
+  )
+  assert.equal(
+    await page.evaluate((key) => localStorage.getItem(key), libraryKey),
+    null,
+  )
+})
+
+test('a bad key can be repaired or bypassed without changing the library', async (t) => {
+  const page = await open(t)
+  const records = ['Invalid', 'Valid'].map((name, i) => ({
+    record: {
+      id: i + 1,
+      name,
+      seed: [
+        {
+          index: 1,
+          semantic: 'primary',
+          keys: [i ? '#212223' : 'invalidcolor'],
+        },
+      ],
+    },
+    instance: String(i),
+  }))
+  const fixture = JSON.stringify(records)
+  await page.evaluate(
+    ([key, data]) => localStorage.setItem(key, data),
+    [libraryKey, fixture],
+  )
+  await page.reload()
+  await button(page, 'Review key colors').waitFor()
+  assert.ok(await button(page, 'Export').isDisabled())
+  await choose(page, 'Switch palette', 'Valid')
+  await selected(page).waitFor()
+  await choose(page, 'Switch palette', 'Invalid')
+  await button(page, 'Review key colors').click()
+  assert.ok(await button(page, 'Save palette').isDisabled())
+  await choose(page, 'Color format', 'CSS')
+  await page.getByRole('textbox', { name: 'Key color 1' }).fill('#0044cc')
+  await button(page, 'Save palette').click({ trial: true })
+  assert.ok(await button(page, 'Save palette').isEnabled())
+  assert.equal(
+    await page.evaluate((key) => localStorage.getItem(key), libraryKey),
+    fixture,
+  )
+})
+
+test('a missing page and a failed render both offer a route to the dashboard', async (t) => {
+  const page = await open(t)
+  const back = page.getByRole('link', { name: 'Back to dashboard' })
+  await page.goto(origin + '/no-such-page')
+  await back.click()
+  await selected(page).waitFor()
+  // Simulate a transient read of malformed data in this isolated browser.
+  await page.evaluate(
+    (key) =>
+      localStorage.setItem(
+        key,
+        JSON.stringify([
+          { record: { id: 1, name: 'Broken', seed: [null] }, instance: 'test' },
+        ]),
+      ),
+    libraryKey,
+  )
+  await page.reload()
+  await button(page, 'Try again').waitFor()
+  assert.equal(await back.getAttribute('href'), '/dashboard')
+  await page.evaluate((key) => localStorage.removeItem(key), libraryKey)
+  await button(page, 'Try again').click()
+  await selected(page).waitFor()
+  assert.equal(await picker(page).innerText(), 'Prism')
+})
+
+test('the brand navigates home and the toolbar keeps the same palette type on both routes', async (t) => {
+  const page = await open(t)
+  const brand = page.getByRole('link', { name: 'Tonal Foundry dashboard' })
+  const edit = button(page, 'Edit palette')
+  const create = button(page, 'Create palette')
+  const name = page.getByLabel('Palette name', { exact: true })
+  const typography = (locator) =>
+    locator.evaluate((el) => {
+      const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing } =
+        getComputedStyle(el)
+      return { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing }
+    })
+  const checkToolbar = async () => {
+    assert.equal(await brand.getAttribute('href'), '/dashboard')
+    const exp = button(page, 'Export')
+    assert.equal(await exp.innerText(), 'Export')
+    assert.equal(await exp.locator('svg').count(), 0)
+    const clipped = await page
+      .locator('header [data-slot="select-value"]')
+      .evaluateAll((nodes) =>
+        nodes
+          .filter((el) => el.clientWidth < el.scrollWidth)
+          .map((el) => el.textContent),
+      )
+    assert.deepEqual(clipped, [])
+  }
+
+  for (const width of [1600, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await checkToolbar()
+    assert.equal(
+      await button(page, 'Tonal categories').locator('svg').count(),
+      0,
+    )
+    const dashboardType = await typography(picker(page))
+    assert.equal(dashboardType.fontSize, '16px')
+    const rightmost = await page
+      .locator('header button')
+      .last()
+      .getAttribute('aria-label')
+    assert.equal(rightmost, 'Create palette')
+    const [e, c] = await Promise.all([edit.boundingBox(), create.boundingBox()])
+    assert.ok(e.x + e.width <= c.x && e.y === c.y)
+    await edit.click()
+    await name.waitFor()
+    await checkToolbar()
+    assert.deepEqual(await typography(name), dashboardType)
+    await brand.click()
+    await page.waitForURL(dashboard)
+    await picker(page).waitFor()
+  }
+})
+
+test('color copies display a top-centered toast', async (t) => {
+  const page = await open(t)
+  await button(page, 'Copy hex').click()
+  const toast = page
+    .locator('[data-sonner-toast]')
+    .filter({ hasText: 'Color copied.' })
+  assert.equal(await toast.getAttribute('data-y-position'), 'top')
+  assert.equal(await toast.getAttribute('data-x-position'), 'center')
+})

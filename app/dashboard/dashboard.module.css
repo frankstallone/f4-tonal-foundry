@@ -1,0 +1,561 @@
+.dashboard[data-analysis] {
+  --row: clamp(56px, calc((100dvh - 248px) / 8), 112px);
+  --cell: clamp(40px, calc(var(--row) * 0.72), 86px);
+  --names: clamp(124px, 9.5vw, 180px);
+  --gap: clamp(4px, 0.38vw, 7px);
+}
+.dashboard[data-guide='true'] {
+  --row: clamp(56px, calc((100dvh - 312px) / 8), 100px);
+}
+.switcher,
+.trigger,
+.shared,
+.details,
+.selection,
+.metrics,
+.copyGroup,
+.guide,
+.guide a {
+  display: flex;
+  align-items: center;
+}
+.compactGuide {
+  display: none;
+}
+@media (min-width: 820px) and (max-width: 1100px), (max-width: 510px) {
+  .fullGuide {
+    display: none;
+  }
+  .compactGuide {
+    display: inline;
+  }
+}
+.switcher {
+  gap: 10px;
+  margin-right: auto;
+  min-width: 0;
+}
+.trigger {
+  padding: 9px 8px;
+  border-radius: 7px;
+  gap: 10px;
+  min-width: 0;
+  max-width: 22vw;
+}
+.trigger span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trigger svg {
+  flex: none;
+}
+.trigger:hover,
+.trigger[aria-expanded='true'] {
+  background: var(--muted);
+}
+.shared {
+  font-size: 14px;
+  color: var(--highlight);
+  gap: 6px;
+}
+.menu[data-slot] {
+  width: min(370px, calc(100vw - 32px));
+  max-width: var(--available-width);
+  padding: 5px;
+  font:
+    500 15px/1.35 'Helvetica Neue',
+    Arial,
+    sans-serif;
+  letter-spacing: -0.015em;
+  border-radius: 12px;
+  --background: white;
+  --foreground: #15181e;
+  --muted-foreground: #505865;
+  --muted: #f7f8fa;
+  --accent: #ecf3fa;
+  --accent-foreground: #15181e;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow:
+    0 0 0 1px #0002,
+    0 10px 28px -6px #0003;
+}
+:global(.dark) .menu[data-slot] {
+  --background: #232529;
+  --foreground: #f4f5f7;
+  --muted: #303237;
+  --muted-foreground: #b9bec6;
+  --accent: #343941;
+  --accent-foreground: #f4f5f7;
+  box-shadow:
+    0 0 0 1px #fff3,
+    0 10px 28px -6px #0008;
+}
+.menu [data-slot='combobox-list'] {
+  max-height: min(416px, calc(var(--available-height) - 54px));
+  scrollbar-width: thin;
+}
+.menu [data-slot='input-group'] {
+  border: 0;
+  border-radius: 7px;
+  background: var(--muted);
+  height: 40px;
+}
+.menu [data-slot='input-group'] input {
+  font-size: 16px;
+  padding: 0 12px;
+}
+.menu [data-slot='combobox-label'] {
+  font-size: 13px;
+  font-weight: 500;
+  padding: 12px 10px 5px;
+}
+.menu [data-slot='combobox-item'] {
+  font-size: 15px;
+  min-height: 44px;
+  padding: 9px 38px 9px 10px;
+  cursor: pointer;
+}
+.menu [data-slot='combobox-item'][aria-selected='true'] {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  font-weight: 600;
+  color: var(--primary);
+}
+.signature {
+  display: flex;
+  height: 18px;
+  width: 104px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+.signature i {
+  flex: 1;
+  box-shadow: inset 0 0 0 1px #00000008;
+}
+.overview {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.overview > div {
+  flex: 1;
+  min-height: 0;
+}
+.overview h2 .scale {
+  color: var(--foreground);
+  width: 100%;
+  border-radius: 5px;
+  text-align: left;
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+}
+.dashboard section[data-active='true'] h2 .scale,
+.overview h2 .scale:hover {
+  color: var(--highlight);
+}
+.desktopName small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted-foreground);
+}
+.details {
+  flex: none;
+  justify-content: space-between;
+  min-height: 78px;
+  padding: 12px var(--padding);
+  gap: 20px;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+}
+.selection {
+  min-width: 0;
+  gap: 13px;
+}
+.selection > span:first-child {
+  width: 42px;
+  border-radius: 7px;
+}
+.selection strong {
+  font-size: 17px;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+}
+.keyRole,
+.mobileValue {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  display: block;
+  margin-top: 2px;
+}
+.metrics {
+  gap: 18px;
+  flex: 1;
+  justify-content: space-evenly;
+}
+.metrics div {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.hexLabel,
+.metrics dt {
+  color: var(--muted-foreground);
+  font-size: 15px;
+}
+.metrics dd,
+.dashboard .copyGroup button[aria-label='Copy hex'] {
+  font: 16px var(--mono);
+  letter-spacing: -0.035em;
+}
+.hexLabel {
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  letter-spacing: -0.02em;
+}
+.copyGroup {
+  gap: 12px;
+}
+.copyGroup > span {
+  margin: 0;
+  white-space: nowrap;
+}
+.copyGroup button {
+  height: 40px;
+}
+.copyGroup button[aria-expanded],
+.mobileValue {
+  display: none;
+}
+.guide {
+  padding: 19px var(--padding) 0;
+}
+.guide a {
+  width: var(--names);
+  gap: 4px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+  align-self: end;
+}
+.guide a:hover {
+  text-decoration: underline;
+}
+.bands {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(23, minmax(0, 1fr));
+  gap: 10px var(--gap);
+  text-align: center;
+}
+.bands > div {
+  position: relative;
+  font-size: 14px;
+  padding-bottom: 10px;
+}
+.bands > div::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 6px;
+  border: 1px solid var(--muted-foreground);
+  border-bottom: none;
+}
+.mobileTarget,
+.bands span {
+  display: none;
+}
+.bands small {
+  font: 13px var(--mono);
+  color: var(--muted-foreground);
+}
+.bands small[data-selected='true'] {
+  font-weight: 700;
+  color: var(--highlight);
+}
+:global(.dark) .dashboard [data-swatch-grid] button:not([aria-pressed='true']) {
+  box-shadow: inset 0 0 0 1px #ffffff1f;
+}
+@media (max-width: 1470px) {
+  .metrics {
+    gap: 24px;
+  }
+  .metrics div {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .dashboard .copyGroup button[aria-label='Copy hex'] {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 2px 8px;
+    height: auto;
+    padding-block: 2px;
+    text-align: left;
+  }
+  .hexLabel {
+    grid-column: span 2;
+    font-size: 13px;
+  }
+  .metrics dt {
+    font-size: 14px;
+  }
+  .copyGroup {
+    gap: 7px;
+  }
+}
+@media (max-width: 1279px) {
+  .trigger {
+    gap: 5px;
+  }
+  .details {
+    gap: 14px;
+  }
+  .overview h2 .scale {
+    font-size: 15px;
+  }
+  .metrics {
+    gap: 18px;
+  }
+  .metrics dd,
+  .dashboard .copyGroup button[aria-label='Copy hex'] {
+    font-size: 14px;
+  }
+  .desktopName small,
+  .bands small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 1100px) {
+  .dashboard[data-analysis] {
+    --names: 108px;
+    --gap: 3px;
+  }
+  .metrics {
+    gap: 12px;
+  }
+  .details {
+    gap: 10px;
+  }
+  .copyGroup {
+    gap: 3px;
+  }
+  .dashboard .copyGroup > span {
+    display: none;
+  }
+  .selection strong {
+    font-size: 15px;
+  }
+  .bands > div {
+    font-size: 13px;
+  }
+  .suffix {
+    display: none;
+  }
+}
+@media (max-width: 999px) {
+  .dashboard[data-analysis] {
+    --names: 104px;
+  }
+  .overview h2 .scale {
+    font-size: 14px;
+  }
+  .keyRole {
+    display: none;
+  }
+  .details {
+    min-height: 70px;
+    flex-wrap: wrap;
+  }
+  .mobileValue {
+    display: block;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .metrics {
+    display: none;
+  }
+  .copyGroup button[aria-expanded] {
+    display: inline-flex;
+    margin-right: -5px;
+    gap: 3px;
+    font-size: 14px;
+    color: var(--highlight);
+    min-width: 74px;
+  }
+  .details[data-expanded='true'] .metrics {
+    display: flex;
+    order: 3;
+    flex-basis: 100%;
+    justify-content: space-between;
+    padding: 10px 0 6px;
+    border-top: 1px solid var(--border);
+  }
+  .copyGroup button[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+}
+@media (max-width: 819px) {
+  .dashboard[data-analysis] {
+    --names: 84px;
+  }
+  .desktopName {
+    display: none;
+  }
+  .overview h2 .scale {
+    text-align: center;
+  }
+  .trigger {
+    max-width: 32vw;
+    padding-inline: 5px;
+  }
+  .switcher {
+    gap: 4px;
+  }
+  .shared {
+    font-size: 13px;
+    gap: 3px;
+  }
+  .guide {
+    padding: 12px 12px 2px;
+    gap: 6px;
+    flex-direction: column;
+  }
+  .mobileTarget {
+    display: inline;
+    margin-left: auto;
+  }
+  .guide a {
+    font-size: 13px;
+    align-self: start;
+    width: 100%;
+  }
+  .bands {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    gap: 3px;
+  }
+  .bands > div {
+    font-size: 12px;
+    padding: 0;
+  }
+  .bands > div:after,
+  .bands small {
+    display: none;
+  }
+  .bands span {
+    display: block;
+    font: 11px var(--mono);
+    color: var(--muted-foreground);
+    margin-top: 4px;
+  }
+}
+@media (max-width: 530px) {
+  .details {
+    gap: 0;
+    padding: 12px 14px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .selection {
+    gap: 10px;
+    flex: 1;
+  }
+  .dashboard .copyGroup button {
+    padding-inline: 6px;
+  }
+
+  .dashboard .copyGroup button[title]:not([aria-label]) {
+    display: none;
+  }
+  .metrics {
+    flex-wrap: wrap;
+  }
+  .details[data-expanded='true'] .metrics:has(div:nth-child(4)) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .details[data-expanded='true'] .metrics {
+    margin-top: 10px;
+    gap: 12px;
+  }
+  .copyGroup {
+    gap: 1px;
+  }
+  .details[data-expanded='true'] .copyGroup button[title]:not([aria-label]) {
+    display: inline-flex;
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+  }
+  .details[data-expanded='true'] .keyRole {
+    position: absolute;
+    display: block;
+    bottom: 25px;
+    left: 14px;
+  }
+  .details[data-expanded='true'] {
+    position: relative;
+    padding-bottom: 60px;
+  }
+  .metrics dt {
+    font-size: 13px;
+  }
+}
+@media (max-width: 410px) {
+  .gamut {
+    display: none;
+  }
+  .menu[data-slot] {
+    width: calc(100vw - 20px);
+  }
+}
+@media (max-width: 380px) {
+  .hexLabel {
+    font-size: 12px;
+  }
+  .selection > span:first-child {
+    width: 32px;
+  }
+  .selection {
+    gap: 6px;
+  }
+  .trigger {
+    max-width: 25vw;
+  }
+  .mobileValue {
+    font-size: 12px;
+  }
+  .shared {
+    font-size: 0;
+  }
+  .dashboard .copyGroup button[aria-label='Copy hex'] {
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 355px) {
+  .createIcon {
+    display: none;
+  }
+  .dashboard .copyGroup button {
+    padding-inline: 3px;
+  }
+  .dashboard .copyGroup button[aria-expanded] {
+    min-width: 0;
+    font-size: 13px;
+  }
+  .selection strong {
+    font-size: 14px;
+  }
+  .details[data-expanded='true'] .metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}

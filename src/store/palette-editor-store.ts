@@ -33,9 +33,10 @@ type PaletteEditorState = {
   updateScaleName: (id: number, name: string) => void
   addScale: () => void
   duplicateScale: (id: number) => void
+  moveScale: (id: number, position: number) => void
   deleteScale: (id: number) => void
   updateKey: (scaleId: number, keyIndex: number, value: string) => void
-  addKey: (scaleId: number) => void
+  addKey: (scaleId: number, value: string) => void
   removeKey: (scaleId: number, keyIndex: number) => void
 }
 
@@ -138,6 +139,21 @@ export const usePaletteEditorStore = create<PaletteEditorState>((set) => ({
         },
       }
     }),
+  moveScale: (id, position) =>
+    set((state) => {
+      const from = state.scaleOrder.indexOf(id)
+      if (
+        from < 0 ||
+        from === position ||
+        position < 0 ||
+        position >= state.scaleOrder.length
+      )
+        return state
+      const scaleOrder = [...state.scaleOrder]
+      scaleOrder.splice(from, 1)
+      scaleOrder.splice(position, 0, id)
+      return { scaleOrder }
+    }),
   deleteScale: (id) =>
     set((state) => {
       const rest = { ...state.scales }
@@ -163,7 +179,7 @@ export const usePaletteEditorStore = create<PaletteEditorState>((set) => ({
         },
       }
     }),
-  addKey: (scaleId) =>
+  addKey: (scaleId, value) =>
     set((state) => {
       const scale = state.scales[scaleId]
       if (!scale) return state
@@ -172,7 +188,7 @@ export const usePaletteEditorStore = create<PaletteEditorState>((set) => ({
           ...state.scales,
           [scaleId]: {
             ...scale,
-            keys: [...scale.keys, '#ffffff'],
+            keys: [...scale.keys, value],
           },
         },
       }

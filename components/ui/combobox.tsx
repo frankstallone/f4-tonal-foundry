@@ -97,12 +97,18 @@ function ComboboxContent({
   sideOffset = 6,
   align = 'start',
   alignOffset = 0,
+  collisionPadding,
   anchor,
   ...props
 }: ComboboxPrimitive.Popup.Props &
   Pick<
     ComboboxPrimitive.Positioner.Props,
-    'side' | 'align' | 'sideOffset' | 'alignOffset' | 'anchor'
+    | 'side'
+    | 'align'
+    | 'sideOffset'
+    | 'alignOffset'
+    | 'collisionPadding'
+    | 'anchor'
   >) {
   return (
     <ComboboxPrimitive.Portal>
@@ -111,6 +117,7 @@ function ComboboxContent({
         sideOffset={sideOffset}
         align={align}
         alignOffset={alignOffset}
+        collisionPadding={collisionPadding}
         anchor={anchor}
         className="isolate z-50"
       >

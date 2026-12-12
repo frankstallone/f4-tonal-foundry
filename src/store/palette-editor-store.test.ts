@@ -30,6 +30,31 @@ describe('palette editor transitions', () => {
     usePaletteEditorStore.getState().stagePalette(seedPalette)
   })
 
+  it('moves a scale without changing its ID, keys or other scales', () => {
+    const store = usePaletteEditorStore.getState()
+    store.stagePalette(draftPalette)
+    const { scales } = editorSnapshot()
+    store.moveScale(4, 1)
+    expect(editorSnapshot().scaleOrder).toEqual([1, 4])
+    expect(editorSnapshot().scales).toBe(scales)
+    store.moveScale(1, -1)
+    store.moveScale(1, 2)
+    store.moveScale(7, 0)
+    expect(editorSnapshot().scaleOrder).toEqual([1, 4])
+    store.moveScale(4, 0)
+    expect(editorSnapshot().scaleOrder).toEqual([4, 1])
+  })
+
+  it('adds a generated color as a key without changing the original palette', () => {
+    const store = usePaletteEditorStore.getState()
+    store.stagePalette(draftPalette)
+    store.addKey(1, '#88aaff')
+    expect(editorSnapshot().scales[1].keys).toEqual(['#3366ff', '#88aaff'])
+    expect(draftPalette.seed[1].keys).toEqual(['#3366ff'])
+    store.removeKey(1, 1)
+    expect(editorSnapshot().scales[1].keys).toEqual(['#3366ff'])
+  })
+
   it('stages the draft and clears editor readiness', () => {
     usePaletteEditorStore.getState().initializePalette(1, seedPalette, 'saved')
 

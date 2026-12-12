@@ -2,7 +2,10 @@ const productionOrigin = 'https://tonal.frankstall.one'
 const frameOrigin = 'https://f4-tonal-foundry.vercel.app'
 export type AnalyticsPage = 'dashboard' | 'editor'
 type EventName =
-  'page_view' | 'palette_started' | 'palette_saved' | 'share_link_copied'
+  | 'page_view'
+  | 'palette_started'
+  | 'palette_saved'
+  | 'share_link_copied'
 type Hit = { name: EventName; page: AnalyticsPage }
 
 let frame: HTMLIFrameElement | undefined

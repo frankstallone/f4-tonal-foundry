@@ -36,14 +36,37 @@ const shared = {
 }
 const nameField = (page) =>
   page.getByRole('textbox', { name: 'Palette name', exact: true })
-const colorField = (page, number = 1) =>
-  page.getByRole('textbox', { name: `Key color ${number}`, exact: true })
+async function colorField(page, number = 1) {
+  const format = page.getByRole('combobox', { name: 'Color format' })
+  if ((await format.innerText()) !== 'CSS') {
+    await format.click()
+    await page.getByRole('option', { name: 'CSS', exact: true }).click()
+  }
+  return page.getByRole('textbox', { name: `Key color ${number}`, exact: true })
+}
+async function readColor(page, number) {
+  const field = await colorField(page, number)
+  return field.inputValue()
+}
+async function fillColor(page, value, number) {
+  const field = await colorField(page, number)
+  await field.fill(value)
+}
 const scaleNameField = (page) =>
   page.getByRole('textbox', { name: 'Scale name', exact: true })
 const outputSpaceField = (page) =>
   page.getByRole('combobox', { name: 'Output space', exact: true })
 const fieldValues = (locator) =>
   locator.evaluateAll((fields) => fields.map((field) => field.value))
+async function anchorValues(page) {
+  const values = []
+  for (const field of await scaleNameField(page).all()) {
+    await field.click()
+    values.push(await readColor(page))
+  }
+  await scaleNameField(page).first().click()
+  return values
+}
 const shareLink = (payload) =>
   origin +
   '/dashboard?share=' +
@@ -52,10 +75,7 @@ const shareLink = (payload) =>
 async function save(page, draft) {
   await page.getByRole('button', { name: 'Save palette' }).click()
   await page.waitForURL('**/dashboard?selected=*')
-  await page
-    .locator('aside [aria-current=true]')
-    .filter({ hasText: draft.name })
-    .waitFor()
+  await currentPalette(page, draft.name)
 }
 
 async function holdLibraryLock(gate) {
@@ -112,12 +132,10 @@ for (const schedule of [
     await Promise.all(
       pages.map(async (page, i) => {
         await page.goto(origin + '/dashboard')
-        await page
-          .getByRole('button', { name: existing.name, exact: true })
-          .waitFor()
+        await assertLibrary(page, ['Prism', existing.name])
         await page.getByRole('button', { name: 'Create palette' }).click()
         await nameField(page).fill(drafts[i].name)
-        await colorField(page).fill(drafts[i].color)
+        await fillColor(page, drafts[i].color)
       }),
     )
     const editLinks = pages.map((page) => page.url())
@@ -129,25 +147,22 @@ for (const schedule of [
       }
     }
     await dashboard.reload()
-    await dashboard
-      .getByRole('button', { name: existing.name, exact: true })
-      .waitFor()
-    const names = await dashboard.locator('aside ul button').allTextContents()
-    assert.deepEqual(
-      names.sort(),
-      ['Prism', existing.name, ...drafts.map((d) => d.name)].sort(),
-    )
+    await assertLibrary(dashboard, [
+      'Prism',
+      existing.name,
+      ...drafts.map((d) => d.name),
+    ])
     assert.notEqual(editLinks[0], editLinks[1])
     for (const [i, { name, color }] of drafts.entries()) {
       await dashboard.goto(editLinks[i])
       await nameField(dashboard).waitFor()
       assert.equal(await nameField(dashboard).inputValue(), name)
-      assert.equal(await colorField(dashboard).inputValue(), color)
+      assert.equal(await readColor(dashboard), color)
     }
     await dashboard.goto(existingLink)
     await nameField(dashboard).waitFor()
     assert.equal(await nameField(dashboard).inputValue(), existing.name)
-    assert.equal(await colorField(dashboard).inputValue(), '#334455')
+    assert.equal(await readColor(dashboard), '#334455')
   })
 }
 
@@ -161,14 +176,14 @@ async function openTabs(t) {
 async function createFromDashboard(page, draft) {
   await openDraft(page, 'new')
   await nameField(page).fill(draft.name)
-  await colorField(page).fill(draft.color)
+  await fillColor(page, draft.color)
 }
 
 async function assertDraft(page, link, draft) {
   await page.goto(link)
   await nameField(page).waitFor()
   assert.equal(await nameField(page).inputValue(), draft.name)
-  assert.equal(await colorField(page).inputValue(), draft.color)
+  assert.equal(await readColor(page), draft.color)
 }
 
 async function assertUnavailable(page) {
@@ -187,25 +202,34 @@ async function assertUnavailable(page) {
   )
 }
 
+async function currentPalette(page, name) {
+  const selection = page
+    .locator('[data-current-palette]')
+    .filter({ hasText: name })
+  await selection.waitFor()
+  assert.equal(await selection.textContent(), name)
+}
+
 async function assertLibrary(page, names) {
-  await page.getByRole('button', { name: 'Prism', exact: true }).waitFor()
-  assert.deepEqual(
-    (await page.locator('aside ul button').allTextContents()).sort(),
-    names.toSorted(),
-  )
+  await page.getByRole('combobox', { name: 'Switch palette' }).click()
+  const options = page.getByRole('option')
+  await options.first().waitFor()
+  assert.deepEqual((await options.allTextContents()).sort(), names.toSorted())
+  await page.keyboard.press('Escape')
+  await options.first().waitFor({ state: 'hidden' })
 }
 
 async function openDraft(page, source) {
   if (source === 'shared') {
     await page.goto(shareLink(shared))
-    await page.getByRole('button', { name: 'Edit palette' }).click()
+    await page.getByRole('button', { name: 'Edit a copy' }).click()
     assert.equal(await nameField(page).inputValue(), shared.name)
     assert.deepEqual(
       await fieldValues(scaleNameField(page)),
       shared.seed.map((scale) => scale.semantic),
     )
     assert.deepEqual(
-      await fieldValues(colorField(page)),
+      await anchorValues(page),
       shared.seed.map((scale) => scale.keys[0]),
     )
     return
@@ -237,21 +261,22 @@ for (const source of ['new', 'shared']) {
     const draft = drafts[0]
     await nameField(editor).fill('First edit')
     await scaleNameField(editor).first().fill('First scale')
-    await colorField(editor).first().fill('#123456')
+    await fillColor(editor, '#123456')
     await editor
       .getByRole('button', { name: 'Add key', exact: true })
       .first()
       .click()
-    await colorField(editor, 2).fill('#112233')
+    await fillColor(editor, '#112233', 2)
     await editor.getByRole('button', { name: 'Add scale', exact: true }).click()
     await scaleNameField(editor).last().fill('Last scale')
-    await colorField(editor).last().fill('#abcdef')
+    await fillColor(editor, '#abcdef')
     await outputSpaceField(editor).click()
     await editor
       .getByRole('option', { name: 'Display P3', exact: true })
       .click()
     await nameField(editor).fill(draft.name)
-    await colorField(editor).first().fill(draft.color)
+    await scaleNameField(editor).first().click()
+    await fillColor(editor, draft.color)
     await editor.reload()
 
     assert.equal(editor.url(), link)
@@ -262,12 +287,14 @@ for (const source of ['new', 'shared']) {
       ...middle.map((scale) => scale.semantic),
       'Last scale',
     ])
-    assert.deepEqual(await fieldValues(colorField(editor)), [
+    assert.deepEqual(await anchorValues(editor), [
       draft.color,
       ...middle.map((scale) => scale.keys[0]),
       '#abcdef',
     ])
-    assert.deepEqual(await fieldValues(colorField(editor, 2)), ['#112233'])
+    await editor.getByRole('combobox', { name: 'Selected key' }).click()
+    await editor.getByRole('option', { name: 'Key 2', exact: true }).click()
+    assert.equal(await readColor(editor, 2), '#112233')
     await outputSpaceField(editor)
       .getByText('Display P3', { exact: true })
       .waitFor()
@@ -292,7 +319,7 @@ for (const source of ['new', 'shared']) {
     await openDraft(page, source)
     const link = page.url()
     await nameField(page).fill('Canceled draft')
-    await colorField(page).first().fill('#123456')
+    await fillColor(page, '#123456')
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
     await page.waitForURL('**/dashboard')
     await assertLibrary(page, ['Prism'])
@@ -317,20 +344,20 @@ test('reload and Cancel discard edits to an already saved palette', async (t) =>
 
   await assertDraft(page, link, draft)
   await nameField(page).fill('Discard on reload')
-  await colorField(page).fill('#123456')
+  await fillColor(page, '#123456')
   await page.reload()
   assert.equal(await nameField(page).inputValue(), draft.name)
-  assert.equal(await colorField(page).inputValue(), draft.color)
+  assert.equal(await readColor(page), draft.color)
 
   await nameField(page).fill('Discard on Cancel')
-  await colorField(page).fill('#abcdef')
+  await fillColor(page, '#abcdef')
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await page.waitForURL('**/dashboard')
   await assertLibrary(page, ['Prism', draft.name])
   await page.goBack()
   assert.equal(page.url(), link)
   assert.equal(await nameField(page).inputValue(), draft.name)
-  assert.equal(await colorField(page).inputValue(), draft.color)
+  assert.equal(await readColor(page), draft.color)
 })
 
 test('a failed Save leaves the draft available to reload and retry', async (t) => {
@@ -349,7 +376,7 @@ test('a failed Save leaves the draft available to reload and retry', async (t) =
   assert.equal(page.url(), link)
   await page.reload()
   assert.equal(await nameField(page).inputValue(), drafts[0].name)
-  assert.equal(await colorField(page).inputValue(), drafts[0].color)
+  assert.equal(await readColor(page), drafts[0].color)
   await save(page, drafts[0])
 })
 
@@ -438,11 +465,7 @@ test('deleting a palette leaves its stale editor unable to replace the next crea
   await stale.getByRole('button', { name: 'Save palette' }).click()
   await stale.getByText('This palette was deleted in another tab.').waitFor()
   await dashboard.reload()
-  assert.equal(
-    await dashboard.getByRole('button', { name: 'Stale edit' }).count(),
-    0,
-  )
-  await dashboard.getByRole('button', { name: 'Prism', exact: true }).waitFor()
+  await assertLibrary(dashboard, ['Prism', drafts[1].name])
   await assertDraft(dashboard, newLink, drafts[1])
   await dashboard.goto(link)
   await assertUnavailable(dashboard)
@@ -466,12 +489,12 @@ for (const condition of ['full storage', 'missing Web Locks']) {
       }
     }, condition)
     await page.goto(shareLink({ name: 'Shared preview', seed: existing.seed }))
+    await currentPalette(page, 'Shared preview')
     await page
-      .getByRole('button', { name: 'Shared preview', exact: true })
+      .getByRole('group', { name: 'existing swatches', exact: true })
       .waitFor()
-    await page.getByRole('heading', { name: 'existing', exact: true }).waitFor()
     assert.deepEqual(await page.evaluate(() => window.paletteWrites), [])
-    await page.getByRole('button', { name: 'Edit palette' }).click()
+    await page.getByRole('button', { name: 'Edit a copy' }).click()
     assert.equal(await nameField(page).inputValue(), 'Shared preview')
   })
 }
@@ -497,13 +520,7 @@ test('Cancel aborts a queued save before another editor opens', async (t) => {
     await navigator.locks.request('tonalfoundry:library:v1', () => {})
   })
   await gate.reload()
-  await gate.getByRole('button', { name: 'Prism', exact: true }).waitFor()
-  assert.equal(
-    await gate
-      .getByRole('button', { name: drafts[0].name, exact: true })
-      .count(),
-    0,
-  )
+  await assertLibrary(gate, ['Prism'])
   assert.equal(editor.url(), secondLink)
   assert.equal(await nameField(editor).inputValue(), 'Another unsaved edit')
 })
@@ -523,13 +540,7 @@ test('a stale dashboard cannot turn its deleted saved selection into a draft', a
     .waitFor()
   await cached.getByRole('button', { name: 'Create palette' }).waitFor()
   await cached.reload()
-  await cached.getByRole('button', { name: 'Prism', exact: true }).waitFor()
-  assert.equal(
-    await cached
-      .getByRole('button', { name: drafts[0].name, exact: true })
-      .count(),
-    0,
-  )
+  await assertLibrary(cached, ['Prism'])
 })
 
 test('begins with Prism, isolates old data and saves into the new library', async (t) => {
@@ -548,10 +559,7 @@ test('begins with Prism, isolates old data and saves into the new library', asyn
     { oldKeys, old },
   )
   await page.goto(origin + '/dashboard')
-  await page.getByRole('button', { name: 'Prism', exact: true }).waitFor()
-  assert.deepEqual(await page.locator('aside ul button').allTextContents(), [
-    'Prism',
-  ])
+  await assertLibrary(page, ['Prism'])
   await createFromDashboard(page, drafts[0])
   const link = page.url()
   await save(page, drafts[0])
@@ -563,9 +571,6 @@ test('begins with Prism, isolates old data and saves into the new library', asyn
     oldKeys.map(() => old),
   )
   await other.goto(origin + '/dashboard')
-  await other
-    .getByRole('button', { name: drafts[0].name, exact: true })
-    .waitFor()
-  await other.getByRole('button', { name: 'Prism', exact: true }).waitFor()
+  await assertLibrary(other, ['Prism', drafts[0].name])
   await assertDraft(other, link, drafts[0])
 })

@@ -105,11 +105,8 @@ async function setup(t) {
   return { context, external, frames, hits, count, waitForCount }
 }
 
-async function copy(page, menu) {
-  await page.getByRole('button', { name: menu, exact: true }).click()
-  if (menu === 'More palette actions') {
-    await page.getByRole('menuitem', { name: 'Share', exact: true }).hover()
-  }
+async function copyShareLink(page) {
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Copy share link' }).click()
 }
 
@@ -132,7 +129,10 @@ test('real GA requests contain only public page classes during private palette f
   const popup = opener.waitForEvent('popup')
   await opener.evaluate((url) => window.open(url, '_blank'), target)
   const page = await popup
-  await page.getByRole('button', { name: payload.name, exact: true }).waitFor()
+  assert.equal(
+    await page.getByRole('combobox', { name: 'Switch palette' }).textContent(),
+    payload.name,
+  )
   assert.match(
     await page.evaluate(() => document.referrer),
     /opener-query-canary/,
@@ -164,11 +164,11 @@ test('real GA requests contain only public page classes during private palette f
     origin: site,
   })
   // Real successful dashboard copy and a rejected copy in the editor.
-  await copy(page, 'Export')
+  await copyShareLink(page)
   await waitForCount('share_link_copied', 1)
   const copied = await page.evaluate(() => navigator.clipboard.readText())
   assert.match(copied, /dashboard\?share=/)
-  await page.getByRole('button', { name: 'Edit palette' }).click()
+  await page.getByRole('button', { name: 'Edit a copy' }).click()
   const name = page.getByRole('textbox', { name: 'Palette name', exact: true })
   assert.equal(await name.inputValue(), payload.name)
   await waitForCount('page_view', 2)
@@ -188,7 +188,7 @@ test('real GA requests contain only public page classes during private palette f
     assert.equal(dialog.type(), 'prompt')
     await dialog.dismiss()
   })
-  await copy(page, 'More palette actions')
+  await copyShareLink(page)
   await prompt
   assert.equal(
     await frame.evaluate(
@@ -202,7 +202,7 @@ test('real GA requests contain only public page classes during private palette f
   await page.evaluate(() => {
     delete navigator.clipboard
   })
-  await copy(page, 'More palette actions')
+  await copyShareLink(page)
   await waitForCount('share_link_copied', 2)
   // Cancel the shared draft and create a new palette.
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
