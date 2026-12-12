@@ -100,12 +100,15 @@ The package compiles the engine and its types during packing. Test the
 tarball in a clean project before publishing it. Keep the package's
 `colorjs.io` version in sync with the app lockfile.
 
-The Vercel project applies a fixed window of ten requests per minute per IP
-to `POST /api/v1/palettes`. Configure this rule in the Vercel firewall for
-other deployments. Monitor the team's rolling CPU usage. A per-IP limit
-does not cap total CPU use. To pause generation, set
-`PALETTE_API_DISABLED=1` and redeploy. Remove the variable and redeploy to
-restore it. The dashboard, editor, and npm package stay available.
+The API runs locally by default. On Vercel, first configure a firewall rule
+for `POST /api/v1/palettes` with a fixed window of ten requests per minute
+per IP. Then set `PALETTE_API_ENABLED=1` on that project and deploy.
+Other Vercel projects serving this repository return 503 for generation.
+
+Monitor the team's rolling CPU usage. A per-IP limit does not cap total CPU
+use. Set `PALETTE_API_ENABLED=0` and redeploy to pause new deployments. To
+stop requests to all deployments immediately, deny that POST route in the
+project firewall. The dashboard, editor, and npm package stay available.
 
 ## Notes
 

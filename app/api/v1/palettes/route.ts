@@ -51,7 +51,11 @@ async function readBody(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (process.env.PALETTE_API_DISABLED === '1') {
+  // Multiple Vercel projects deploy this repository. Only enable generation
+  // on the project that has the API rate limit.
+  const enabled =
+    process.env.PALETTE_API_ENABLED ?? (process.env.VERCEL === '1' ? '0' : '1')
+  if (enabled !== '1') {
     return error(503, 'Palette generation is temporarily unavailable.')
   }
   const mediaType = request.headers.get('content-type')?.split(';')[0]

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OPTIONS, POST } from '@/app/api/v1/palettes/route'
 import { generatePalette } from '../generate'
 
@@ -19,6 +19,10 @@ function post(body: string | Uint8Array<ArrayBuffer>, headers = {}) {
 }
 
 describe('POST /api/v1/palettes', () => {
+  beforeEach(() => {
+    vi.stubEnv('VERCEL', undefined)
+    vi.stubEnv('PALETTE_API_ENABLED', undefined)
+  })
   afterEach(() => vi.unstubAllEnvs())
 
   it('matches the package and ignores the supplied host for previews', async () => {
@@ -83,8 +87,15 @@ describe('POST /api/v1/palettes', () => {
     })
   })
 
+  it('requires an explicit opt-in for each Vercel project', async () => {
+    vi.stubEnv('VERCEL', '1')
+    expect((await post(JSON.stringify(input))).status).toBe(503)
+    vi.stubEnv('PALETTE_API_ENABLED', '1')
+    expect((await post(JSON.stringify(input))).status).toBe(200)
+  })
+
   it('can disable the public API while local generation still works', async () => {
-    vi.stubEnv('PALETTE_API_DISABLED', '1')
+    vi.stubEnv('PALETTE_API_ENABLED', '0')
     expect((await post(JSON.stringify(input))).status).toBe(503)
     expect(generatePalette(input).scales).toHaveLength(2)
   })
