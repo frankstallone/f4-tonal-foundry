@@ -39,7 +39,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { OklchPicker, ChannelFields } from './oklch-picker'
-import styles from './editor.module.css'
+import styles from '@/components/palette-workspace.module.css'
 
 const spaces = { auto: 'Auto', oklch: 'OKLCH', p3: 'Display P3', srgb: 'sRGB' }
 const keyName = (i: number) => (i === 0 ? 'Anchor key' : 'Key ' + (i + 1))

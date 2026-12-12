@@ -20,7 +20,7 @@ export function ThemeToggle() {
       <DropdownMenuTrigger
         render={
           <Button
-            variant="outline"
+            variant="ghost"
             size="icon-sm"
             aria-label="Theme"
             title="Theme"

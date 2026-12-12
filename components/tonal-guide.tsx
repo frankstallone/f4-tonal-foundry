@@ -1,6 +1,6 @@
 import { targets, weights } from '@/src/engine/constants'
 
-const tonalGroups = [
+export const tonalGroups = [
   { label: 'Highlights', start: 0, end: 3 },
   { label: '1/4 Tones', start: 4, end: 9 },
   { label: 'Mid-Tones', start: 10, end: 14 },

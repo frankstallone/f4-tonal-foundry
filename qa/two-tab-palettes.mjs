@@ -75,10 +75,7 @@ const shareLink = (payload) =>
 async function save(page, draft) {
   await page.getByRole('button', { name: 'Save palette' }).click()
   await page.waitForURL('**/dashboard?selected=*')
-  await page
-    .locator('aside [aria-current=true]')
-    .filter({ hasText: draft.name })
-    .waitFor()
+  await currentPalette(page, draft.name)
 }
 
 async function holdLibraryLock(gate) {
@@ -135,9 +132,7 @@ for (const schedule of [
     await Promise.all(
       pages.map(async (page, i) => {
         await page.goto(origin + '/dashboard')
-        await page
-          .getByRole('button', { name: existing.name, exact: true })
-          .waitFor()
+        await assertLibrary(page, ['Prism', existing.name])
         await page.getByRole('button', { name: 'Create palette' }).click()
         await nameField(page).fill(drafts[i].name)
         await fillColor(page, drafts[i].color)
@@ -152,14 +147,11 @@ for (const schedule of [
       }
     }
     await dashboard.reload()
-    await dashboard
-      .getByRole('button', { name: existing.name, exact: true })
-      .waitFor()
-    const names = await dashboard.locator('aside ul button').allTextContents()
-    assert.deepEqual(
-      names.sort(),
-      ['Prism', existing.name, ...drafts.map((d) => d.name)].sort(),
-    )
+    await assertLibrary(dashboard, [
+      'Prism',
+      existing.name,
+      ...drafts.map((d) => d.name),
+    ])
     assert.notEqual(editLinks[0], editLinks[1])
     for (const [i, { name, color }] of drafts.entries()) {
       await dashboard.goto(editLinks[i])
@@ -210,18 +202,27 @@ async function assertUnavailable(page) {
   )
 }
 
+async function currentPalette(page, name) {
+  const selection = page
+    .locator('[data-current-palette]')
+    .filter({ hasText: name })
+  await selection.waitFor()
+  assert.equal(await selection.textContent(), name)
+}
+
 async function assertLibrary(page, names) {
-  await page.getByRole('button', { name: 'Prism', exact: true }).waitFor()
-  assert.deepEqual(
-    (await page.locator('aside ul button').allTextContents()).sort(),
-    names.toSorted(),
-  )
+  await page.getByRole('combobox', { name: 'Switch palette' }).click()
+  const options = page.getByRole('option')
+  await options.first().waitFor()
+  assert.deepEqual((await options.allTextContents()).sort(), names.toSorted())
+  await page.keyboard.press('Escape')
+  await options.first().waitFor({ state: 'hidden' })
 }
 
 async function openDraft(page, source) {
   if (source === 'shared') {
     await page.goto(shareLink(shared))
-    await page.getByRole('button', { name: 'Edit palette' }).click()
+    await page.getByRole('button', { name: 'Edit a copy' }).click()
     assert.equal(await nameField(page).inputValue(), shared.name)
     assert.deepEqual(
       await fieldValues(scaleNameField(page)),
@@ -464,11 +465,7 @@ test('deleting a palette leaves its stale editor unable to replace the next crea
   await stale.getByRole('button', { name: 'Save palette' }).click()
   await stale.getByText('This palette was deleted in another tab.').waitFor()
   await dashboard.reload()
-  assert.equal(
-    await dashboard.getByRole('button', { name: 'Stale edit' }).count(),
-    0,
-  )
-  await dashboard.getByRole('button', { name: 'Prism', exact: true }).waitFor()
+  await assertLibrary(dashboard, ['Prism', drafts[1].name])
   await assertDraft(dashboard, newLink, drafts[1])
   await dashboard.goto(link)
   await assertUnavailable(dashboard)
@@ -492,12 +489,12 @@ for (const condition of ['full storage', 'missing Web Locks']) {
       }
     }, condition)
     await page.goto(shareLink({ name: 'Shared preview', seed: existing.seed }))
+    await currentPalette(page, 'Shared preview')
     await page
-      .getByRole('button', { name: 'Shared preview', exact: true })
+      .getByRole('group', { name: 'existing swatches', exact: true })
       .waitFor()
-    await page.getByRole('heading', { name: 'existing', exact: true }).waitFor()
     assert.deepEqual(await page.evaluate(() => window.paletteWrites), [])
-    await page.getByRole('button', { name: 'Edit palette' }).click()
+    await page.getByRole('button', { name: 'Edit a copy' }).click()
     assert.equal(await nameField(page).inputValue(), 'Shared preview')
   })
 }
@@ -523,13 +520,7 @@ test('Cancel aborts a queued save before another editor opens', async (t) => {
     await navigator.locks.request('tonalfoundry:library:v1', () => {})
   })
   await gate.reload()
-  await gate.getByRole('button', { name: 'Prism', exact: true }).waitFor()
-  assert.equal(
-    await gate
-      .getByRole('button', { name: drafts[0].name, exact: true })
-      .count(),
-    0,
-  )
+  await assertLibrary(gate, ['Prism'])
   assert.equal(editor.url(), secondLink)
   assert.equal(await nameField(editor).inputValue(), 'Another unsaved edit')
 })
@@ -549,13 +540,7 @@ test('a stale dashboard cannot turn its deleted saved selection into a draft', a
     .waitFor()
   await cached.getByRole('button', { name: 'Create palette' }).waitFor()
   await cached.reload()
-  await cached.getByRole('button', { name: 'Prism', exact: true }).waitFor()
-  assert.equal(
-    await cached
-      .getByRole('button', { name: drafts[0].name, exact: true })
-      .count(),
-    0,
-  )
+  await assertLibrary(cached, ['Prism'])
 })
 
 test('begins with Prism, isolates old data and saves into the new library', async (t) => {
@@ -574,10 +559,7 @@ test('begins with Prism, isolates old data and saves into the new library', asyn
     { oldKeys, old },
   )
   await page.goto(origin + '/dashboard')
-  await page.getByRole('button', { name: 'Prism', exact: true }).waitFor()
-  assert.deepEqual(await page.locator('aside ul button').allTextContents(), [
-    'Prism',
-  ])
+  await assertLibrary(page, ['Prism'])
   await createFromDashboard(page, drafts[0])
   const link = page.url()
   await save(page, drafts[0])
@@ -589,9 +571,6 @@ test('begins with Prism, isolates old data and saves into the new library', asyn
     oldKeys.map(() => old),
   )
   await other.goto(origin + '/dashboard')
-  await other
-    .getByRole('button', { name: drafts[0].name, exact: true })
-    .waitFor()
-  await other.getByRole('button', { name: 'Prism', exact: true }).waitFor()
+  await assertLibrary(other, ['Prism', drafts[0].name])
   await assertDraft(other, link, drafts[0])
 })

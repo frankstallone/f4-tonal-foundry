@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type PointerEvent } from 'react'
 import type Color from 'colorjs.io'
 import { oklch } from '@/src/lib/inspector'
-import styles from './editor.module.css'
+import styles from '@/components/palette-workspace.module.css'
 
 // Each horizontal slice interpolates chroma at a constant OKLab lightness.
 // The native CSS color pipeline handles the display gamut.

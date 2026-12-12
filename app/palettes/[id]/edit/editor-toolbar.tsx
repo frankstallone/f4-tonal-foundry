@@ -4,7 +4,6 @@ import {
   BookOpen,
   ChevronDown,
   ChartSpline,
-  Download,
   Monitor,
   Plus,
   Trash2,
@@ -15,8 +14,7 @@ import { PreviewControls } from '@/components/preview-controls'
 import { TonalGuide } from '@/components/tonal-guide'
 import type { usePreviewSettings } from '@/components/use-preview-settings'
 import { usePaletteEditorStore } from '@/src/store/palette-editor-store'
-import { normalizeKeys, resolveOutputSpace } from '@/src/lib/inspector'
-import { buildPalette } from '@/src/engine'
+import { normalizeKeys } from '@/src/lib/inspector'
 import {
   deletePalette,
   clearPaletteDraft,
@@ -25,7 +23,7 @@ import {
   type PaletteRecord,
 } from '@/src/lib/palettes'
 import { Input } from '@/components/ui/input'
-import styles from './editor.module.css'
+import styles from '@/components/palette-workspace.module.css'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,13 +45,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import {
-  buildDtcgTokens,
-  buildExportPayload,
-  buildTailwindThemeExport,
-  encodeSharePayload,
-} from '@/src/lib/share'
-
+import { Brand } from '@/components/brand'
+import { PaletteExport } from '@/components/palette-export'
 export function EditorToolbar({
   paletteId,
   hasInvalidKeys,
@@ -99,17 +92,6 @@ export function EditorToolbar({
       name: state.paletteName.trim() || `Palette ${paletteId}`,
       seed,
       outputSpace: state.outputSpace,
-    }
-  }
-
-  const handleCopyShareLink = async () => {
-    const payload = paletteData()
-    const shareUrl = `${window.location.origin}/dashboard?share=${encodeSharePayload(payload)}`
-    try {
-      await navigator.clipboard.writeText(shareUrl)
-      toast.success('Share link copied.')
-    } catch {
-      window.prompt('Copy this share link:', shareUrl)
     }
   }
 
@@ -179,41 +161,10 @@ export function EditorToolbar({
     )
   }
 
-  const copyExport = async (
-    format: 'JSON' | 'DTCG tokens' | 'Tailwind theme',
-  ) => {
-    const { seed, name, outputSpace } = paletteData()
-    const { values } = buildPalette(seed, {
-      destinationSpace: resolveOutputSpace(outputSpace),
-    })
-    const text =
-      format === 'Tailwind theme'
-        ? buildTailwindThemeExport(name, values).css
-        : JSON.stringify(
-            format === 'DTCG tokens'
-              ? buildDtcgTokens(name, values)
-              : buildExportPayload(name, values),
-            null,
-            2,
-          )
-    try {
-      await navigator.clipboard.writeText(text)
-      toast.success(format + ' copied.')
-    } catch {
-      window.prompt('Copy ' + format, text)
-    }
-  }
-
   return (
     <>
       <header className={styles.toolbar}>
-        <div className={styles.brand}>
-          <span
-            aria-hidden="true"
-            className="size-[21px] shrink-0 bg-current mask-[url('/tone-gauge.svg')] mask-contain mask-no-repeat"
-          />
-          <span>Tonal Foundry</span>
-        </div>
+        <Brand />
         <span className={styles.slash}>/</span>
         <div className={styles.name}>
           <Input
@@ -272,7 +223,7 @@ export function EditorToolbar({
             <ChartSpline />
             <span>Chroma</span>
           </Button>
-          <PreviewControls {...preview} compact />
+          <PreviewControls {...preview} />
           <div className={styles.separator} />
           <Button
             variant="outline"
@@ -283,32 +234,7 @@ export function EditorToolbar({
             <Plus />
             <span>Add scale</span>
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button variant="outline" disabled={hasInvalidKeys} />}
-              aria-label="Export"
-              title="Export"
-            >
-              <Download className={styles.download} />
-              <span>Export</span>
-              <ChevronDown className={styles.caret} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem onClick={handleCopyShareLink}>
-                Copy share link
-              </DropdownMenuItem>
-              {(['JSON', 'DTCG tokens', 'Tailwind theme'] as const).map(
-                (format) => (
-                  <DropdownMenuItem
-                    key={format}
-                    onClick={() => copyExport(format)}
-                  >
-                    Copy {format}
-                  </DropdownMenuItem>
-                ),
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <PaletteExport paletteData={paletteData} disabled={hasInvalidKeys} />
         </div>
         <div className={styles.actions}>
           <Button variant="ghost" onClick={handleCancel}>

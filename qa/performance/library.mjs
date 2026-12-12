@@ -27,7 +27,13 @@ const records = Array.from({ length: 80 }, (_, index) => ({
   })),
 }))
 
+async function openLibrary(page) {
+  await page.getByRole('combobox', { name: 'Switch palette' }).click()
+  await page.getByRole('option').first().waitFor()
+}
+
 async function switchPalette(page, record) {
+  await openLibrary(page)
   await page.evaluate(
     ({ name, scale }) => {
       delete window.selectionPaintMs
@@ -36,10 +42,9 @@ async function switchPalette(page, record) {
         () => {
           const start = performance.now()
           const observer = new MutationObserver(() => {
-            const active = document.querySelector('aside [aria-current=true]')
+            const active = document.querySelector('[data-current-palette]')
             const heading = document.querySelector('main h2')
-            if (active?.textContent !== name || heading?.textContent !== scale)
-              return
+            if (active?.textContent !== name || heading?.title !== scale) return
             observer.disconnect()
             requestAnimationFrame(() => {
               requestAnimationFrame(() => {
@@ -47,7 +52,7 @@ async function switchPalette(page, record) {
               })
             })
           })
-          observer.observe(document.querySelector('main'), {
+          observer.observe(document.body, {
             childList: true,
             characterData: true,
             subtree: true,
@@ -58,14 +63,14 @@ async function switchPalette(page, record) {
     },
     { name: record.name, scale: record.seed[0].semantic },
   )
-  await page.getByRole('button', { name: record.name, exact: true }).click()
+  await page.getByRole('option', { name: record.name, exact: true }).click()
   await page.waitForFunction(() => window.selectionPaintMs)
   return page.evaluate(() => window.selectionPaintMs)
 }
 
 async function snapshot(page, record) {
   const preview = await page
-    .locator('main .grid-cols-swatch')
+    .locator('main [data-swatch-grid]')
     .first()
     .innerHTML()
   await page.evaluate(() => {
@@ -106,11 +111,13 @@ try {
   await page.goto(`${origin}/dashboard?selected=${recent[0].id}`)
   await page.waitForFunction(
     (name) =>
-      document.querySelector('aside [aria-current=true]')?.textContent === name,
+      document.querySelector('[data-current-palette]')?.textContent === name,
     recent[0].name,
   )
   await page.evaluate(() => document.fonts.ready)
-  assert.equal(await page.locator('aside ul button').count(), records.length)
+  await openLibrary(page)
+  assert.equal(await page.getByRole('option').count(), records.length)
+  await page.keyboard.press('Escape')
   const original = [await snapshot(page, recent[0])]
   const firstSelectionMs = await switchPalette(page, recent[1])
   original.push(await snapshot(page, recent[1]))

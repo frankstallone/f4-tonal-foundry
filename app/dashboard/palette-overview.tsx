@@ -1,0 +1,269 @@
+import { useState } from 'react'
+import { ArrowUpRight, ChevronUp, Copy, TriangleAlert } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { SwatchGrid, WeightRuler } from '@/components/swatch-grid'
+import { tonalGroups } from '@/components/tonal-guide'
+import type { usePreviewSettings } from '@/components/use-preview-settings'
+import { targets, weights, type Palette, type Swatch } from '@/src/engine'
+import { middleIndex } from '@/src/lib/inspector'
+import { resolveSwatchDisplay } from '@/src/lib/swatch-display'
+import workspace from '@/components/palette-workspace.module.css'
+import styles from './dashboard.module.css'
+
+type Preview = ReturnType<typeof usePreviewSettings>
+
+export function PaletteOverview({
+  palette,
+  preview,
+  guide,
+  name,
+  onEdit,
+}: {
+  palette?: Palette
+  preview: Preview
+  guide: boolean
+  name: string
+  onEdit: () => void
+}) {
+  const scales = palette?.values ?? []
+  const [selection, setSelection] = useState(() => ({
+    row: 0,
+    index:
+      scales[0]?.swatches.find((swatch) => swatch.isAnchor)?.index ??
+      middleIndex,
+  }))
+  const scale = scales[selection.row]
+  const selected = scale?.swatches[selection.index]
+  if (!scale || !selected)
+    return (
+      <main id="main" tabIndex={-1} className="m-auto text-center">
+        <h1 className="mb-4 text-xl font-semibold">
+          {palette
+            ? 'No scales in ' + name
+            : 'A key color in ' + name + ' is invalid'}
+        </h1>
+        <Button onClick={onEdit}>
+          {palette ? 'Add a scale' : 'Review key colors'}
+        </Button>
+      </main>
+    )
+
+  return (
+    <main id="main" tabIndex={-1} className={styles.overview}>
+      <h1 className="sr-only">{name} palette</h1>
+      {guide && <WeightGuide selected={selected.index} />}
+      <div className={workspace.scroll}>
+        <div className={workspace.matrix}>
+          <WeightRuler
+            showLabel={guide}
+            preview={preview}
+            selected={selected}
+          />
+          {scales.map(({ id, semantic, swatches, destinationSpace }, row) => {
+            const active = row === selection.row
+            const anchor = swatches.find((s) => s.isAnchor)
+            return (
+              <section key={id} className={workspace.row} data-active={active}>
+                <h2 className={workspace.scaleName} title={semantic}>
+                  <button
+                    className={styles.scale}
+                    onClick={() =>
+                      setSelection({ row, index: anchor?.index ?? middleIndex })
+                    }
+                    aria-label={'Inspect ' + semantic}
+                  >
+                    <span className={workspace.mobileName}>{semantic}</span>
+                    <span className={styles.desktopName}>
+                      <span className="block truncate capitalize">
+                        {semantic}
+                      </span>
+                      <small>
+                        {destinationSpace === 'srgb'
+                          ? 'sRGB'
+                          : destinationSpace === 'p3'
+                            ? 'Display P3'
+                            : destinationSpace.toUpperCase()}
+                      </small>
+                    </span>
+                  </button>
+                </h2>
+                <SwatchGrid
+                  name={semantic}
+                  swatches={swatches}
+                  preview={preview}
+                  selected={active ? selected : undefined}
+                  onPick={(index) => setSelection({ row, index })}
+                />
+              </section>
+            )
+          })}
+        </div>
+      </div>
+      <SwatchDetails
+        name={scale.semantic}
+        swatch={selected}
+        preview={preview}
+      />
+    </main>
+  )
+}
+
+function WeightGuide({ selected }: { selected: number }) {
+  return (
+    <section className={styles.guide} aria-label="Tonal category chart">
+      <a
+        href="https://medium.com/user-experience-design-1/the-universal-color-palette-9826deb94f7"
+        target="_blank"
+        rel="noreferrer"
+        title="The universal color palette by Kevin Muldoon"
+      >
+        L* targets <ArrowUpRight size={15} />
+        <span className={styles.mobileTarget}>
+          Universal {weights[selected]} · L* {targets[selected]}
+        </span>
+      </a>
+      <div className={styles.bands}>
+        {tonalGroups.map(({ label, start, end }) => (
+          <div
+            key={start}
+            style={{ gridColumn: start + 1 + ' / ' + (end + 2) }}
+          >
+            {label}
+            <span>
+              {weights[start]}–{weights[end]}
+            </span>
+          </div>
+        ))}
+        {targets.map((target, i) => (
+          <small key={i} data-selected={i === selected}>
+            {target}
+          </small>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function SwatchDetails({
+  name,
+  swatch,
+  preview,
+}: {
+  name: string
+  swatch: Swatch
+  preview: Preview
+}) {
+  const [expanded, setExpanded] = useState(false)
+  const { contrast, optimization, optimizationWeights } = preview
+  const { label } = resolveSwatchDisplay(swatch, contrast)
+  const apca = contrast === 'APCA'
+  const role = swatch.isAnchor
+    ? 'Anchor key'
+    : swatch.isKey
+      ? 'Supporting key'
+      : swatch.isLock
+        ? 'Locked endpoint'
+        : 'Generated swatch'
+  const title = name + ' ' + swatch.weight
+  const copy = async (value: string) => {
+    try {
+      await navigator.clipboard.writeText(value)
+      toast.success('Color copied.')
+    } catch {
+      window.prompt('Copy color', value)
+    }
+  }
+  return (
+    <section
+      aria-label="Swatch details"
+      className={styles.details}
+      data-expanded={expanded}
+    >
+      <div className={styles.selection} aria-live="polite">
+        <span
+          className={workspace.sample}
+          style={{ backgroundColor: swatch.value.destination }}
+        />
+        <div className="min-w-0">
+          <strong className="block truncate capitalize" title={title}>
+            {title}
+          </strong>
+          <span className={styles.keyRole}>{role}</span>
+          <span className={styles.mobileValue}>
+            {label}
+            {swatch.isOutOfGamut && (
+              <span className={styles.gamut}> · Outside sRGB</span>
+            )}
+          </span>
+        </div>
+      </div>
+      <dl className={styles.metrics}>
+        {optimization !== 'Universal' && (
+          <div>
+            <dt>{optimization}</dt>
+            <dd>
+              {optimizationWeights.get(Number(swatch.weight)) ?? 'Excluded'}
+            </dd>
+          </div>
+        )}
+        {!apca && contrast !== 'WCAG21' && (
+          <div>
+            <dt>{contrast === 'CIE L* (d65)' ? 'CIE L*' : contrast}</dt>
+            <dd>{label.split(' ').at(-1)}</dd>
+          </div>
+        )}
+        <div>
+          <dt>{apca ? 'APCA' : 'Contrast'} on white</dt>
+          <dd>
+            {apca
+              ? 'Lc ' + swatch.apca_white.toFixed(1)
+              : swatch.wcag_white.toFixed(2) + ':1'}
+          </dd>
+        </div>
+        <div>
+          <dt>{apca ? 'APCA' : 'Contrast'} on black</dt>
+          <dd>
+            {apca
+              ? 'Lc ' + swatch.apca_black.toFixed(1)
+              : swatch.wcag_black.toFixed(2) + ':1'}
+          </dd>
+        </div>
+      </dl>
+      <div className={styles.copyGroup}>
+        {swatch.isOutOfGamut && (
+          <span className={workspace.warning}>
+            <TriangleAlert size={16} />
+            Outside sRGB
+          </span>
+        )}
+        <Button
+          variant="ghost"
+          aria-label="Copy hex"
+          title={swatch.isOutOfGamut ? 'Copy sRGB fallback' : 'Copy hex'}
+          onClick={() => copy(swatch.hex)}
+        >
+          {swatch.isOutOfGamut && (
+            <span className={styles.hexLabel}>sRGB fallback</span>
+          )}
+          {swatch.hex.toUpperCase()} <Copy />
+        </Button>
+        <Button
+          variant="outline"
+          title={swatch.value.destination}
+          onClick={() => copy(swatch.value.destination)}
+        >
+          Copy CSS
+        </Button>
+        <Button
+          variant="ghost"
+          aria-label={expanded ? 'Close swatch details' : 'Inspect swatch'}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? 'Close' : 'Inspect'} <ChevronUp />
+        </Button>
+      </div>
+    </section>
+  )
+}

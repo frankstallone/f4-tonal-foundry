@@ -1,27 +1,14 @@
 'use client'
 
-import { memo, useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { CheckIcon } from 'lucide-react'
-import { toast } from 'sonner'
+import { BookOpen, Plus } from 'lucide-react'
+import { Brand, WorkspaceLoading } from '@/components/brand'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { AppShell } from '@/components/app-shell'
-import {
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from '@/components/ui/sidebar'
+import { PaletteExport } from '@/components/palette-export'
+import { PreviewControls } from '@/components/preview-controls'
+import { usePreviewSettings } from '@/components/use-preview-settings'
 import { buildPalette, type Palette } from '@/src/engine'
 import {
   createPaletteRecord,
@@ -33,20 +20,16 @@ import {
   type PaletteRecord,
 } from '@/src/lib/palettes'
 import { usePaletteEditorStore } from '@/src/store/palette-editor-store'
-import {
-  buildDtcgTokens,
-  buildExportPayload,
-  buildTailwindThemeExport,
-  decodeSharePayload,
-  encodeSharePayload,
-} from '@/src/lib/share'
-import { PreviewControls } from '@/components/preview-controls'
-import { SwatchGrid } from '@/components/swatch-grid'
-import { usePreviewSettings } from '@/components/use-preview-settings'
+import { decodeSharePayload } from '@/src/lib/share'
+import { parseKey, resolveOutputSpace } from '@/src/lib/inspector'
+import workspace from '@/components/palette-workspace.module.css'
+import { PaletteSwitcher } from './palette-switcher'
+import { PaletteOverview } from './palette-overview'
+import styles from './dashboard.module.css'
 
 type PalettePreview = {
   record: PaletteRecord
-  generated: Palette
+  generated?: Palette
 }
 
 type DashboardState = {
@@ -54,48 +37,32 @@ type DashboardState = {
   palettes: PaletteRecord[]
   selected: PalettePreview
   previous?: PalettePreview
+  shared?: PaletteRecord
 }
 
 function generatePreview(record: PaletteRecord): PalettePreview {
-  const destinationSpace =
-    record.outputSpace && record.outputSpace !== 'auto'
-      ? record.outputSpace
-      : undefined
-  return {
-    record,
-    generated: buildPalette(record.seed, { destinationSpace }),
+  const destinationSpace = resolveOutputSpace(record.outputSpace ?? 'auto')
+  try {
+    return {
+      record,
+      generated: buildPalette(record.seed, { destinationSpace }),
+    }
+  } catch (error) {
+    // Keep the library and editor reachable when a key needs repair.
+    if (
+      record.seed.some((scale) => scale.keys?.some((key) => !parseKey(key)))
+    ) {
+      return { record }
+    }
+    throw error
   }
 }
-
-const PaletteMenuRow = memo(function PaletteMenuRow({
-  record,
-  isActive,
-  onSelect,
-}: {
-  record: PaletteRecord
-  isActive: boolean
-  onSelect: (id: PaletteId) => void
-}) {
-  return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        type="button"
-        isActive={isActive}
-        onClick={() => onSelect(record.id)}
-      >
-        <span className="min-w-0 wrap-anywhere">{record.name}</span>
-        {isActive && (
-          <CheckIcon aria-hidden="true" className="size-4 shrink-0" />
-        )}
-      </SidebarMenuButton>
-    </SidebarMenuItem>
-  )
-})
 
 export default function DashboardClient() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const preview = usePreviewSettings()
+  const [guide, setGuide] = useState(false)
   const share = searchParams.get('share')
   const selected = searchParams.get('selected')
 
@@ -117,6 +84,7 @@ export default function DashboardClient() {
         setPaletteState(() => ({
           instanceOf,
           palettes: [sharedPalette, ...stored],
+          shared: sharedPalette,
           selected: generatePreview(sharedPalette),
         }))
         return
@@ -156,65 +124,12 @@ export default function DashboardClient() {
     })
   }, [])
 
-  if (!paletteState) return null
+  if (!paletteState) return <WorkspaceLoading />
 
   const {
     palettes,
     selected: { record: selectedPalette, generated: palette },
   } = paletteState
-
-  const handleCopyShareLink = async () => {
-    const payload = {
-      name: selectedPalette.name,
-      seed: selectedPalette.seed,
-      outputSpace: selectedPalette.outputSpace,
-    }
-    const shareUrl = `${window.location.origin}/dashboard?share=${encodeSharePayload(payload)}`
-    try {
-      await navigator.clipboard.writeText(shareUrl)
-      toast.success('Share link copied.')
-    } catch {
-      window.prompt('Copy this share link:', shareUrl)
-    }
-  }
-
-  const handleCopyJson = async () => {
-    const exportPayload = buildExportPayload(
-      selectedPalette.name,
-      palette.values,
-    )
-    const json = JSON.stringify(exportPayload, null, 2)
-    try {
-      await navigator.clipboard.writeText(json)
-      toast.success('Palette JSON copied.')
-    } catch {
-      window.prompt('Copy this palette JSON:', json)
-    }
-  }
-
-  const handleCopyDtcg = async () => {
-    const tokens = buildDtcgTokens(selectedPalette.name, palette.values)
-    const json = JSON.stringify(tokens, null, 2)
-    try {
-      await navigator.clipboard.writeText(json)
-      toast.success('DTCG tokens copied.')
-    } catch {
-      window.prompt('Copy these DTCG tokens:', json)
-    }
-  }
-
-  const handleCopyTailwind = async () => {
-    const themeExport = buildTailwindThemeExport(
-      selectedPalette.name,
-      palette.values,
-    )
-    try {
-      await navigator.clipboard.writeText(themeExport.css)
-      toast.success('Tailwind theme copied.')
-    } catch {
-      window.prompt('Copy this Tailwind theme:', themeExport.css)
-    }
-  }
 
   const openEditor = (record: PaletteRecord, instance: string | null) => {
     if (instance === null) writePaletteDraft(record)
@@ -227,84 +142,70 @@ export default function DashboardClient() {
   const handleEditPalette = () =>
     openEditor(selectedPalette, paletteState.instanceOf(selectedPalette.id))
 
+  const shared = paletteState.shared === selectedPalette
   return (
-    <AppShell
-      title="Dashboard"
-      actions={
-        <>
-          <Button variant="outline" size="sm" onClick={handleEditPalette}>
-            Edit palette
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={<Button variant="outline" size="sm" />}
-            >
-              Export
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuGroup>
-                <DropdownMenuItem onClick={handleCopyShareLink}>
-                  Copy share link
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleCopyJson}>
-                  Copy JSON
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleCopyDtcg}>
-                  Copy DTCG tokens
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleCopyTailwind}>
-                  Copy Tailwind theme
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button size="sm" onClick={handleCreatePalette}>
-            Create palette
-          </Button>
-        </>
-      }
-      sidebar={
-        <SidebarContent>
-          <PreviewControls {...preview} />
-          <SidebarGroup>
-            <SidebarGroupLabel>Palettes</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {palettes.map((record) => (
-                  <PaletteMenuRow
-                    key={record.id}
-                    record={record}
-                    isActive={record.id === selectedPalette.id}
-                    onSelect={selectPalette}
-                  />
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </SidebarContent>
-      }
+    <div
+      className={workspace.surface + ' ' + styles.dashboard}
+      data-analysis="false"
+      data-guide={guide}
     >
-      <div className="flex h-full flex-col">
-        <div className="divide-y divide-border">
-          {palette.values.map((scale) => (
-            <section key={scale.id} className="bg-card px-6 py-5">
-              <div className="flex items-baseline justify-between gap-4">
-                <h2 className="min-w-0 text-balance text-sm font-semibold wrap-anywhere capitalize">
-                  {scale.semantic}
-                </h2>
-                <p className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
-                  {scale.destinationSpace.toUpperCase()} output
-                </p>
-              </div>
-              <SwatchGrid
-                swatches={scale.swatches}
-                contrast={preview.contrast}
-                optimizationWeights={preview.optimizationWeights}
-              />
-            </section>
-          ))}
+      <header className={workspace.toolbar}>
+        <Brand />
+        <span className={workspace.slash}>/</span>
+        <PaletteSwitcher
+          current={selectedPalette}
+          shared={paletteState.shared}
+          palettes={palettes}
+          onSelect={selectPalette}
+        />
+        <div className={workspace.tools}>
+          <Button
+            variant="ghost"
+            aria-label="Tonal categories"
+            title="Tonal categories"
+            aria-pressed={guide}
+            onClick={() => setGuide(!guide)}
+          >
+            <BookOpen /> <span>Tonal categories</span>
+          </Button>
+          <PreviewControls {...preview} />
+          <ThemeToggle />
+          <div className={workspace.separator} />
+          <PaletteExport
+            disabled={!palette}
+            generated={palette}
+            paletteData={() => ({
+              name: selectedPalette.name,
+              seed: selectedPalette.seed,
+              outputSpace: selectedPalette.outputSpace,
+            })}
+          />
         </div>
-      </div>
-    </AppShell>
+        <div className={workspace.actions}>
+          <Button
+            variant="outline"
+            aria-label="Create palette"
+            title="Create palette"
+            onClick={handleCreatePalette}
+          >
+            <Plus />
+            <span className={styles.create}>
+              Create<span className={styles.suffix}> palette</span>
+            </span>
+          </Button>
+          <Button onClick={handleEditPalette}>
+            {shared ? 'Edit a copy' : 'Edit palette'}
+          </Button>
+        </div>
+      </header>
+      <PaletteOverview
+        key={selectedPalette.id}
+        palette={palette}
+        preview={preview}
+        guide={guide}
+        name={selectedPalette.name}
+        onEdit={handleEditPalette}
+      />
+    </div>
   )
 }

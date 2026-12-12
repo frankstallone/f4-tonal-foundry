@@ -36,7 +36,7 @@ async function measure(browser, route, capture) {
       }).observe({ type: 'longtask', buffered: true })
       function checkPreview() {
         const ready =
-          document.querySelectorAll('#main .grid-cols-swatch').length === 8
+          document.querySelectorAll('#main [data-swatch-grid]').length === 8
         const save =
           editor &&
           Array.from(document.querySelectorAll('button')).find(
@@ -73,7 +73,7 @@ async function measure(browser, route, capture) {
       }
     })
     if (capture) await page.screenshot({ path: capture })
-    const firstGrid = page.locator('#main .grid-cols-swatch').first()
+    const firstGrid = page.locator('#main [data-swatch-grid]').first()
     const before = await firstGrid.innerHTML()
     if (editor) {
       await page.getByRole('combobox', { name: 'Color format' }).click()
@@ -85,7 +85,7 @@ async function measure(browser, route, capture) {
           editor ? 'input' : 'pointerdown',
           () => {
             const start = performance.now()
-            const grid = document.querySelector('#main .grid-cols-swatch')
+            const grid = document.querySelector('#main [data-swatch-grid]')
             const observer = new MutationObserver(() => {
               if (grid.innerHTML === before) return
               observer.disconnect()

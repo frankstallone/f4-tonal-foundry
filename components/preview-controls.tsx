@@ -2,7 +2,6 @@ import { useId } from 'react'
 import { optimizations } from '@/src/engine'
 import { contrastOptions, isContrastMetric } from '@/src/lib/swatch-display'
 import { Label } from '@/components/ui/label'
-import { SidebarGroup, SidebarGroupContent } from '@/components/ui/sidebar'
 import type { usePreviewSettings } from './use-preview-settings'
 import {
   Select,
@@ -13,21 +12,17 @@ import {
 } from '@/components/ui/select'
 
 export function PreviewControls({
-  compact = false,
   optimization,
   setOptimization,
   contrast,
   setContrast,
-}: ReturnType<typeof usePreviewSettings> & { compact?: boolean }) {
+}: ReturnType<typeof usePreviewSettings>) {
   const optimizationLabelId = useId()
   const contrastLabelId = useId()
-  const controls = (
+  return (
     <>
-      <div className={compact ? 'contents' : 'space-y-2'}>
-        <Label
-          className={compact ? 'sr-only' : undefined}
-          id={optimizationLabelId}
-        >
+      <div className="contents">
+        <Label className="sr-only" id={optimizationLabelId}>
           Optimization
         </Label>
         <Select
@@ -38,16 +33,12 @@ export function PreviewControls({
         >
           <SelectTrigger
             size="sm"
-            className={
-              compact
-                ? 'max-w-40 border-transparent bg-transparent shadow-none dark:bg-transparent hover:bg-muted'
-                : 'w-full'
-            }
+            className="max-w-40 border-transparent bg-transparent shadow-none dark:bg-transparent hover:bg-muted"
             aria-labelledby={optimizationLabelId}
           >
             <SelectValue placeholder="Select optimization" />
           </SelectTrigger>
-          <SelectContent className={compact ? 'w-auto min-w-48' : undefined}>
+          <SelectContent className="w-auto min-w-48">
             {optimizations.map((item) => (
               <SelectItem key={item.name} value={item.name}>
                 {item.name}
@@ -56,8 +47,8 @@ export function PreviewControls({
           </SelectContent>
         </Select>
       </div>
-      <div className={compact ? 'contents' : 'space-y-2'}>
-        <Label className={compact ? 'sr-only' : undefined} id={contrastLabelId}>
+      <div className="contents">
+        <Label className="sr-only" id={contrastLabelId}>
           Contrast
         </Label>
         <Select
@@ -68,18 +59,14 @@ export function PreviewControls({
         >
           <SelectTrigger
             size="sm"
-            className={
-              compact
-                ? 'max-w-40 border-transparent bg-transparent shadow-none dark:bg-transparent hover:bg-muted'
-                : 'w-full'
-            }
+            className="max-w-40 border-transparent bg-transparent shadow-none dark:bg-transparent hover:bg-muted"
             aria-labelledby={contrastLabelId}
           >
             <SelectValue>
-              {compact && contrast === 'CIE L* (d65)' ? 'CIE L*' : contrast}
+              {contrast === 'CIE L* (d65)' ? 'CIE L*' : contrast}
             </SelectValue>
           </SelectTrigger>
-          <SelectContent className={compact ? 'w-auto min-w-48' : undefined}>
+          <SelectContent className="w-auto min-w-48">
             {contrastOptions.map((item) => (
               <SelectItem key={item} value={item}>
                 {item}
@@ -89,11 +76,5 @@ export function PreviewControls({
         </Select>
       </div>
     </>
-  )
-  if (compact) return controls
-  return (
-    <SidebarGroup>
-      <SidebarGroupContent className="mt-0">{controls}</SidebarGroupContent>
-    </SidebarGroup>
   )
 }

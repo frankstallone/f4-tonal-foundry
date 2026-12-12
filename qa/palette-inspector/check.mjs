@@ -104,12 +104,12 @@ test('Prism matches the dashboard, including all 184 colors and the Primary 550 
   assert.equal(await selected(page).getAttribute('data-weight'), '000')
   assert.equal(await button(page, 'Use as key').count(), 0)
   await page.goto(origin + '/dashboard')
-  const dashboard = page.locator('#main .grid-cols-swatch > div')
+  const dashboard = page.locator('#main [data-swatch-grid] > button')
   await dashboard.nth(183).waitFor()
   assert.deepEqual(
     colors,
     await dashboard.evaluateAll((cells) =>
-      cells.map((c) => c.lastElementChild.style.backgroundColor),
+      cells.map((c) => c.style.backgroundColor),
     ),
   )
 })

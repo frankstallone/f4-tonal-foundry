@@ -1,5 +1,4 @@
 import {
-  type KeyboardEvent,
   memo,
   useDeferredValue,
   useEffect,
@@ -9,17 +8,13 @@ import {
   useState,
 } from 'react'
 import {
-  Anchor,
   ArrowDown,
   ArrowUp,
   ChartSpline,
   ChevronRight,
   Copy,
   GripVertical,
-  KeyRound,
-  Lock,
   Trash2,
-  TriangleAlert,
 } from 'lucide-react'
 import { weights, type Swatch } from '@/src/engine'
 import {
@@ -30,7 +25,11 @@ import {
   type Ramp,
   type Selection,
 } from '@/src/lib/inspector'
-import { resolveSwatchDisplay } from '@/src/lib/swatch-display'
+import {
+  navigateWeights,
+  SwatchGrid,
+  WeightRuler,
+} from '@/components/swatch-grid'
 import {
   usePaletteEditorStore,
   type ScaleState,
@@ -55,7 +54,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import styles from './editor.module.css'
+import styles from '@/components/palette-workspace.module.css'
 
 type GridProps = {
   active: ScaleState
@@ -83,10 +82,6 @@ export function PaletteGrid({
   const order = usePaletteEditorStore((state) => state.scaleOrder)
   const [deleting, setDeleting] = useState<number | null>(null)
   const scroll = useRef<HTMLDivElement>(null)
-  const labels = weights.map((weight) =>
-    preview.optimizationWeights.get(Number(weight)),
-  )
-
   // Keep the selected point in view when switching from the vertical phone grid.
   useEffect(() => {
     const panel = scroll.current
@@ -107,17 +102,7 @@ export function PaletteGrid({
             onPick={(index) => onSelect(active.id, selectionAt(ramp, index))}
           />
         )}
-        <div className={styles.axis}>
-          {weights.map((weight, i) => (
-            <span
-              key={weight}
-              title={'Universal ' + weight}
-              data-selected={selected?.index === i}
-            >
-              {labels[i] ?? '–'}
-            </span>
-          ))}
-        </div>
+        <WeightRuler selected={selected} preview={preview} />
         {order.map((id, position) => (
           <ScaleRow
             key={id}
@@ -303,95 +288,18 @@ const ScaleRow = memo(function ScaleRow({
         />
       </div>
       {visible && (
-        <div
-          className={'grid-cols-swatch ' + styles.cells}
-          role="group"
-          aria-label={name + ' swatches'}
-        >
-          {visible.swatches.map((swatch, i) => {
-            const { index, weight, isAnchor, isKey, isLock, isOutOfGamut } =
-              swatch
-            const { foreground, label } = resolveSwatchDisplay(
-              swatch,
-              preview.contrast,
-            )
-            const current = selected?.index === i
-            const enabled =
-              preview.optimizationWeights.get(Number(weight)) !== undefined
-            const role = isAnchor
-              ? 'Anchor key'
-              : isKey
-                ? 'Supporting key'
-                : isLock
-                  ? 'Locked endpoint'
-                  : ''
-            const title = [
-              name + ' ' + weight,
-              role,
-              swatch.hex.toUpperCase(),
-              label,
-              isOutOfGamut ? 'Outside sRGB' : '',
-              !enabled ? 'Excluded by ' + preview.optimization : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')
-            const Icon = isAnchor
-              ? Anchor
-              : isKey
-                ? KeyRound
-                : isLock
-                  ? Lock
-                  : null
-            return (
-              <button
-                type="button"
-                key={weight}
-                title={title}
-                aria-label={title}
-                aria-pressed={current}
-                data-weight={weight}
-                data-excluded={!enabled}
-                tabIndex={i === (selected?.index ?? middleIndex) ? 0 : -1}
-                style={{
-                  backgroundColor: swatch.value.destination,
-                  color: foreground,
-                }}
-                onClick={() => onSelect(id, selectionAt(visible, index))}
-                onKeyDown={navigateWeights}
-              >
-                {current && analysis ? (
-                  <span className={styles.pin} />
-                ) : (
-                  Icon && <Icon size={17} aria-hidden="true" />
-                )}
-                {isOutOfGamut && !current && !Icon && (
-                  <TriangleAlert size={14} aria-hidden="true" />
-                )}
-              </button>
-            )
-          })}
-        </div>
+        <SwatchGrid
+          name={name}
+          swatches={visible.swatches}
+          preview={preview}
+          selected={selected}
+          analysis={analysis}
+          onPick={(i) => onSelect(id, selectionAt(visible, i))}
+        />
       )}
     </div>
   )
 })
-
-function navigateWeights(event: KeyboardEvent<HTMLButtonElement>) {
-  const group = event.currentTarget.parentElement!
-  const vertical = getComputedStyle(group).gridAutoFlow === 'row'
-  const buttons = Array.from(group.querySelectorAll('button'))
-  const index = buttons.indexOf(event.currentTarget)
-  const key = event.key
-  let next: number
-  if (key === 'Home') next = 0
-  else if (key === 'End') next = buttons.length - 1
-  else if (key === (vertical ? 'ArrowDown' : 'ArrowRight')) next = index + 1
-  else if (key === (vertical ? 'ArrowUp' : 'ArrowLeft')) next = index - 1
-  else return
-  event.preventDefault()
-  buttons[next]?.focus()
-  buttons[next]?.click()
-}
 
 function ChromaChart({
   name,

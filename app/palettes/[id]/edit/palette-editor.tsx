@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState, useMemo } from 'react'
-import Link from 'next/link'
+import { WorkspaceLoading } from '@/components/brand'
+import { Recovery } from '@/components/recovery'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { usePaletteEditorStore } from '@/src/store/palette-editor-store'
@@ -26,7 +27,7 @@ import { ChevronRight, Plus } from 'lucide-react'
 import { EditorToolbar } from './editor-toolbar'
 import { PaletteGrid } from './palette-grid'
 import { ColorInspector } from './color-inspector'
-import styles from './editor.module.css'
+import styles from '@/components/palette-workspace.module.css'
 
 type EditorStoreSnapshot = ReturnType<
   (typeof usePaletteEditorStore)['getState']
@@ -100,28 +101,13 @@ export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
 
   if (status === 'unavailable') {
     return (
-      <main id="main" tabIndex={-1} className="mx-auto max-w-lg px-6 py-16">
-        <h1 className="text-2xl font-semibold">This palette is unavailable</h1>
-        <p className="mt-2 text-muted-foreground">
-          Open a saved palette from the dashboard. If someone shared this
-          palette with you, reopen the original share link.
-        </p>
-        <Link
-          href="/dashboard"
-          className="mt-6 inline-block text-sm font-medium underline underline-offset-4"
-        >
-          Back to dashboard
-        </Link>
-      </main>
+      <Recovery title="This palette is unavailable">
+        Choose a saved palette from your dashboard. For a shared palette, reopen
+        the original link.
+      </Recovery>
     )
   }
-  if (status !== 'ready') {
-    return (
-      <main id="main" tabIndex={-1} className="min-h-dvh bg-background p-6">
-        <p role="status">Loading palette…</p>
-      </main>
-    )
-  }
+  if (status !== 'ready') return <WorkspaceLoading />
   return <ReadyPaletteEditor key={paletteId} paletteId={paletteId} />
 }
 
@@ -209,7 +195,7 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
 
   return (
     <div
-      className={styles.editor}
+      className={styles.surface}
       data-analysis={analysis}
       data-inspecting={inspecting}
     >
