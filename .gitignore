@@ -19,6 +19,8 @@
 
 # production
 /build
+/packages/tonal-foundry/dist/
+/tonal-foundry-*.tgz
 
 # misc
 .DS_Store

@@ -16,6 +16,7 @@ const eslintConfig = defineConfig([
     '.next/**',
     'out/**',
     'build/**',
+    'packages/tonal-foundry/dist/**',
     'next-env.d.ts',
   ]),
 ])

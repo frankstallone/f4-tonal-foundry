@@ -1,6 +1,7 @@
 import { toast } from 'sonner'
 import { measure, type AnalyticsPage } from '@/src/lib/analytics'
 import { buildPalette, type Palette } from '@/src/engine'
+import { buildShareUrl } from '@/src/engine/serialize'
 import type { PaletteRecord } from '@/src/lib/palettes'
 import { resolveOutputSpace } from '@/src/lib/inspector'
 import { Button } from '@/components/ui/button'
@@ -14,7 +15,6 @@ import {
   buildDtcgTokens,
   buildExportPayload,
   buildTailwindThemeExport,
-  encodeSharePayload,
 } from '@/src/lib/share'
 
 export function PaletteExport({
@@ -30,7 +30,7 @@ export function PaletteExport({
 }) {
   const handleCopyShareLink = async () => {
     const payload = paletteData()
-    const shareUrl = `${window.location.origin}/dashboard?share=${encodeSharePayload(payload)}`
+    const shareUrl = buildShareUrl(window.location.origin, payload)
     try {
       await navigator.clipboard.writeText(shareUrl)
       measure('share_link_copied', page)
