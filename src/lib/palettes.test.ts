@@ -252,6 +252,28 @@ describe('resolveEditorPalette', () => {
 })
 
 describe('concurrent palette writes', () => {
+  it('includes changes delivered just after the lock is granted', async () => {
+    const other = createPaletteRecord()
+    const current = createPaletteRecord()
+    const saving = savePalette(current, null)
+    setTimeout(() => {
+      storage.set(
+        storageKey,
+        JSON.stringify([{ record: other, instance: 'other' }]),
+      )
+    }, 0)
+    await saving
+    expect(loadPalettes()).toEqual([other, current])
+  })
+
+  it('can still cancel when a newly granted lock is waiting to read storage', async () => {
+    const controller = new AbortController()
+    const saving = savePalette(createPaletteRecord(), null, controller.signal)
+    await Promise.resolve()
+    controller.abort()
+    await expect(saving).rejects.toMatchObject({ name: 'AbortError' })
+    expect(storage.has(storageKey)).toBe(false)
+  })
   it('preserves a distinct save started between reading and replacing the library', async () => {
     const original = seedPalette
     const first = createPaletteRecord()

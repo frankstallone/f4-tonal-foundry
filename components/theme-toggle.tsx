@@ -15,8 +15,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme()
-  const current = theme ?? 'system'
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -35,25 +33,33 @@ export function ThemeToggle() {
       <DropdownMenuContent align="end" className="w-40">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Theme</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={current}
-            onValueChange={(value) => setTheme(value)}
-          >
-            <DropdownMenuRadioItem value="light">
-              <Sun />
-              Light
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="dark">
-              <Moon />
-              Dark
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="system">
-              <Monitor />
-              System
-            </DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
+          <ThemeOptions />
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+export function ThemeOptions() {
+  const { theme, setTheme } = useTheme()
+  const current = theme ?? 'system'
+  return (
+    <DropdownMenuRadioGroup
+      value={current}
+      onValueChange={(value) => setTheme(value)}
+    >
+      <DropdownMenuRadioItem value="light">
+        <Sun />
+        Light
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="dark">
+        <Moon />
+        Dark
+      </DropdownMenuRadioItem>
+      <DropdownMenuRadioItem value="system">
+        <Monitor />
+        System
+      </DropdownMenuRadioItem>
+    </DropdownMenuRadioGroup>
   )
 }

@@ -1,0 +1,243 @@
+// Start a production server, then run node qa/palette-inspector/check.mjs [origin].
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+
+const { chromium } = await import(
+  process.env.PLAYWRIGHT_CORE || 'playwright-core'
+)
+const [origin = 'http://localhost:3000'] = process.argv.slice(2)
+const editor = origin + '/palettes/1/edit'
+let browser
+before(async () => {
+  browser = await chromium.launch(
+    process.env.CHROME_PATH
+      ? { executablePath: process.env.CHROME_PATH }
+      : { channel: 'chrome' },
+  )
+})
+after(() => browser?.close())
+
+async function open(t, phone = false) {
+  const page = await browser.newPage({
+    viewport: phone
+      ? { width: 390, height: 844 }
+      : { width: 1600, height: 900 },
+    hasTouch: phone,
+    colorScheme: 'light',
+  })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.setDefaultTimeout(6000)
+  t.after(async () => {
+    await page.context().close()
+    assert.deepEqual(errors, [])
+  })
+  await page.goto(editor)
+  await page.locator('[data-weight]').nth(183).waitFor()
+  return page
+}
+
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const group = (page, name) =>
+  page.getByRole('group', { name: name + ' swatches' })
+const selected = (page) => page.locator('[aria-pressed=true][data-weight]')
+async function choose(page, name, value) {
+  await page.getByRole('combobox', { name, exact: true }).click()
+  await page.getByRole('option', { name: value, exact: true }).click()
+}
+
+// Measure actual layout after resizing. Each swatch must share a center
+// with its ruler label and, while analyzing, its chroma point.
+async function checkLayout(page, width, height, vertical = false) {
+  await page.setViewportSize({ width, height })
+  const { ruler, cells, points, overflow } = await page.evaluate((vertical) => {
+    const center = (node) => {
+      const r = node.getBoundingClientRect()
+      return vertical ? r.top + r.height / 2 : r.left + r.width / 2
+    }
+    const centers = (selector) =>
+      Array.from(document.querySelectorAll(selector), center)
+    return {
+      ruler: centers('span[title^="Universal "]'),
+      cells: centers('button[data-weight]'),
+      points: centers('section[aria-label="Chroma by weight"] button'),
+      overflow: document.documentElement.scrollWidth > innerWidth,
+    }
+  }, vertical)
+  assert.equal(overflow, false)
+  assert.equal(ruler.length, 23)
+  assert.equal(cells.length, 184)
+  assert.ok(ruler[0] > 0 && ruler.at(-1) < (vertical ? height : width))
+  assert.ok(ruler.every((v, i) => i === 0 || v > ruler[i - 1]))
+  if (points.length) assert.equal(points.length, 23)
+  for (const [i, c] of [...cells, ...points].entries())
+    assert.ok(
+      Math.abs(c - ruler[i % 23]) < 1,
+      'Misaligned swatch or point at ' + width + 'px',
+    )
+}
+
+test('Prism matches the dashboard, including all 184 colors and the Primary 550 measurements', async (t) => {
+  const page = await open(t)
+  const colors = await page
+    .locator('button[data-weight]')
+    .evaluateAll((cells) => cells.map((c) => c.style.backgroundColor))
+  assert.equal(await selected(page).getAttribute('data-weight'), '550')
+  const metrics = await page.locator('aside').innerText()
+  for (const value of ['45.60', '5.26:1', '#0070C1', 'Outside sRGB'])
+    assert.ok(metrics.includes(value))
+  for (const [width, height] of [
+    [1000, 720],
+    [1024, 768],
+    [1280, 800],
+    [1600, 900],
+  ])
+    await checkLayout(page, width, height)
+  await button(page, 'Chroma').click()
+  await checkLayout(page, 1600, 900)
+  assert.match(await page.locator('aside').innerText(), /3\.99:1/)
+  const peak = button(page, '550 · Chroma 0.1609')
+  assert.equal(await peak.getAttribute('aria-pressed'), 'true')
+  await peak.press('ArrowRight')
+  assert.equal(await selected(page).getAttribute('data-weight'), '600')
+  await selected(page).press('Home')
+  assert.equal(await selected(page).getAttribute('data-weight'), '000')
+  assert.equal(await button(page, 'Use as key').count(), 0)
+  await page.goto(origin + '/dashboard')
+  const dashboard = page.locator('#main .grid-cols-swatch > div')
+  await dashboard.nth(183).waitFor()
+  assert.deepEqual(
+    colors,
+    await dashboard.evaluateAll((cells) =>
+      cells.map((c) => c.lastElementChild.style.backgroundColor),
+    ),
+  )
+})
+
+test('edit a key, promote a swatch and repair invalid CSS before saving', async (t) => {
+  const page = await open(t)
+  await page.getByLabel('Hue slider').press('ArrowRight')
+  assert.equal(
+    await page.getByRole('textbox', { name: 'Hue', exact: true }).inputValue(),
+    '244.70°',
+  )
+  const l = page.getByRole('textbox', { name: 'Lightness', exact: true })
+  await l.fill('74')
+  await l.press('Enter')
+  assert.notEqual(await selected(page).getAttribute('data-weight'), '550')
+  await group(page, 'primary').locator('[data-weight="750"]').click()
+  await button(page, 'Use as key').click()
+  await choose(page, 'Color format', 'CSS')
+  const key = page.getByLabel('Key color 2', { exact: true })
+  const validPosition = await key.boundingBox()
+  await key.fill('oklch(')
+  assert.equal((await key.boundingBox()).y, validPosition.y)
+  assert.ok(await button(page, 'Save palette').isDisabled())
+  assert.ok(await button(page, 'Export').isDisabled())
+  await key.fill('#123456')
+  await button(page, 'Save palette').click()
+  await page.waitForURL('**/dashboard?selected=1')
+  await button(page, 'Edit palette').click()
+  await choose(page, 'Selected key', 'Key 2')
+  await choose(page, 'Color format', 'CSS')
+  assert.equal(await key.inputValue(), '#123456')
+  await button(page, 'Remove key').click()
+  await button(page.getByRole('alertdialog'), 'Remove key').click()
+  await page.getByRole('alertdialog').waitFor({ state: 'hidden' })
+  assert.equal(await page.getByLabel('Selected key').count(), 0)
+})
+
+test('drag and menu actions move the same scale and retain its selected key', async (t) => {
+  const page = await open(t)
+  const grip = button(page, 'Manage primary scale')
+  const index = () =>
+    page
+      .getByLabel('Scale name', { exact: true })
+      .evaluateAll((fields) => fields.findIndex((f) => f.value === 'primary'))
+  await grip.dragTo(group(page, 'positive'))
+  assert.equal(await index(), 2)
+  await grip.click()
+  await page.getByRole('menuitem', { name: 'Move earlier' }).click()
+  assert.equal(await index(), 1)
+  assert.equal(await selected(page).getAttribute('data-weight'), '550')
+})
+
+test('phone grid, touch editing and back navigation preserve the selected color', async (t) => {
+  const page = await open(t, true)
+  await checkLayout(page, 360, 800, true)
+  await checkLayout(page, 390, 844, true)
+  await button(page, 'Manage secondary scale').tap()
+  await page.getByRole('menuitem', { name: 'Inspect scale' }).tap()
+  await page
+    .locator('aside h2')
+    .filter({ hasText: /secondary/i })
+    .waitFor()
+  await button(page, 'Back to scales').tap()
+  await group(page, 'primary').locator('[data-weight="550"]').tap()
+  await button(page, 'Open inspector').tap()
+  const warning = await page
+    .getByText('Outside sRGB', { exact: true })
+    .boundingBox()
+  assert.ok(warning && warning.y + warning.height <= 844)
+  await page
+    .locator('aside [style*="--max-c"]')
+    .tap({ position: { x: 70, y: 70 } })
+  const changed = await selected(page).getAttribute('data-weight')
+  assert.ok(changed && changed !== '550')
+  await button(page, 'Back to scales').tap()
+  assert.equal(await selected(page).getAttribute('data-weight'), changed)
+  await button(page, 'Manage primary scale').tap()
+  await page.getByRole('menuitem', { name: 'Rename scale' }).tap()
+  const field = page.locator('input[aria-label="Scale name"]:focus')
+  await field.waitFor()
+  assert.ok(
+    await field.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return document.elementFromPoint(r.right - 20, r.top + 12) === el
+    }),
+  )
+  await field.fill('Accent')
+  await field.press('Enter')
+  await button(page, 'Manage Accent scale').waitFor()
+})
+
+test('preview controls and all four export actions work with edited palette data', async (t) => {
+  const page = await open(t)
+  await page.evaluate(() => {
+    // Capture the payload without touching the system clipboard.
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text) => {
+          window.copied = text
+        },
+      },
+    })
+  })
+  await page.getByLabel('Palette name').fill('Ocean')
+  await choose(page, 'Contrast', 'APCA')
+  await page.getByText('APCA on black').waitFor()
+  await choose(page, 'Optimization', 'Genome')
+  assert.equal(await page.locator('[title="Universal 550"]').innerText(), '400')
+  await choose(page, 'Output space', 'Display P3')
+  async function copy(name) {
+    await button(page, 'Export').click()
+    await page.getByRole('menuitem', { name, exact: true }).click()
+    return page.evaluate(() => window.copied)
+  }
+  const share = new URL(await copy('Copy share link'))
+  const shared = JSON.parse(
+    Buffer.from(share.searchParams.get('share'), 'base64'),
+  )
+  assert.equal(shared.outputSpace, 'p3')
+  assert.equal(shared.name, 'Ocean')
+  const json = JSON.parse(await copy('Copy JSON'))
+  assert.equal(json.name, 'Ocean')
+  assert.equal(json.scales.length, 8)
+  assert.equal(json.scales[0].swatches.length, 23)
+  const tokens = JSON.parse(await copy('Copy DTCG tokens'))
+  assert.equal(tokens.color.Ocean.primary['550'].$type, 'color')
+  assert.match(
+    await copy('Copy Tailwind theme'),
+    /--color-primary-550: oklch\(/,
+  )
+})

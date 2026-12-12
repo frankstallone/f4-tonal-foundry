@@ -75,7 +75,10 @@ async function measure(browser, route, capture) {
     if (capture) await page.screenshot({ path: capture })
     const firstGrid = page.locator('#main .grid-cols-swatch').first()
     const before = await firstGrid.innerHTML()
-    if (!editor) await page.getByRole('combobox', { name: 'Contrast' }).click()
+    if (editor) {
+      await page.getByRole('combobox', { name: 'Color format' }).click()
+      await page.getByRole('option', { name: 'CSS', exact: true }).click()
+    } else await page.getByRole('combobox', { name: 'Contrast' }).click()
     await page.evaluate(
       ({ editor, before }) => {
         document.addEventListener(

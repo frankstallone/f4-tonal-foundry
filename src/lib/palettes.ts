@@ -175,7 +175,12 @@ const writePalette = async (
       'Saving and deleting palettes require Web Locks on HTTPS or localhost.',
     )
   }
-  return navigator.locks.request(storageKey, { signal }, () => {
+  return navigator.locks.request(storageKey, { signal }, async () => {
+    // Chrome can grant the next lock before it delivers the previous tab's
+    // storage change. Allow one frame for propagation before reading. A timer
+    // also runs in background tabs where animation frames are suspended.
+    await new Promise<void>((resolve) => setTimeout(resolve, 16))
+    signal?.throwIfAborted()
     const entries = readEntries()
     const index = entries.findIndex((entry) => entry.record.id === id)
     const current = entries[index]
