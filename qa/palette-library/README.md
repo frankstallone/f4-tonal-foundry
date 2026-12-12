@@ -2,6 +2,12 @@
 
 12 December 2026. All eight working views reached the standing **10/10 visual target for each view**. None started at the target. The mean rose from 6.125 to 10.
 
+## Toolbar follow-up
+
+After the visual review, the brand became a dashboard link. **Create palette** now sits at the right edge and **Edit palette** has an outline. The tonal guide and export controls use text. Compact headers say **Tones**. The dashboard and editor use the same palette name style. The app now places every toast at the top center.
+
+See the updated [dashboard](toolbar/dashboard.png), [library](toolbar/library.png), [editor](toolbar/editor.png), [chroma chart](toolbar/analysis.png), [phone dashboard](toolbar/phone.png), [phone editor](toolbar/editor-phone.png) and [toast](toolbar/toast.png). The browser checks cover these revisions. The scores and captures below document the earlier design review.
+
 ## Evidence
 
 Two reviewers who did not build the interface independently scored captures against the approved [editor](../palette-inspector/final/edit.png), [chroma view](../palette-inspector/final/analysis.png) and [phone grid](../palette-inspector/final/phone.png). They received anonymized sets, the same rubric and the Prism values. Each score is the lower of the two judgments, with no rounding. The browser checks below measure behavior separately.

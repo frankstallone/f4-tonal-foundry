@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { BookOpen, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { Brand, WorkspaceLoading } from '@/components/brand'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
@@ -170,7 +170,8 @@ export default function DashboardClient() {
             aria-pressed={guide}
             onClick={() => setGuide(!guide)}
           >
-            <BookOpen /> <span>Tonal categories</span>
+            <span className={styles.fullGuide}>Tonal categories</span>
+            <span className={styles.compactGuide}>Tones</span>
           </Button>
           <PreviewControls {...preview} />
           <ThemeToggle />
@@ -187,19 +188,18 @@ export default function DashboardClient() {
           />
         </div>
         <div className={workspace.actions}>
+          <Button variant="outline" onClick={handleEditPalette}>
+            {shared ? 'Edit a copy' : 'Edit palette'}
+          </Button>
           <Button
-            variant="outline"
             aria-label="Create palette"
             title="Create palette"
             onClick={handleCreatePalette}
           >
-            <Plus />
-            <span className={styles.create}>
+            <Plus className={styles.createIcon} />
+            <span>
               Create<span className={styles.suffix}> palette</span>
             </span>
-          </Button>
-          <Button onClick={handleEditPalette}>
-            {shared ? 'Edit a copy' : 'Edit palette'}
           </Button>
         </div>
       </header>

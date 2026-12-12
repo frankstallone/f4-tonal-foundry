@@ -43,7 +43,7 @@ export default function RootLayout({
           </a>
           <AnalyticsPageView />
           {children}
-          <Toaster />
+          <Toaster position="top-center" />
         </ThemeProvider>
       </body>
     </html>

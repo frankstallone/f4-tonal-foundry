@@ -1,4 +1,3 @@
-import { ChevronDown, Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { measure, type AnalyticsPage } from '@/src/lib/analytics'
 import { buildPalette, type Palette } from '@/src/engine'
@@ -11,7 +10,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu'
-import styles from './palette-workspace.module.css'
 import {
   buildDtcgTokens,
   buildExportPayload,
@@ -76,9 +74,7 @@ export function PaletteExport({
         aria-label="Export"
         title="Export"
       >
-        <Download className={styles.download} />
-        <span>Export</span>
-        <ChevronDown className={styles.caret} />
+        Export
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         <DropdownMenuItem onClick={handleCopyShareLink}>

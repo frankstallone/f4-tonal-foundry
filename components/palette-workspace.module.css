@@ -47,6 +47,7 @@
 .surface button:disabled {
   cursor: default;
 }
+.brand:focus-visible,
 .surface button:focus-visible,
 .surface input:focus-visible {
   outline: 2px solid var(--highlight);
@@ -87,11 +88,16 @@
   border-bottom: 1px solid var(--border);
 }
 .brand {
+  min-height: 40px;
+  border-radius: 4px;
   gap: 10px;
   font-size: 21px;
   letter-spacing: -0.05em;
   font-weight: 650;
   white-space: nowrap;
+}
+.brand:hover {
+  color: var(--highlight);
 }
 .slash {
   font-weight: 400;
@@ -108,10 +114,15 @@
   background: transparent;
   border-color: transparent;
   box-shadow: none;
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
   text-overflow: ellipsis;
+}
+.toolbar .name input,
+.toolbar [data-slot='combobox-trigger'] {
+  font-size: 16px;
+  font-weight: 550;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
 }
 .name input {
   field-sizing: content;
@@ -164,7 +175,6 @@
   font-weight: 600;
   padding-inline: 18px;
 }
-.download,
 .summary,
 .inspectorTitle .back {
   display: none;
@@ -251,6 +261,8 @@
   height: 17px;
 }
 .scaleName input {
+  font-weight: 500;
+  letter-spacing: -0.02em;
   text-transform: capitalize;
   font-size: 16px;
   padding: 0 5px;
@@ -698,7 +710,8 @@
     border-radius: 4px;
   }
   .scaleName input,
-  .surface .toolbar button {
+  .surface .tools button,
+  .surface .actions button {
     font-size: 14px;
   }
   .channels label {
@@ -707,7 +720,7 @@
   .raw input {
     font-size: 12px;
   }
-  .tools button[aria-pressed] span {
+  .tools [aria-label='Chroma'] span {
     display: none;
   }
   .tools .separator {
@@ -717,13 +730,8 @@
 @media (max-width: 1100px) {
   .brand span + span,
   .slash,
-  .tools [aria-label='Export'] span,
-  .caret,
   .tools [aria-label='Add scale'] span {
     display: none;
-  }
-  .download {
-    display: block;
   }
   .name input {
     max-width: 19vw;
@@ -855,7 +863,7 @@
   .tools [data-slot='select-trigger']:last-of-type {
     max-width: 28%;
   }
-  .tools button[aria-pressed] span {
+  .tools [aria-label='Chroma'] span {
     display: inline;
   }
   .surface[data-analysis='true'] .matrix {
@@ -1036,10 +1044,12 @@
   }
 }
 @media (max-width: 510px) {
-  .tools button[aria-pressed] span {
+  .tools [aria-label='Chroma'] span {
     display: none;
   }
-  .surface .toolbar .tools button:not([role='combobox']) {
+  .surface
+    .tools
+    :is([aria-label='Chroma'], [aria-label='Theme'], [aria-label='Add scale']) {
     width: 40px;
   }
   .tools button[role='combobox'] {
@@ -1074,7 +1084,9 @@
   .name input {
     max-width: 20vw;
   }
-  .surface .toolbar .tools button:not([role='combobox']) {
+  .surface
+    .tools
+    :is([aria-label='Chroma'], [aria-label='Theme'], [aria-label='Add scale']) {
     width: 34px;
   }
   .channels label {
@@ -1082,6 +1094,20 @@
   }
   .raw input {
     font-size: 12px;
+  }
+}
+
+@media (max-width: 355px) {
+  .toolbar {
+    padding-inline: 8px;
+  }
+  .tools {
+    gap: 2px;
+  }
+  .surface .tools [data-slot='select-trigger'] {
+    font-size: 13px;
+    padding-inline: 3px;
+    gap: 1px;
   }
 }
 

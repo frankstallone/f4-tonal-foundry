@@ -1,13 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import {
-  BookOpen,
-  ChevronDown,
-  ChartSpline,
-  Monitor,
-  Plus,
-  Trash2,
-} from 'lucide-react'
+import { ChevronDown, ChartSpline, Monitor, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ThemeOptions } from '@/components/theme-toggle'
 import { PreviewControls } from '@/components/preview-controls'
@@ -48,6 +41,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Brand } from '@/components/brand'
 import { PaletteExport } from '@/components/palette-export'
+
 export function EditorToolbar({
   paletteId,
   hasInvalidKeys,
@@ -200,7 +194,6 @@ export function EditorToolbar({
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
               <DropdownMenuItem onClick={() => setGuide(!guide)}>
-                <BookOpen />
                 {guide ? 'Hide tonal categories' : 'Tonal categories'}
               </DropdownMenuItem>
               <DropdownMenuSeparator />

@@ -2,6 +2,8 @@
 
 12 December 2026. Target 10/10 on each of the three working views. Judge the live browser captures against the approved N1 key inspector, S2 chroma analysis, and a phone adaptation of the same workflow. The benchmark is a polished professional palette design tool. Visual scores are judgments. Browser checks cover interactions separately.
 
+See the [toolbar follow-up](../palette-library/README.md#toolbar-follow-up) for the updated name styling, dashboard link and text-only export button. The captures below show the original review.
+
 ## Rubric
 
 | Criterion        | 0                        | 1                                   | 2                                                                                                      |

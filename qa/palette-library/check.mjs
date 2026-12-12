@@ -325,3 +325,66 @@ test('a missing page and a failed render both offer a route to the dashboard', a
   await selected(page).waitFor()
   assert.equal(await picker(page).innerText(), 'Prism')
 })
+
+test('the brand navigates home and the toolbar keeps the same palette type on both routes', async (t) => {
+  const page = await open(t)
+  const brand = page.getByRole('link', { name: 'Tonal Foundry dashboard' })
+  const edit = button(page, 'Edit palette')
+  const create = button(page, 'Create palette')
+  const name = page.getByLabel('Palette name', { exact: true })
+  const typography = (locator) =>
+    locator.evaluate((el) => {
+      const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing } =
+        getComputedStyle(el)
+      return { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing }
+    })
+  const checkToolbar = async () => {
+    assert.equal(await brand.getAttribute('href'), '/dashboard')
+    const exp = button(page, 'Export')
+    assert.equal(await exp.innerText(), 'Export')
+    assert.equal(await exp.locator('svg').count(), 0)
+    const clipped = await page
+      .locator('header [data-slot="select-value"]')
+      .evaluateAll((nodes) =>
+        nodes
+          .filter((el) => el.clientWidth < el.scrollWidth)
+          .map((el) => el.textContent),
+      )
+    assert.deepEqual(clipped, [])
+  }
+
+  for (const width of [1600, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await checkToolbar()
+    assert.equal(
+      await button(page, 'Tonal categories').locator('svg').count(),
+      0,
+    )
+    const dashboardType = await typography(picker(page))
+    assert.equal(dashboardType.fontSize, '16px')
+    const rightmost = await page
+      .locator('header button')
+      .last()
+      .getAttribute('aria-label')
+    assert.equal(rightmost, 'Create palette')
+    const [e, c] = await Promise.all([edit.boundingBox(), create.boundingBox()])
+    assert.ok(e.x + e.width <= c.x && e.y === c.y)
+    await edit.click()
+    await name.waitFor()
+    await checkToolbar()
+    assert.deepEqual(await typography(name), dashboardType)
+    await brand.click()
+    await page.waitForURL(dashboard)
+    await picker(page).waitFor()
+  }
+})
+
+test('color copies display a top-centered toast', async (t) => {
+  const page = await open(t)
+  await button(page, 'Copy hex').click()
+  const toast = page
+    .locator('[data-sonner-toast]')
+    .filter({ hasText: 'Color copied.' })
+  assert.equal(await toast.getAttribute('data-y-position'), 'top')
+  assert.equal(await toast.getAttribute('data-x-position'), 'center')
+})
