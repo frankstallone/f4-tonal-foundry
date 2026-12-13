@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu'
 import {
+  buildAgentPrompt,
   buildDtcgTokens,
   buildExportPayload,
   buildTailwindThemeExport,
@@ -41,51 +42,81 @@ export function PaletteExport({
   }
 
   const copyExport = async (
-    format: 'JSON' | 'DTCG tokens' | 'Tailwind theme',
+    format: 'agent prompt' | 'JSON' | 'DTCG tokens' | 'Tailwind theme',
   ) => {
-    const { seed, name, outputSpace } = paletteData()
+    const palette = paletteData()
+    const { seed, name, outputSpace } = palette
     const { values } =
       generated ??
       buildPalette(seed, {
         destinationSpace: resolveOutputSpace(outputSpace ?? 'auto'),
       })
-    const text =
-      format === 'Tailwind theme'
-        ? buildTailwindThemeExport(name, values).css
-        : JSON.stringify(
-            format === 'DTCG tokens'
-              ? buildDtcgTokens(name, values)
-              : buildExportPayload(name, values),
-            null,
-            2,
-          )
+    let text: string
+    switch (format) {
+      case 'agent prompt':
+        text = buildAgentPrompt(palette, values)
+        break
+      case 'Tailwind theme':
+        text = buildTailwindThemeExport(name, values).css
+        break
+      case 'DTCG tokens':
+        text = JSON.stringify(buildDtcgTokens(name, values), null, 2)
+        break
+      case 'JSON':
+        text = JSON.stringify(buildExportPayload(name, values), null, 2)
+        break
+    }
     try {
       await navigator.clipboard.writeText(text)
-      toast.success(format + ' copied.')
+      toast.success(
+        format === 'agent prompt'
+          ? 'Agent prompt copied.'
+          : format + ' copied.',
+      )
     } catch {
       window.prompt('Copy ' + format, text)
     }
   }
 
+  const copyPrompt = () => copyExport('agent prompt')
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="outline" disabled={disabled} />}
-        aria-label="Export"
-        title="Export"
+    <>
+      <Button
+        variant="outline"
+        className="hidden min-[1440px]:inline-flex"
+        onClick={copyPrompt}
+        disabled={disabled}
       >
-        Export
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuItem onClick={handleCopyShareLink}>
-          Copy share link
-        </DropdownMenuItem>
-        {(['JSON', 'DTCG tokens', 'Tailwind theme'] as const).map((format) => (
-          <DropdownMenuItem key={format} onClick={() => copyExport(format)}>
-            Copy {format}
+        Copy agent prompt
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={<Button variant="outline" disabled={disabled} />}
+          aria-label="Export"
+          title="Export"
+        >
+          Export
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuItem onClick={handleCopyShareLink}>
+            Copy share link
           </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <DropdownMenuItem
+            className="min-[1440px]:hidden"
+            onClick={copyPrompt}
+          >
+            Copy agent prompt
+          </DropdownMenuItem>
+          {(['JSON', 'DTCG tokens', 'Tailwind theme'] as const).map(
+            (format) => (
+              <DropdownMenuItem key={format} onClick={() => copyExport(format)}>
+                Copy {format}
+              </DropdownMenuItem>
+            ),
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   )
 }

@@ -5,6 +5,13 @@ contrast metrics, and previewing optimized swatches in real time. It is a
 modern take on Kevin Muldoon's original Prism Color work, inspired by
 [prismcolor.io](https://github.com/caoimghgin/prismcolor.io).
 
+## Use a palette with an AI agent
+
+Choose **Copy agent prompt** on the dashboard or in the editor to copy the
+current palette, keys, and swatches. On smaller screens, open **Export** first.
+See the [agent guide](docs/agent-prompt.md) for privacy guidance and a prompt
+to generate a palette from public brand colors.
+
 ## Generate palettes in code
 
 Install [tonal-foundry](https://www.npmjs.com/package/tonal-foundry) with
