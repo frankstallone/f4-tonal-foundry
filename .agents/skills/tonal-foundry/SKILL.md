@@ -11,6 +11,8 @@ A palette contains named scales. The first key anchors its scale. Supporting key
 
 Choose scale names and keys, generate weighted swatches, and inspect the output. Revise keys when the generated colors miss the intended use. Return the scale names, keys, weights, color-space choices, and relevant gamut or contrast notes. See the [creation workflow](references/workflow.md#create-a-palette).
 
+For JSON input, use the [local CLI or JavaScript library](references/workflow.md#generate-in-code). Keep confidential palettes local.
+
 ## Work with existing output
 
 - To explain a palette, use the [model](references/model.md) to introduce scales, keys, weights, and tonal categories before app semantics.

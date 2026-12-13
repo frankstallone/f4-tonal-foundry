@@ -14,7 +14,11 @@ Choose scales the team can remember. Separate neutral scales from chromatic scal
 
 ## Generate In Code
 
-Use `generatePalette` from the [tonal-foundry npm package](https://www.npmjs.com/package/tonal-foundry) for local generation. For public colors you can also send the same JSON to `POST https://tonal.frankstall.one/api/v1/palettes` with `Content-Type: application/json`.
+Use the [tonal-foundry npm package](https://www.npmjs.com/package/tonal-foundry) to generate palettes locally with Node.js 20 or newer.
+
+- With version 1.1.0 or newer, run `npx tonal-foundry palette.json` or pipe JSON to `npx tonal-foundry`. Parse standard output on success. On failure, read `error.message` and any `error.field` from standard error. Ask before changing or dropping a key.
+- In JavaScript, call `generatePalette(input)` with the same data.
+- For public colors, you can also send the JSON to `POST https://tonal.frankstall.one/api/v1/palettes` with `Content-Type: application/json`.
 
 ```json
 {
