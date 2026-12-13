@@ -2,8 +2,7 @@
 
 ## Use a palette from the dashboard or editor
 
-Choose **Copy agent prompt** on the toolbar and paste the prompt into your
-agent. On smaller screens, find the action under **Export**.
+Choose **Export → Copy agent prompt** and paste the prompt into your agent.
 
 The prompt includes the palette name, output space, scales, original keys,
 and all 23 swatches per scale. The editor includes unsaved changes. The

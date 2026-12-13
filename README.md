@@ -7,8 +7,8 @@ modern take on Kevin Muldoon's original Prism Color work, inspired by
 
 ## Use a palette with an AI agent
 
-Choose **Copy agent prompt** on the dashboard or in the editor to copy the
-current palette, keys, and swatches. On smaller screens, open **Export** first.
+Choose **Export → Copy agent prompt** on the dashboard or in the editor
+to copy the current palette, keys, and swatches.
 See the [agent guide](docs/agent-prompt.md) for privacy guidance and a prompt
 to generate a palette from public brand colors.
 
