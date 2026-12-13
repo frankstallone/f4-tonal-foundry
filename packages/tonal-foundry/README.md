@@ -1,11 +1,48 @@
 # Tonal Foundry
 
-Turn brand colors into 23-swatch color scales. Generate a palette in your
-application or send the same input to the public HTTP API. Both return the
-same hex and OKLCH values and a link to review the palette in
+Turn brand colors into 23-swatch color scales. The CLI, JavaScript library,
+and public HTTP API accept the same palette input. They return the same hex
+and OKLCH values and a link to review the palette in
 [Tonal Foundry](https://tonal.frankstall.one).
 
-## Generate locally
+## Generate from the command line
+
+With Node.js 20 or newer and tonal-foundry 1.1.0 or newer, pipe a palette
+to the CLI or pass the path to a JSON file.
+
+```sh
+echo '{"scales":[{"name":"ocean","anchor":"#2563eb"}]}' | npx tonal-foundry
+```
+
+For example, save the following input as `coast.json`.
+
+```json
+{
+  "name": "Coast",
+  "scales": [
+    { "name": "ocean", "anchor": "#2563eb", "supporting": ["#67e8f9"] },
+    { "name": "coral", "anchor": "#f06449" }
+  ]
+}
+```
+
+```sh
+npx tonal-foundry coast.json > palette.json
+npx tonal-foundry --help
+npx tonal-foundry --version
+```
+
+The CLI reads one UTF-8 JSON document. Use `-` to request standard input
+explicitly. With no arguments at an interactive terminal, it shows help.
+On success, the CLI writes the generated palette to standard output. On
+failure, it exits with status 1 and writes JSON to standard error. Read
+`error.message` and, for palette validation errors, `error.field`.
+
+Generation runs locally. The first invocation of `npx` may download the
+package. The preview URL encodes the palette, so keep the output private
+for confidential work.
+
+## Generate in JavaScript
 
 Install the package with Node.js 20 or newer.
 

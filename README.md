@@ -12,6 +12,18 @@ to copy the current palette, keys, and swatches.
 See the [agent guide](docs/agent-prompt.md) for privacy guidance and a prompt
 to generate a palette from public brand colors.
 
+## Generate palettes from the command line
+
+With Node.js 20 or newer and `tonal-foundry` 1.1.0 or newer, generate a
+palette locally from a file or standard input.
+
+```sh
+npx tonal-foundry palette.json
+echo '{"scales":[{"name":"ocean","anchor":"#2563eb"}]}' | npx tonal-foundry
+```
+
+The CLI writes the same JSON as the [library and public API](packages/tonal-foundry/README.md).
+
 ## Generate palettes in code
 
 Install [tonal-foundry](https://www.npmjs.com/package/tonal-foundry) with
@@ -101,11 +113,12 @@ npm run format
 
 ## Maintain the package and public API
 
-The npm package and the route both use `src/engine/generate.ts`. After
-`npm ci`, run `npm pack ./packages/tonal-foundry` from the repository root.
-The package compiles the engine and its types during packing. Test the
-tarball in a clean project before publishing it. Keep the package's
-`colorjs.io` version in sync with the app lockfile.
+The CLI, library, and API route all use `src/engine/generate.ts`. After
+`npm ci`, run `node --test qa/cli.mjs` from the repository root. It packs
+the package, installs the tarball in a clean project, and checks the CLI
+against the installed library. Run `npm pack ./packages/tonal-foundry`
+to produce a release tarball. Keep the package's `colorjs.io` version in
+sync with the app lockfile.
 
 The API runs locally by default. On Vercel, first configure a firewall rule
 for `POST /api/v1/palettes` with a fixed window of ten requests per minute
