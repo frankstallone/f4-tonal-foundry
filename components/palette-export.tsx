@@ -12,10 +12,18 @@ import {
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu'
 import {
+  buildAgentPrompt,
   buildDtcgTokens,
   buildExportPayload,
   buildTailwindThemeExport,
 } from '@/src/lib/share'
+
+const formats = [
+  'agent prompt',
+  'JSON',
+  'DTCG tokens',
+  'Tailwind theme',
+] as const
 
 export function PaletteExport({
   page,
@@ -40,28 +48,36 @@ export function PaletteExport({
     }
   }
 
-  const copyExport = async (
-    format: 'JSON' | 'DTCG tokens' | 'Tailwind theme',
-  ) => {
-    const { seed, name, outputSpace } = paletteData()
+  const copyExport = async (format: (typeof formats)[number]) => {
+    const palette = paletteData()
+    const { seed, name, outputSpace } = palette
     const { values } =
       generated ??
       buildPalette(seed, {
         destinationSpace: resolveOutputSpace(outputSpace ?? 'auto'),
       })
-    const text =
-      format === 'Tailwind theme'
-        ? buildTailwindThemeExport(name, values).css
-        : JSON.stringify(
-            format === 'DTCG tokens'
-              ? buildDtcgTokens(name, values)
-              : buildExportPayload(name, values),
-            null,
-            2,
-          )
+    let text: string
+    switch (format) {
+      case 'agent prompt':
+        text = buildAgentPrompt(palette, values)
+        break
+      case 'Tailwind theme':
+        text = buildTailwindThemeExport(name, values).css
+        break
+      case 'DTCG tokens':
+        text = JSON.stringify(buildDtcgTokens(name, values), null, 2)
+        break
+      case 'JSON':
+        text = JSON.stringify(buildExportPayload(name, values), null, 2)
+        break
+    }
     try {
       await navigator.clipboard.writeText(text)
-      toast.success(format + ' copied.')
+      toast.success(
+        format === 'agent prompt'
+          ? 'Agent prompt copied.'
+          : format + ' copied.',
+      )
     } catch {
       window.prompt('Copy ' + format, text)
     }
@@ -80,7 +96,7 @@ export function PaletteExport({
         <DropdownMenuItem onClick={handleCopyShareLink}>
           Copy share link
         </DropdownMenuItem>
-        {(['JSON', 'DTCG tokens', 'Tailwind theme'] as const).map((format) => (
+        {formats.map((format) => (
           <DropdownMenuItem key={format} onClick={() => copyExport(format)}>
             Copy {format}
           </DropdownMenuItem>

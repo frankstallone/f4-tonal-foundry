@@ -201,7 +201,7 @@ test('phone grid, touch editing and back navigation preserve the selected color'
   await button(page, 'Manage Accent scale').waitFor()
 })
 
-test('preview controls and all four export actions work with edited palette data', async (t) => {
+test('preview controls and all export actions work with edited palette data', async (t) => {
   const page = await open(t)
   await page.evaluate(() => {
     // Capture the payload without touching the system clipboard.
@@ -214,6 +214,8 @@ test('preview controls and all four export actions work with edited palette data
     })
   })
   await page.getByLabel('Palette name').fill('Ocean')
+  await choose(page, 'Color format', 'CSS')
+  await page.getByLabel('Key color 1', { exact: true }).fill('#2563eb')
   await choose(page, 'Contrast', 'APCA')
   await page.getByText('APCA on black').waitFor()
   await choose(page, 'Optimization', 'Genome')
@@ -234,6 +236,19 @@ test('preview controls and all four export actions work with edited palette data
   assert.equal(json.name, 'Ocean')
   assert.equal(json.scales.length, 8)
   assert.equal(json.scales[0].swatches.length, 23)
+  assert.equal(await button(page, 'Copy agent prompt').count(), 0)
+  const prompt = await copy('Copy agent prompt')
+  await page.getByText('Agent prompt copied.').waitFor()
+  const palette = JSON.parse(prompt.split('\n').at(-1))
+  assert.equal(palette.name, 'Ocean')
+  assert.equal(palette.outputSpace, 'p3')
+  assert.equal(palette.scales[0].anchor, '#2563eb')
+  assert.deepEqual(palette.scales[1].supporting, ['#3a2f1e', '#cec6b9'])
+  assert.equal(palette.scales[7].anchor, null)
+  assert.deepEqual(
+    palette.scales.map(({ name, swatches }) => ({ name, swatches })),
+    json.scales,
+  )
   const tokens = JSON.parse(await copy('Copy DTCG tokens'))
   assert.equal(tokens.color.Ocean.primary['550'].$type, 'color')
   assert.match(
