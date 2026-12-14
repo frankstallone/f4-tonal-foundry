@@ -7,7 +7,10 @@ import { tonalGroups } from '@/components/tonal-guide'
 import type { usePreviewSettings } from '@/components/use-preview-settings'
 import { targets, weights, type Palette, type Swatch } from '@/src/engine'
 import { middleIndex } from '@/src/lib/inspector'
-import { resolveSwatchDisplay } from '@/src/lib/swatch-display'
+import {
+  resolveSwatchDisplay,
+  swatchBackground,
+} from '@/src/lib/swatch-display'
 import workspace from '@/components/palette-workspace.module.css'
 import styles from './dashboard.module.css'
 
@@ -17,12 +20,14 @@ export function PaletteOverview({
   palette,
   preview,
   guide,
+  grayscale,
   name,
   onEdit,
 }: {
   palette?: Palette
   preview: Preview
   guide: boolean
+  grayscale: boolean
   name: string
   onEdit: () => void
 }) {
@@ -91,6 +96,7 @@ export function PaletteOverview({
                 <SwatchGrid
                   name={semantic}
                   swatches={swatches}
+                  grayscale={grayscale}
                   preview={preview}
                   selected={active ? selected : undefined}
                   onPick={(index) => setSelection({ row, index })}
@@ -103,6 +109,7 @@ export function PaletteOverview({
       <SwatchDetails
         name={scale.semantic}
         swatch={selected}
+        grayscale={grayscale}
         preview={preview}
       />
     </main>
@@ -148,10 +155,12 @@ function WeightGuide({ selected }: { selected: number }) {
 function SwatchDetails({
   name,
   swatch,
+  grayscale,
   preview,
 }: {
   name: string
   swatch: Swatch
+  grayscale: boolean
   preview: Preview
 }) {
   const [expanded, setExpanded] = useState(false)
@@ -183,7 +192,7 @@ function SwatchDetails({
       <div className={styles.selection} aria-live="polite">
         <span
           className={workspace.sample}
-          style={{ backgroundColor: swatch.value.destination }}
+          style={{ backgroundColor: swatchBackground(swatch, grayscale) }}
         />
         <div className="min-w-0">
           <strong className="block truncate capitalize" title={title}>

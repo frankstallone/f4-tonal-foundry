@@ -1,8 +1,30 @@
 import { describe, expect, it } from 'vitest'
+import Color from 'colorjs.io'
+import { buildSwatch } from '@/src/engine'
 import {
   resolveSwatchDisplay,
+  swatchBackground,
   type SwatchDisplayMetrics,
 } from './swatch-display'
+
+describe('grayscale preview', () => {
+  it.each(['#ffc107', '#001226', 'color(display-p3 1 0 0 / 0.6)'])(
+    'preserves the measured D65 lightness and alpha of %s',
+    (input) => {
+      const color = new Color(input)
+      const swatch = buildSwatch({ color, destinationSpace: color.space.id })
+      const original = swatch.value.destination
+      const neutral = new Color(swatchBackground(swatch, true))
+      const [lightness, a, b] = neutral.getAll('lab-d65')
+
+      expect(lightness).toBeCloseTo(color.getAll('lab-d65')[0], 6)
+      expect(a).toBeCloseTo(0, 6)
+      expect(b).toBeCloseTo(0, 6)
+      expect(Number(neutral.alpha)).toBe(Number(color.alpha))
+      expect(swatchBackground(swatch, false)).toBe(original)
+    },
+  )
+})
 
 const metrics = (
   overrides: Partial<SwatchDisplayMetrics> = {},
