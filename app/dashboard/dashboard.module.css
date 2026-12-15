@@ -1,11 +1,8 @@
 .dashboard[data-analysis] {
-  --row: clamp(56px, calc((100dvh - 248px) / 8), 112px);
+  --row: clamp(51px, calc((100dvh - 322px) / 8), 100px);
   --cell: clamp(40px, calc(var(--row) * 0.72), 86px);
   --names: clamp(124px, 9.5vw, 180px);
   --gap: clamp(4px, 0.38vw, 7px);
-}
-.dashboard[data-guide='true'] {
-  --row: clamp(56px, calc((100dvh - 312px) / 8), 100px);
 }
 .switcher,
 .trigger,
@@ -19,31 +16,9 @@
   display: flex;
   align-items: center;
 }
-.compactGuide {
-  display: none;
-}
-.viewOptions {
-  display: contents;
-}
-@media (min-width: 820px) and (max-width: 1100px),
-  (min-width: 461px) and (max-width: 540px) {
-  .fullGuide {
-    display: none;
-  }
-  .compactGuide {
-    display: inline;
-  }
-}
-@media (max-width: 460px) {
-  .previewTools {
-    flex-wrap: wrap;
-  }
-  .viewOptions {
-    display: flex;
-    flex-basis: 100%;
-    align-items: center;
-    justify-content: space-between;
-  }
+.grayscale {
+  min-height: 40px;
+  cursor: pointer;
 }
 .switcher {
   gap: 10px;
@@ -250,14 +225,14 @@
   display: none;
 }
 .guide {
-  padding: 19px var(--padding) 0;
+  padding: 0 var(--padding) 19px;
 }
 .guide a {
   width: var(--names);
   gap: 4px;
   font-size: 14px;
   color: var(--muted-foreground);
-  align-self: end;
+  align-self: start;
 }
 .guide a:hover {
   text-decoration: underline;
@@ -272,15 +247,15 @@
 .bands > div {
   position: relative;
   font-size: 14px;
-  padding-bottom: 10px;
+  padding-top: 10px;
 }
 .bands > div::after {
   content: '';
   position: absolute;
-  inset: auto 0 0;
+  inset: 0 0 auto;
   height: 6px;
   border: 1px solid var(--muted-foreground);
-  border-bottom: none;
+  border-top: none;
 }
 .mobileTarget,
 .bands span {
@@ -436,8 +411,16 @@
     font-size: 13px;
     gap: 3px;
   }
+  .overview > div {
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: 1fr auto;
+  }
   .guide {
-    padding: 12px 12px 2px;
+    position: sticky;
+    left: 0;
+    flex: none;
+    padding: 2px 12px 12px;
     gap: 6px;
     flex-direction: column;
   }
@@ -447,7 +430,6 @@
   }
   .guide a {
     font-size: 13px;
-    align-self: start;
     width: 100%;
   }
   .bands {
@@ -523,6 +505,12 @@
   }
 }
 @media (max-width: 410px) {
+  .grayscale {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    font-size: 12px;
+  }
   .gamut {
     display: none;
   }

@@ -10,6 +10,7 @@ import { middleIndex } from '@/src/lib/inspector'
 import {
   resolveSwatchDisplay,
   swatchBackground,
+  swatchRole,
 } from '@/src/lib/swatch-display'
 import workspace from '@/components/palette-workspace.module.css'
 import styles from './dashboard.module.css'
@@ -19,14 +20,12 @@ type Preview = ReturnType<typeof usePreviewSettings>
 export function PaletteOverview({
   palette,
   preview,
-  guide,
   grayscale,
   name,
   onEdit,
 }: {
   palette?: Palette
   preview: Preview
-  guide: boolean
   grayscale: boolean
   name: string
   onEdit: () => void
@@ -57,14 +56,9 @@ export function PaletteOverview({
   return (
     <main id="main" tabIndex={-1} className={styles.overview}>
       <h1 className="sr-only">{name} palette</h1>
-      {guide && <WeightGuide selected={selected.index} />}
       <div className={workspace.scroll}>
         <div className={workspace.matrix}>
-          <WeightRuler
-            showLabel={guide}
-            preview={preview}
-            selected={selected}
-          />
+          <WeightRuler preview={preview} selected={selected} />
           {scales.map(({ id, semantic, swatches, destinationSpace }, row) => {
             const active = row === selection.row
             const anchor = swatches.find((s) => s.isAnchor)
@@ -105,6 +99,7 @@ export function PaletteOverview({
             )
           })}
         </div>
+        <WeightGuide selected={selected.index} />
       </div>
       <SwatchDetails
         name={scale.semantic}
@@ -127,10 +122,15 @@ function WeightGuide({ selected }: { selected: number }) {
       >
         L* targets <ArrowUpRight size={15} />
         <span className={styles.mobileTarget}>
-          Universal {weights[selected]} · L* {targets[selected]}
+          Universal weight {weights[selected]} · L* {targets[selected]}
         </span>
       </a>
       <div className={styles.bands}>
+        {targets.map((target, i) => (
+          <small key={i} data-selected={i === selected}>
+            {target}
+          </small>
+        ))}
         {tonalGroups.map(({ label, start, end }) => (
           <div
             key={start}
@@ -141,11 +141,6 @@ function WeightGuide({ selected }: { selected: number }) {
               {weights[start]}–{weights[end]}
             </span>
           </div>
-        ))}
-        {targets.map((target, i) => (
-          <small key={i} data-selected={i === selected}>
-            {target}
-          </small>
         ))}
       </div>
     </section>
@@ -167,13 +162,6 @@ function SwatchDetails({
   const { contrast, optimization, optimizationWeights } = preview
   const { label } = resolveSwatchDisplay(swatch, contrast)
   const apca = contrast === 'APCA'
-  const role = swatch.isAnchor
-    ? 'Anchor key'
-    : swatch.isKey
-      ? 'Supporting key'
-      : swatch.isLock
-        ? 'Locked endpoint'
-        : 'Generated swatch'
   const title = name + ' ' + swatch.weight
   const copy = async (value: string) => {
     try {
@@ -198,7 +186,7 @@ function SwatchDetails({
           <strong className="block truncate capitalize" title={title}>
             {title}
           </strong>
-          <span className={styles.keyRole}>{role}</span>
+          <span className={styles.keyRole}>{swatchRole(swatch)}</span>
           <span className={styles.mobileValue}>
             {label}
             {swatch.isOutOfGamut && (
@@ -210,7 +198,7 @@ function SwatchDetails({
       <dl className={styles.metrics}>
         {optimization !== 'Universal' && (
           <div>
-            <dt>{optimization}</dt>
+            <dt>{optimization} weight</dt>
             <dd>
               {optimizationWeights.get(Number(swatch.weight)) ?? 'Excluded'}
             </dd>

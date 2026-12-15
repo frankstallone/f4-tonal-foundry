@@ -15,7 +15,7 @@ import {
   type ScaleState,
 } from '@/src/store/palette-editor-store'
 import { parseKey, type Ramp, type Selection } from '@/src/lib/inspector'
-import { resolveSwatchDisplay } from '@/src/lib/swatch-display'
+import { resolveSwatchDisplay, swatchRole } from '@/src/lib/swatch-display'
 import type { usePreviewSettings } from '@/components/use-preview-settings'
 import type { OutputSpace } from '@/src/lib/palettes'
 import { Button } from '@/components/ui/button'
@@ -105,16 +105,15 @@ export function ColorInspector({
       ? !selected?.isLock
       : ramp.swatches.some((w) => !w.priority && !w.isLock)
   const title =
-    index === null
-      ? selected?.isLock
-        ? 'Locked endpoint'
-        : 'Generated swatch'
-      : keyName(index)
+    index !== null ? keyName(index) : selected && swatchRole(selected)
   const showSelect =
     scale.keys.length > 1 || (index === null && scale.keys.length > 0)
 
   return (
-    <aside className={styles.inspector} aria-label="Color inspector">
+    <aside
+      className={styles.inspector}
+      aria-label={selected ? 'Swatch inspector' : 'Key inspector'}
+    >
       <div className={styles.inspectorTitle}>
         <Button
           className={styles.back}
@@ -158,11 +157,9 @@ export function ColorInspector({
                 const result = await new Picker().open()
                 setColor(result.sRGBHex)
               } catch (error) {
-                if (
-                  !(
-                    error instanceof DOMException && error.name === 'AbortError'
-                  )
-                )
+                if (!(
+                  error instanceof DOMException && error.name === 'AbortError'
+                ))
                   toast.error('Could not open the eyedropper.')
               }
             }}
@@ -200,7 +197,9 @@ export function ColorInspector({
               if (v !== null && v !== 'generated') onSelect({ key: Number(v) })
             }}
           >
-            <SelectTrigger aria-label="Selected key">
+            <SelectTrigger
+              aria-label={index === null ? 'Selected swatch' : 'Selected key'}
+            >
               <SelectValue>{title}</SelectValue>
             </SelectTrigger>
             <SelectContent className="w-auto min-w-48">
@@ -261,7 +260,7 @@ export function ColorInspector({
           ) : (
             <Input
               readOnly
-              aria-label="Generated color"
+              aria-label="Swatch CSS value"
               value={raw}
               onFocus={(e) => e.target.select()}
             />

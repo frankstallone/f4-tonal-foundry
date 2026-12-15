@@ -367,7 +367,8 @@ function ChromaChart({
             />
           </svg>
           {values.map((c, i) => {
-            const label = weights[i] + ' · Chroma ' + c.toFixed(4)
+            const label =
+              'Universal weight ' + weights[i] + ' · Chroma ' + c.toFixed(4)
             return (
               <button
                 key={weights[i]}

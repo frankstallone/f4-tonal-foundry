@@ -75,9 +75,10 @@ test('the ruler follows all 184 swatches at phone, tablet and desktop widths', a
   for (const width of [
     320, 360, 390, 430, 768, 820, 1000, 1101, 1280, 1440, 1600,
   ]) {
-    await page.setViewportSize({ width, height: width < 820 ? 844 : 900 })
-    const { overflow, clipped, ruler, cells, inside } = await page.evaluate(
-      () => {
+    const height = width < 820 ? 844 : width === 1280 ? 720 : 900
+    await page.setViewportSize({ width, height })
+    const { overflow, clipped, ruler, cells, inside, guideBelow } =
+      await page.evaluate(() => {
         function center(el) {
           const r = el.getBoundingClientRect()
           return innerWidth < 820 ? r.top + r.height / 2 : r.left + r.width / 2
@@ -89,7 +90,15 @@ test('the ruler follows all 184 swatches at phone, tablet and desktop widths', a
         const bottom = document
           .querySelector('[aria-label="Swatch details"]')
           .getBoundingClientRect().top
+        const guide = document
+          .querySelector('[aria-label="Tonal category chart"]')
+          .getBoundingClientRect()
         return {
+          guideBelow:
+            guide.bottom <= bottom &&
+            swatches.every(
+              (el) => el.getBoundingClientRect().bottom <= guide.top,
+            ),
           overflow: document.documentElement.scrollWidth > innerWidth,
           clipped: Array.from(
             document.querySelectorAll('main h2 span, [data-current-palette]'),
@@ -99,7 +108,7 @@ test('the ruler follows all 184 swatches at phone, tablet and desktop widths', a
             )
             .map((el) => el.textContent),
           ruler: Array.from(
-            document.querySelectorAll('span[title^="Universal "]'),
+            document.querySelectorAll('span[title^="Universal weight "]'),
             center,
           ),
           cells: swatches.map(center),
@@ -113,10 +122,10 @@ test('the ruler follows all 184 swatches at phone, tablet and desktop widths', a
             )
           }),
         }
-      },
-    )
+      })
     assert.equal(overflow, false, 'Document overflow at ' + width)
     assert.deepEqual(clipped, [], 'Clipped heading at ' + width)
+    assert.ok(guideBelow, 'Guide must follow all scales at ' + width)
     assert.equal(ruler.length, 23)
     assert.equal(cells.length, 184)
     assert.ok(
@@ -140,7 +149,6 @@ test('the guide distinguishes targets from measured lightness and follows keyboa
     '#0070C1',
   ])
     assert.ok(summary.includes(text), text)
-  await button(page, 'Tonal categories').click()
   const guide = page.getByRole('region', { name: 'Tonal category chart' })
   assert.equal(await guide.locator('small').count(), 23)
   assert.equal(await guide.locator('div[style]').count(), 5)
@@ -150,14 +158,16 @@ test('the guide distinguishes targets from measured lightness and follows keyboa
   )
   const [label, first] = await Promise.all([
     page.getByText('Weight', { exact: true }).boundingBox(),
-    page.locator('[title="Universal 000"]').boundingBox(),
+    page.locator('[title="Universal weight 000"]').boundingBox(),
   ])
   assert.ok(
     Math.abs(label.y + label.height / 2 - first.y - first.height / 2) < 1,
     'Weight label must share the ruler baseline',
   )
   const offsets = await guide.locator('small').evaluateAll((nodes) => {
-    const weights = document.querySelectorAll('span[title^="Universal "]')
+    const weights = document.querySelectorAll(
+      'span[title^="Universal weight "]',
+    )
     return nodes.map((el, i) =>
       Math.abs(
         el.getBoundingClientRect().x - weights[i].getBoundingClientRect().x,
@@ -176,11 +186,11 @@ test('the guide distinguishes targets from measured lightness and follows keyboa
   await details(page).getByText('APCA on white').waitFor()
   await choose(page, 'Optimization', 'Genome')
   assert.equal(
-    await page.locator('span[title="Universal 550"]').innerText(),
+    await page.locator('span[title="Universal weight 550"]').innerText(),
     '400',
   )
-  await button(page, 'Tonal categories').click()
-  assert.equal(await guide.count(), 0)
+  await details(page).getByText('Genome weight', { exact: true }).waitFor()
+  assert.ok(await guide.isVisible())
 })
 
 test('Grayscale previews the grid without changing selection, readings or exports', async (t) => {
@@ -239,8 +249,7 @@ test('phone inspection, keyboard selection and copies preserve the correct color
   await button(page, 'Close swatch details').tap()
   await selected(page).press('ArrowDown')
   assert.equal(await selected(page).getAttribute('data-weight'), '600')
-  await button(page, 'Tonal categories').tap()
-  await page.getByText('Universal 600 · L* 40').waitFor()
+  await page.getByText('Universal weight 600 · L* 40').waitFor()
 })
 
 test('all export formats, search, switching and editing a shared copy use the current record', async (t) => {
@@ -397,10 +406,7 @@ test('the brand navigates home and the toolbar keeps the same palette type on bo
   for (const width of [1600, 390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     await checkToolbar()
-    assert.equal(
-      await button(page, 'Tonal categories').locator('svg').count(),
-      0,
-    )
+    assert.equal(await button(page, 'Tonal categories').count(), 0)
     const dashboardType = await typography(picker(page))
     assert.equal(dashboardType.fontSize, '16px')
     const rightmost = await page

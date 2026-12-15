@@ -5,6 +5,7 @@ import { middleIndex } from '@/src/lib/inspector'
 import {
   resolveSwatchDisplay,
   swatchBackground,
+  swatchRole,
 } from '@/src/lib/swatch-display'
 import type { usePreviewSettings } from './use-preview-settings'
 import styles from './palette-workspace.module.css'
@@ -13,11 +14,9 @@ type Preview = ReturnType<typeof usePreviewSettings>
 
 export function WeightRuler({
   preview,
-  showLabel,
   selected,
 }: {
   preview: Preview
-  showLabel?: boolean
   selected?: Swatch | null
 }) {
   const labels = weights.map((weight) =>
@@ -26,11 +25,11 @@ export function WeightRuler({
 
   return (
     <div className={styles.axis}>
-      {showLabel && <span className={styles.axisLabel}>Weight</span>}
+      <span className={styles.axisLabel}>Weight</span>
       {weights.map((weight, i) => (
         <span
           key={weight}
-          title={'Universal ' + weight}
+          title={'Universal weight ' + weight}
           data-selected={selected?.index === i}
         >
           {labels[i] ?? '–'}
@@ -73,16 +72,9 @@ export function SwatchGrid({
         const current = selected?.index === i
         const enabled =
           preview.optimizationWeights.get(Number(weight)) !== undefined
-        const role = isAnchor
-          ? 'Anchor key'
-          : isKey
-            ? 'Supporting key'
-            : isLock
-              ? 'Locked endpoint'
-              : ''
         const title = [
           name + ' ' + weight,
-          role,
+          swatchRole(swatch),
           swatch.hex.toUpperCase(),
           label,
           isOutOfGamut ? 'Outside sRGB' : '',

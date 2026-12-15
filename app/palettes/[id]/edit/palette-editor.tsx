@@ -261,7 +261,7 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
             <button
               className={styles.summary}
               onClick={() => setInspecting(true)}
-              aria-label="Open inspector"
+              aria-label={selected ? 'Inspect swatch' : 'Edit key'}
             >
               <span
                 className={styles.sample}
@@ -282,7 +282,7 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
                 </span>
               </span>
               <span className="ml-auto flex items-center gap-1 text-primary">
-                Inspect <ChevronRight size={17} />
+                {selected ? 'Inspect' : 'Edit'} <ChevronRight size={17} />
               </span>
             </button>
           </>
