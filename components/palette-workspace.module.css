@@ -895,7 +895,7 @@
     margin-inline: calc(-1 * var(--names)) calc(-100% - var(--names));
     grid-area: 1/1;
   }
-  .surface[data-analysis='true'] .axis span:first-child {
+  .surface[data-analysis='true'] .axis .axisLabel + span {
     grid-area: 1/1;
   }
   .levels {

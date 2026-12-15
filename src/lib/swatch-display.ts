@@ -26,6 +26,13 @@ export type SwatchDisplayMetrics = Pick<
 
 type Foreground = '#ffffff' | '#000000'
 
+export function swatchRole(swatch: Swatch) {
+  if (swatch.isAnchor) return 'Anchor key'
+  if (swatch.isKey) return 'Supporting key'
+  if (swatch.isLock) return 'Locked endpoint'
+  return 'Generated swatch'
+}
+
 export function swatchBackground(swatch: Swatch, grayscale: boolean) {
   const { destination } = swatch.value
   if (!grayscale) return destination

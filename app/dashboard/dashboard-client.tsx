@@ -67,7 +67,6 @@ export default function DashboardClient() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const preview = usePreviewSettings()
-  const [guide, setGuide] = useState(false)
   const [grayscale, setGrayscale] = useState(false)
   const share = searchParams.get('share')
   const selected = searchParams.get('selected')
@@ -156,7 +155,6 @@ export default function DashboardClient() {
     <div
       className={workspace.surface + ' ' + styles.dashboard}
       data-analysis="false"
-      data-guide={guide}
     >
       <header className={workspace.toolbar}>
         <Brand />
@@ -167,32 +165,17 @@ export default function DashboardClient() {
           palettes={palettes}
           onSelect={selectPalette}
         />
-        <div className={workspace.tools + ' ' + styles.previewTools}>
-          <div className={styles.viewOptions}>
-            <Button
-              variant="ghost"
-              aria-label="Tonal categories"
-              title="Tonal categories"
-              aria-pressed={guide}
-              onClick={() => setGuide(!guide)}
-            >
-              <span className={styles.fullGuide}>Tonal categories</span>
-              <span className={styles.compactGuide}>Tones</span>
-            </Button>
-            <Label
-              className="min-h-10 cursor-pointer"
-              title={grayscaleDescription}
-            >
-              <Switch
-                aria-label="Grayscale"
-                aria-description={grayscaleDescription}
-                className="cursor-pointer bg-muted-foreground"
-                checked={grayscale}
-                onCheckedChange={setGrayscale}
-              />
-              Grayscale
-            </Label>
-          </div>
+        <div className={workspace.tools}>
+          <Label className={styles.grayscale} title={grayscaleDescription}>
+            <Switch
+              aria-label="Grayscale"
+              aria-description={grayscaleDescription}
+              className="cursor-pointer bg-muted-foreground"
+              checked={grayscale}
+              onCheckedChange={setGrayscale}
+            />
+            Grayscale
+          </Label>
           <PreviewControls {...preview} />
           <ThemeToggle />
           <div className={workspace.separator} />
@@ -227,7 +210,6 @@ export default function DashboardClient() {
         key={selectedPalette.id}
         palette={palette}
         preview={preview}
-        guide={guide}
         grayscale={grayscale}
         name={selectedPalette.name}
         onEdit={handleEditPalette}

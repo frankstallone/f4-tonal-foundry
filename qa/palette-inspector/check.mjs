@@ -58,7 +58,7 @@ async function checkLayout(page, width, height, vertical = false) {
     const centers = (selector) =>
       Array.from(document.querySelectorAll(selector), center)
     return {
-      ruler: centers('span[title^="Universal "]'),
+      ruler: centers('span[title^="Universal weight "]'),
       cells: centers('button[data-weight]'),
       points: centers('section[aria-label="Chroma by weight"] button'),
       overflow: document.documentElement.scrollWidth > innerWidth,
@@ -83,7 +83,10 @@ test('Prism matches the dashboard, including all 184 colors and the Primary 550 
     .locator('button[data-weight]')
     .evaluateAll((cells) => cells.map((c) => c.style.backgroundColor))
   assert.equal(await selected(page).getAttribute('data-weight'), '550')
-  const metrics = await page.locator('aside').innerText()
+  assert.ok(await page.getByText('Weight', { exact: true }).isVisible())
+  const metrics = await page
+    .getByRole('complementary', { name: 'Swatch inspector' })
+    .innerText()
   for (const value of ['45.60', '5.26:1', '#0070C1', 'Outside sRGB'])
     assert.ok(metrics.includes(value))
   for (const [width, height] of [
@@ -96,13 +99,26 @@ test('Prism matches the dashboard, including all 184 colors and the Primary 550 
   await button(page, 'Chroma').click()
   await checkLayout(page, 1600, 900)
   assert.match(await page.locator('aside').innerText(), /3\.99:1/)
-  const peak = button(page, '550 · Chroma 0.1609')
+  const peak = button(page, 'Universal weight 550 · Chroma 0.1609')
   assert.equal(await peak.getAttribute('aria-pressed'), 'true')
   await peak.press('ArrowRight')
   assert.equal(await selected(page).getAttribute('data-weight'), '600')
+  assert.match(await selected(page).getAttribute('title'), /Generated swatch/)
+  assert.equal(
+    await page.getByRole('combobox', { name: 'Selected swatch' }).innerText(),
+    'Generated swatch',
+  )
   await selected(page).press('Home')
   assert.equal(await selected(page).getAttribute('data-weight'), '000')
+  assert.equal(
+    await page.getByRole('combobox', { name: 'Selected swatch' }).innerText(),
+    'Locked endpoint',
+  )
   assert.equal(await button(page, 'Use as key').count(), 0)
+  await choose(page, 'Color format', 'CSS')
+  assert.ok(
+    await page.getByRole('textbox', { name: 'Swatch CSS value' }).isVisible(),
+  )
   await page.goto(origin + '/dashboard')
   const dashboard = page.locator('#main [data-swatch-grid] > button')
   await dashboard.nth(183).waitFor()
@@ -132,6 +148,11 @@ test('edit a key, promote a swatch and repair invalid CSS before saving', async 
   const validPosition = await key.boundingBox()
   await key.fill('oklch(')
   assert.equal((await key.boundingBox()).y, validPosition.y)
+  assert.ok(
+    await page
+      .getByRole('complementary', { name: 'Key inspector' })
+      .isVisible(),
+  )
   assert.ok(await button(page, 'Save palette').isDisabled())
   assert.ok(await button(page, 'Export').isDisabled())
   await key.fill('#123456')
@@ -174,7 +195,7 @@ test('phone grid, touch editing and back navigation preserve the selected color'
     .waitFor()
   await button(page, 'Back to scales').tap()
   await group(page, 'primary').locator('[data-weight="550"]').tap()
-  await button(page, 'Open inspector').tap()
+  await button(page, 'Inspect swatch').tap()
   const warning = await page
     .getByText('Outside sRGB', { exact: true })
     .boundingBox()
@@ -219,7 +240,11 @@ test('preview controls and all export actions work with edited palette data', as
   await choose(page, 'Contrast', 'APCA')
   await page.getByText('APCA on black').waitFor()
   await choose(page, 'Optimization', 'Genome')
-  assert.equal(await page.locator('[title="Universal 550"]').innerText(), '400')
+  assert.equal(
+    await page.locator('[title="Universal weight 550"]').innerText(),
+    '400',
+  )
+  await page.getByText('Genome weight', { exact: true }).waitFor()
   await choose(page, 'Output space', 'Display P3')
   async function copy(name) {
     await button(page, 'Export').click()

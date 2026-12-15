@@ -2,9 +2,9 @@ import { targets, weights } from '@/src/engine/constants'
 
 export const tonalGroups = [
   { label: 'Highlights', start: 0, end: 3 },
-  { label: '1/4 Tones', start: 4, end: 9 },
-  { label: 'Mid-Tones', start: 10, end: 14 },
-  { label: '3/4 Tones', start: 15, end: 20 },
+  { label: '1/4 tones', start: 4, end: 9 },
+  { label: 'Mid tones', start: 10, end: 14 },
+  { label: '3/4 tones', start: 15, end: 20 },
   { label: 'Shadows', start: 21, end: 22 },
 ]
 
@@ -54,7 +54,11 @@ export function TonalGuide() {
             style={gridStyle}
           >
             {weights.map((weight) => (
-              <div key={weight} className="text-center">
+              <div
+                key={weight}
+                className="text-center"
+                title={'Universal weight ' + weight}
+              >
                 {weight}
               </div>
             ))}
