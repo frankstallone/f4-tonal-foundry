@@ -4,7 +4,6 @@ import { ChevronDown, ChartSpline, Monitor, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ThemeOptions } from '@/components/theme-toggle'
 import { PreviewControls } from '@/components/preview-controls'
-import { TonalGuide } from '@/components/tonal-guide'
 import type { usePreviewSettings } from '@/components/use-preview-settings'
 import { usePaletteEditorStore } from '@/src/store/palette-editor-store'
 import { measure } from '@/src/lib/analytics'
@@ -57,7 +56,6 @@ export function EditorToolbar({
   onToggle: () => void
   onAdd: () => void
 }) {
-  const [guide, setGuide] = useState(false)
   const name = usePaletteEditorStore((state) => state.paletteName)
   const rename = usePaletteEditorStore((state) => state.setPaletteName)
   const router = useRouter()
@@ -193,9 +191,6 @@ export function EditorToolbar({
                   <ThemeOptions />
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
-              <DropdownMenuItem onClick={() => setGuide(!guide)}>
-                {guide ? 'Hide tonal categories' : 'Tonal categories'}
-              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
@@ -244,14 +239,6 @@ export function EditorToolbar({
           </Button>
         </div>
       </header>
-      {guide && (
-        <section
-          className="border-b bg-background px-5 py-3"
-          aria-label="Tonal categories"
-        >
-          <TonalGuide />
-        </section>
-      )}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent size="sm" finalFocus={paletteActionsRef}>
           <AlertDialogHeader>

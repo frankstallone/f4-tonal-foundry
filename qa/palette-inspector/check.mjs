@@ -40,6 +40,8 @@ async function open(t, phone = false) {
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const group = (page, name) =>
   page.getByRole('group', { name: name + ' swatches' })
+const guide = (page) =>
+  page.getByRole('region', { name: 'Tonal category chart' })
 const selected = (page) => page.locator('[aria-pressed=true][data-weight]')
 async function choose(page, name, value) {
   await page.getByRole('combobox', { name, exact: true }).click()
@@ -50,30 +52,43 @@ async function choose(page, name, value) {
 // with its ruler label and, while analyzing, its chroma point.
 async function checkLayout(page, width, height, vertical = false) {
   await page.setViewportSize({ width, height })
-  const { ruler, cells, points, overflow } = await page.evaluate((vertical) => {
-    const center = (node) => {
-      const r = node.getBoundingClientRect()
-      return vertical ? r.top + r.height / 2 : r.left + r.width / 2
-    }
-    const centers = (selector) =>
-      Array.from(document.querySelectorAll(selector), center)
-    return {
-      ruler: centers('span[title^="Universal weight "]'),
-      cells: centers('button[data-weight]'),
-      points: centers('section[aria-label="Chroma by weight"] button'),
-      overflow: document.documentElement.scrollWidth > innerWidth,
-    }
-  }, vertical)
+  const { ruler, cells, points, targets, guideBelow, overflow } =
+    await page.evaluate((vertical) => {
+      const center = (node) => {
+        const r = node.getBoundingClientRect()
+        return vertical ? r.top + r.height / 2 : r.left + r.width / 2
+      }
+      const centers = (selector) =>
+        Array.from(document.querySelectorAll(selector), center)
+      const chart = document.querySelector(
+        '[aria-label="Tonal category chart"]',
+      )
+      const top = chart.getBoundingClientRect().top
+      return {
+        guideBelow: Array.from(
+          document.querySelectorAll('[data-weight]'),
+        ).every((el) => el.getBoundingClientRect().bottom <= top),
+        targets: vertical
+          ? []
+          : centers('[aria-label="Tonal category chart"] small'),
+        ruler: centers('span[title^="Universal weight "]'),
+        cells: centers('button[data-weight]'),
+        points: centers('section[aria-label="Chroma by weight"] button'),
+        overflow: document.documentElement.scrollWidth > innerWidth,
+      }
+    }, vertical)
   assert.equal(overflow, false)
+  assert.ok(guideBelow, 'Guide must follow all scales at ' + width)
+  if (!vertical) assert.equal(targets.length, 23)
   assert.equal(ruler.length, 23)
   assert.equal(cells.length, 184)
   assert.ok(ruler[0] > 0 && ruler.at(-1) < (vertical ? height : width))
   assert.ok(ruler.every((v, i) => i === 0 || v > ruler[i - 1]))
   if (points.length) assert.equal(points.length, 23)
-  for (const [i, c] of [...cells, ...points].entries())
+  for (const [i, c] of [...cells, ...points, ...targets].entries())
     assert.ok(
       Math.abs(c - ruler[i % 23]) < 1,
-      'Misaligned swatch or point at ' + width + 'px',
+      'Misaligned swatch, target or point at ' + width + 'px',
     )
 }
 
@@ -97,12 +112,17 @@ test('Prism matches the dashboard, including all 184 colors and the Primary 550 
   ])
     await checkLayout(page, width, height)
   await button(page, 'Chroma').click()
+  await checkLayout(page, 1280, 800)
   await checkLayout(page, 1600, 900)
   assert.match(await page.locator('aside').innerText(), /3\.99:1/)
   const peak = button(page, 'Universal weight 550 · Chroma 0.1609')
   assert.equal(await peak.getAttribute('aria-pressed'), 'true')
   await peak.press('ArrowRight')
   assert.equal(await selected(page).getAttribute('data-weight'), '600')
+  assert.equal(
+    await guide(page).locator('small[data-selected=true]').innerText(),
+    '40',
+  )
   assert.match(await selected(page).getAttribute('title'), /Generated swatch/)
   assert.equal(
     await page.getByRole('combobox', { name: 'Selected swatch' }).innerText(),
@@ -148,6 +168,11 @@ test('edit a key, promote a swatch and repair invalid CSS before saving', async 
   const validPosition = await key.boundingBox()
   await key.fill('oklch(')
   assert.equal((await key.boundingBox()).y, validPosition.y)
+  assert.ok(await guide(page).isVisible())
+  assert.equal(
+    await guide(page).locator('small[data-selected=true]').count(),
+    0,
+  )
   assert.ok(
     await page
       .getByRole('complementary', { name: 'Key inspector' })
@@ -181,6 +206,33 @@ test('drag and menu actions move the same scale and retain its selected key', as
   await page.getByRole('menuitem', { name: 'Move earlier' }).click()
   assert.equal(await index(), 1)
   assert.equal(await selected(page).getAttribute('data-weight'), '550')
+})
+
+test('the phone guide follows selection and stays in view when panning Chroma', async (t) => {
+  const page = await open(t, true)
+  await button(page, 'More palette actions').tap()
+  await page.getByRole('menuitem', { name: 'Delete palette' }).waitFor()
+  assert.equal(
+    await page.getByRole('menuitem', { name: /tonal categories/i }).count(),
+    0,
+  )
+  await page.keyboard.press('Escape')
+  await group(page, 'primary').locator('[data-weight="600"]').tap()
+  const target = guide(page).getByText('Universal weight 600 · L* 40')
+  await target.waitFor()
+  await button(page, 'Chroma').tap()
+  await page.getByRole('region', { name: 'Chroma by weight' }).waitFor()
+  await group(page, 'primary').locator('[data-weight="999"]').tap()
+  await guide(page).getByText('Universal weight 999 · L* 0').waitFor()
+  const box = await guide(page).boundingBox()
+  const summary = await button(page, 'Inspect swatch').boundingBox()
+  assert.ok(
+    box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= summary.y,
+  )
+  await button(page, 'Inspect swatch').tap()
+  assert.equal(await guide(page).isVisible(), false)
+  await button(page, 'Back to scales').tap()
+  assert.ok(await guide(page).isVisible())
 })
 
 test('phone grid, touch editing and back navigation preserve the selected color', async (t) => {

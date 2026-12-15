@@ -35,6 +35,7 @@ import {
   type ScaleState,
 } from '@/src/store/palette-editor-store'
 import type { usePreviewSettings } from '@/components/use-preview-settings'
+import { TonalGuide } from '@/components/tonal-guide'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -120,6 +121,7 @@ export function PaletteGrid({
           />
         ))}
       </div>
+      <TonalGuide selected={selected?.index} />
       <AlertDialog
         open={deleting !== null}
         onOpenChange={(open) => {
