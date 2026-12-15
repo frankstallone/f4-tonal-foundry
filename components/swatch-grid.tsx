@@ -2,7 +2,10 @@ import type { KeyboardEvent } from 'react'
 import { Anchor, KeyRound, Lock, TriangleAlert } from 'lucide-react'
 import { weights, type Swatch } from '@/src/engine'
 import { middleIndex } from '@/src/lib/inspector'
-import { resolveSwatchDisplay } from '@/src/lib/swatch-display'
+import {
+  resolveSwatchDisplay,
+  swatchBackground,
+} from '@/src/lib/swatch-display'
 import type { usePreviewSettings } from './use-preview-settings'
 import styles from './palette-workspace.module.css'
 
@@ -43,6 +46,7 @@ export function SwatchGrid({
   preview,
   selected,
   analysis = false,
+  grayscale = false,
   onPick,
 }: {
   name: string
@@ -50,6 +54,7 @@ export function SwatchGrid({
   preview: Preview
   selected?: Swatch | null
   analysis?: boolean
+  grayscale?: boolean
   onPick: (index: number) => void
 }) {
   return (
@@ -97,7 +102,7 @@ export function SwatchGrid({
             data-excluded={!enabled}
             tabIndex={i === (selected?.index ?? middleIndex) ? 0 : -1}
             style={{
-              backgroundColor: swatch.value.destination,
+              backgroundColor: swatchBackground(swatch, grayscale),
               color: foreground,
             }}
             onClick={() => onPick(index)}

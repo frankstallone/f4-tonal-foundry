@@ -6,6 +6,8 @@ import { Plus } from 'lucide-react'
 import { Brand, WorkspaceLoading } from '@/components/brand'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { PaletteExport } from '@/components/palette-export'
 import { PreviewControls } from '@/components/preview-controls'
 import { usePreviewSettings } from '@/components/use-preview-settings'
@@ -27,6 +29,8 @@ import workspace from '@/components/palette-workspace.module.css'
 import { PaletteSwitcher } from './palette-switcher'
 import { PaletteOverview } from './palette-overview'
 import styles from './dashboard.module.css'
+
+const grayscaleDescription = 'See how lightness lines up across color scales.'
 
 type PalettePreview = {
   record: PaletteRecord
@@ -64,6 +68,7 @@ export default function DashboardClient() {
   const searchParams = useSearchParams()
   const preview = usePreviewSettings()
   const [guide, setGuide] = useState(false)
+  const [grayscale, setGrayscale] = useState(false)
   const share = searchParams.get('share')
   const selected = searchParams.get('selected')
 
@@ -162,17 +167,32 @@ export default function DashboardClient() {
           palettes={palettes}
           onSelect={selectPalette}
         />
-        <div className={workspace.tools}>
-          <Button
-            variant="ghost"
-            aria-label="Tonal categories"
-            title="Tonal categories"
-            aria-pressed={guide}
-            onClick={() => setGuide(!guide)}
-          >
-            <span className={styles.fullGuide}>Tonal categories</span>
-            <span className={styles.compactGuide}>Tones</span>
-          </Button>
+        <div className={workspace.tools + ' ' + styles.previewTools}>
+          <div className={styles.viewOptions}>
+            <Button
+              variant="ghost"
+              aria-label="Tonal categories"
+              title="Tonal categories"
+              aria-pressed={guide}
+              onClick={() => setGuide(!guide)}
+            >
+              <span className={styles.fullGuide}>Tonal categories</span>
+              <span className={styles.compactGuide}>Tones</span>
+            </Button>
+            <Label
+              className="min-h-10 cursor-pointer"
+              title={grayscaleDescription}
+            >
+              <Switch
+                aria-label="Grayscale"
+                aria-description={grayscaleDescription}
+                className="cursor-pointer bg-muted-foreground"
+                checked={grayscale}
+                onCheckedChange={setGrayscale}
+              />
+              Grayscale
+            </Label>
+          </div>
           <PreviewControls {...preview} />
           <ThemeToggle />
           <div className={workspace.separator} />
@@ -208,6 +228,7 @@ export default function DashboardClient() {
         palette={palette}
         preview={preview}
         guide={guide}
+        grayscale={grayscale}
         name={selectedPalette.name}
         onEdit={handleEditPalette}
       />

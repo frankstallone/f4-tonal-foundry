@@ -183,6 +183,40 @@ test('the guide distinguishes targets from measured lightness and follows keyboa
   assert.equal(await guide.count(), 0)
 })
 
+test('Grayscale previews the grid without changing selection, readings or exports', async (t) => {
+  const page = await open(t)
+  const toggle = page.getByRole('switch', { name: 'Grayscale', exact: true })
+  const colors = () =>
+    page
+      .locator('[data-weight]')
+      .evaluateAll((cells) =>
+        cells.map((cell) => getComputedStyle(cell).backgroundColor),
+      )
+  assert.equal(await toggle.isChecked(), false)
+  await button(page, 'Inspect highlight').click()
+  const original = await colors()
+  const summary = await details(page).innerText()
+  const json = await copy(page, 'JSON')
+  await toggle.press('Space')
+  assert.equal(await toggle.isChecked(), true)
+  assert.equal(await details(page).innerText(), summary)
+  assert.match(summary, /#FFC107/)
+  assert.equal(await selected(page).getAttribute('data-weight'), '200')
+  assert.ok(
+    (await colors()).every((color) =>
+      /^color\(srgb-linear (\S+) \1 \1\)$/.test(color),
+    ),
+  )
+  assert.equal(await copy(page, 'JSON'), json)
+  await button(page, 'Copy hex').click()
+  assert.equal(
+    (await page.evaluate(() => window.copied)).toUpperCase(),
+    '#FFC107',
+  )
+  await toggle.click()
+  assert.deepEqual(await colors(), original)
+})
+
 test('phone inspection, keyboard selection and copies preserve the correct color', async (t) => {
   const page = await open(t, true)
   await picker(page).tap()

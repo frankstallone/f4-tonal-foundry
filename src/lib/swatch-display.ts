@@ -1,3 +1,4 @@
+import Color from 'colorjs.io'
 import type { Swatch } from '@/src/engine'
 
 export const contrastOptions = [
@@ -24,6 +25,19 @@ export type SwatchDisplayMetrics = Pick<
 >
 
 type Foreground = '#ffffff' | '#000000'
+
+export function swatchBackground(swatch: Swatch, grayscale: boolean) {
+  const { destination } = swatch.value
+  if (!grayscale) return destination
+
+  // Invert the measured D65 L* to luminance Y. Equal linear sRGB channels
+  // at Y give a neutral with the same lightness, including near black.
+  const lightness = swatch.lab_d65_l
+  const y =
+    lightness > 8 ? ((lightness + 16) / 116) ** 3 : lightness * (3 / 29) ** 3
+  const alpha = destination.includes('/') ? new Color(destination).alpha : 1
+  return `color(srgb-linear ${y} ${y} ${y} / ${alpha})`
+}
 
 export const isContrastMetric = (value: unknown): value is ContrastMetric =>
   contrastOptions.some((option) => option === value)
