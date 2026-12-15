@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { ArrowUpRight, ChevronUp, Copy, TriangleAlert } from 'lucide-react'
+import { ChevronUp, Copy, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { SwatchGrid, WeightRuler } from '@/components/swatch-grid'
-import { tonalGroups } from '@/components/tonal-guide'
+import { TonalGuide } from '@/components/tonal-guide'
 import type { usePreviewSettings } from '@/components/use-preview-settings'
-import { targets, weights, type Palette, type Swatch } from '@/src/engine'
+import type { Palette, Swatch } from '@/src/engine'
 import { middleIndex } from '@/src/lib/inspector'
 import {
   resolveSwatchDisplay,
@@ -99,7 +99,7 @@ export function PaletteOverview({
             )
           })}
         </div>
-        <WeightGuide selected={selected.index} />
+        <TonalGuide selected={selected.index} />
       </div>
       <SwatchDetails
         name={scale.semantic}
@@ -108,42 +108,6 @@ export function PaletteOverview({
         preview={preview}
       />
     </main>
-  )
-}
-
-function WeightGuide({ selected }: { selected: number }) {
-  return (
-    <section className={styles.guide} aria-label="Tonal category chart">
-      <a
-        href="https://medium.com/user-experience-design-1/the-universal-color-palette-9826deb94f7"
-        target="_blank"
-        rel="noreferrer"
-        title="The universal color palette by Kevin Muldoon"
-      >
-        L* targets <ArrowUpRight size={15} />
-        <span className={styles.mobileTarget}>
-          Universal weight {weights[selected]} · L* {targets[selected]}
-        </span>
-      </a>
-      <div className={styles.bands}>
-        {targets.map((target, i) => (
-          <small key={i} data-selected={i === selected}>
-            {target}
-          </small>
-        ))}
-        {tonalGroups.map(({ label, start, end }) => (
-          <div
-            key={start}
-            style={{ gridColumn: start + 1 + ' / ' + (end + 2) }}
-          >
-            {label}
-            <span>
-              {weights[start]}–{weights[end]}
-            </span>
-          </div>
-        ))}
-      </div>
-    </section>
   )
 }
 

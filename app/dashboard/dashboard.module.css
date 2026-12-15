@@ -10,9 +10,7 @@
 .details,
 .selection,
 .metrics,
-.copyGroup,
-.guide,
-.guide a {
+.copyGroup {
   display: flex;
   align-items: center;
 }
@@ -224,51 +222,6 @@
 .mobileValue {
   display: none;
 }
-.guide {
-  padding: 0 var(--padding) 19px;
-}
-.guide a {
-  width: var(--names);
-  gap: 4px;
-  font-size: 14px;
-  color: var(--muted-foreground);
-  align-self: start;
-}
-.guide a:hover {
-  text-decoration: underline;
-}
-.bands {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(23, minmax(0, 1fr));
-  gap: 10px var(--gap);
-  text-align: center;
-}
-.bands > div {
-  position: relative;
-  font-size: 14px;
-  padding-top: 10px;
-}
-.bands > div::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 6px;
-  border: 1px solid var(--muted-foreground);
-  border-top: none;
-}
-.mobileTarget,
-.bands span {
-  display: none;
-}
-.bands small {
-  font: 13px var(--mono);
-  color: var(--muted-foreground);
-}
-.bands small[data-selected='true'] {
-  font-weight: 700;
-  color: var(--highlight);
-}
 :global(.dark) .dashboard [data-swatch-grid] button:not([aria-pressed='true']) {
   box-shadow: inset 0 0 0 1px #ffffff1f;
 }
@@ -316,8 +269,7 @@
   .dashboard .copyGroup button[aria-label='Copy hex'] {
     font-size: 14px;
   }
-  .desktopName small,
-  .bands small {
+  .desktopName small {
     font-size: 12px;
   }
 }
@@ -340,9 +292,6 @@
   }
   .selection strong {
     font-size: 15px;
-  }
-  .bands > div {
-    font-size: 13px;
   }
   .suffix {
     display: none;
@@ -410,47 +359,6 @@
   .shared {
     font-size: 13px;
     gap: 3px;
-  }
-  .overview > div {
-    display: grid;
-    grid-template-columns: 100%;
-    grid-template-rows: 1fr auto;
-  }
-  .guide {
-    position: sticky;
-    left: 0;
-    flex: none;
-    padding: 2px 12px 12px;
-    gap: 6px;
-    flex-direction: column;
-  }
-  .mobileTarget {
-    display: inline;
-    margin-left: auto;
-  }
-  .guide a {
-    font-size: 13px;
-    width: 100%;
-  }
-  .bands {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    gap: 3px;
-  }
-  .bands > div {
-    font-size: 12px;
-    padding: 0;
-  }
-  .bands > div:after,
-  .bands small {
-    display: none;
-  }
-  .bands span {
-    display: block;
-    font: 11px var(--mono);
-    color: var(--muted-foreground);
-    margin-top: 4px;
   }
 }
 @media (max-width: 530px) {

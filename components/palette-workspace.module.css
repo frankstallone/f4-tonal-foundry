@@ -7,7 +7,8 @@
   --input: var(--border);
   --popover: var(--background);
   --highlight: var(--prism-primary-600);
-  --row: clamp(58px, calc((100dvh - 172px) / 8), 106px);
+  --summary-height: 0px;
+  --row: clamp(54px, calc((100dvh - 244px - var(--summary-height)) / 8), 106px);
   --cell: clamp(38px, calc(var(--row) * 0.66), 72px);
   --gap: clamp(3px, 0.32vw, 5px);
   --names: clamp(122px, 8.95vw, 165px);
@@ -38,7 +39,17 @@
 .surface[data-analysis='true'] {
   --gap: 0px;
   --names: clamp(112px, 8vw, 144px);
-  --row: clamp(43px, calc((100dvh - 452px) / 8), 75px);
+  /* Leave room for the default eight scales and the guide before scrolling. */
+  --plot-height: clamp(
+    130px,
+    min(22vh, 100dvh - 664px - var(--summary-height)),
+    230px
+  );
+  --row: clamp(
+    43px,
+    calc((100dvh - 318px - var(--plot-height) - var(--summary-height)) / 8),
+    75px
+  );
   --cell: calc(var(--row) - 11px);
 }
 .surface button {
@@ -62,6 +73,8 @@
   border-radius: 7px;
   gap: 8px;
 }
+.guide,
+.guide a,
 .toolbar,
 .brand,
 .tools,
@@ -232,6 +245,55 @@
   font-weight: 700;
   color: var(--highlight);
 }
+.guide {
+  padding: 0 var(--padding) 19px;
+}
+.guide a {
+  width: var(--names);
+  gap: 4px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+  align-self: start;
+}
+.guide a:hover {
+  text-decoration: underline;
+}
+.bands {
+  container-type: inline-size;
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(23, minmax(0, 1fr));
+  gap: 10px var(--gap);
+  text-align: center;
+}
+.bands > div {
+  position: relative;
+  font-size: 14px;
+  padding-top: 10px;
+}
+.bands > div::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  border: 1px solid var(--muted-foreground);
+  border-top: none;
+}
+.mobileTarget,
+.bands span {
+  display: none;
+}
+.bands small {
+  font: 13px var(--mono);
+  color: var(--muted-foreground);
+}
+.bands small[data-selected='true'] {
+  font-weight: 700;
+  color: var(--highlight);
+}
+.surface[data-analysis='true'] .bands > div::after {
+  inset-inline: 2px;
+}
 .row {
   display: grid;
   grid-template-columns: var(--names) minmax(0, 1fr);
@@ -373,7 +435,7 @@
 }
 .plot {
   position: relative;
-  height: clamp(130px, 22vh, 230px);
+  height: var(--plot-height);
   color: var(--highlight);
 }
 .plot svg {
@@ -703,6 +765,7 @@
     --padding: 18px;
     --panel: 302px;
   }
+  .bands small,
   .axis {
     font-size: 12px;
   }
@@ -736,8 +799,18 @@
   .name input {
     max-width: 19vw;
   }
+  .bands > div {
+    font-size: 13px;
+  }
   .axis {
     font-size: 11px;
+  }
+}
+@container (max-width: 760px) {
+  .bands small {
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: -0.035em;
   }
 }
 @media (max-height: 830px) {
@@ -814,7 +887,7 @@
   }
   .surface {
     --panel: 0px;
-    --row: clamp(54px, calc((100dvh - 242px) / 8), 100px);
+    --summary-height: 70px;
   }
   .toolbar {
     padding: 0 12px;
@@ -880,7 +953,7 @@
     white-space: nowrap;
   }
   .surface[data-analysis='true'] .plot {
-    height: 145px;
+    height: 132px;
   }
   .surface[data-analysis='true'] .axis {
     height: 34px;
@@ -902,8 +975,8 @@
     padding-right: 18px;
   }
   .surface[data-analysis='true'] {
-    --row: 46px;
-    --cell: 37px;
+    --row: 42px;
+    --cell: 33px;
   }
   .surface[data-analysis='false'] .matrix {
     --names: 84px;
@@ -1036,11 +1109,46 @@
   .cells button svg {
     max-height: 15px;
   }
-  .scroll {
-    scroll-padding-left: 40px;
+  .guide {
+    position: sticky;
+    left: 0;
+    padding: 2px 12px 12px;
+    gap: 6px;
+    flex-direction: column;
   }
-  .surface[data-analysis='true'] .scroll {
-    scroll-padding-left: var(--names);
+  .mobileTarget {
+    display: inline;
+    margin-left: auto;
+  }
+  .guide a {
+    font-size: 13px;
+    width: 100%;
+  }
+  .bands {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    gap: 3px;
+  }
+  .bands > div {
+    font-size: 12px;
+    padding: 0;
+  }
+  .bands > div:after,
+  .bands small {
+    display: none;
+  }
+  .bands span {
+    display: block;
+    font: 11px var(--mono);
+    color: var(--muted-foreground);
+    margin-top: 4px;
+  }
+  .surface:where([data-analysis='false']) .scroll {
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: 1fr auto;
+    scroll-padding-left: 40px;
   }
 }
 @media (max-width: 510px) {
