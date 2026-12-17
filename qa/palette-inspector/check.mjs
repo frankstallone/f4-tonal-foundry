@@ -33,7 +33,7 @@ async function open(t, phone = false) {
     assert.deepEqual(errors, [])
   })
   await page.goto(editor)
-  await page.locator('[data-weight]').nth(183).waitFor()
+  await page.locator('[data-weight]').nth(199).waitFor()
   return page
 }
 
@@ -79,20 +79,20 @@ async function checkLayout(page, width, height, vertical = false) {
     }, vertical)
   assert.equal(overflow, false)
   assert.ok(guideBelow, 'Guide must follow all scales at ' + width)
-  if (!vertical) assert.equal(targets.length, 23)
-  assert.equal(ruler.length, 23)
-  assert.equal(cells.length, 184)
+  if (!vertical) assert.equal(targets.length, 25)
+  assert.equal(ruler.length, 25)
+  assert.equal(cells.length, 200)
   assert.ok(ruler[0] > 0 && ruler.at(-1) < (vertical ? height : width))
   assert.ok(ruler.every((v, i) => i === 0 || v > ruler[i - 1]))
-  if (points.length) assert.equal(points.length, 23)
+  if (points.length) assert.equal(points.length, 25)
   for (const [i, c] of [...cells, ...points, ...targets].entries())
     assert.ok(
-      Math.abs(c - ruler[i % 23]) < 1,
+      Math.abs(c - ruler[i % ruler.length]) < 1,
       'Misaligned swatch, target or point at ' + width + 'px',
     )
 }
 
-test('Prism matches the dashboard, including all 184 colors and the Primary 550 measurements', async (t) => {
+test('Prism matches the dashboard, including all 200 colors and the Primary 550 measurements', async (t) => {
   const page = await open(t)
   const colors = await page
     .locator('button[data-weight]')
@@ -141,7 +141,7 @@ test('Prism matches the dashboard, including all 184 colors and the Primary 550 
   )
   await page.goto(origin + '/dashboard')
   const dashboard = page.locator('#main [data-swatch-grid] > button')
-  await dashboard.nth(183).waitFor()
+  await dashboard.nth(199).waitFor()
   assert.deepEqual(
     colors,
     await dashboard.evaluateAll((cells) =>
@@ -312,7 +312,7 @@ test('preview controls and all export actions work with edited palette data', as
   const json = JSON.parse(await copy('Copy JSON'))
   assert.equal(json.name, 'Ocean')
   assert.equal(json.scales.length, 8)
-  assert.equal(json.scales[0].swatches.length, 23)
+  assert.equal(json.scales[0].swatches.length, 25)
   assert.equal(await button(page, 'Copy agent prompt').count(), 0)
   const prompt = await copy('Copy agent prompt')
   await page.getByText('Agent prompt copied.').waitFor()

@@ -1,0 +1,255 @@
+.demo {
+  min-height: 100dvh;
+  padding: 0 clamp(16px, 4vw, 72px) 48px;
+  background: #161719;
+  color: #f4f5f7;
+  color-scheme: dark;
+  font:
+    14px/1.45 'Helvetica Neue',
+    Arial,
+    sans-serif;
+  --input: #424448;
+  --border: #383a3f;
+  --muted: #2c2d31;
+  --highlight: #85c6ff;
+}
+.demo > * {
+  max-width: 1440px;
+  margin-inline: auto;
+}
+.header,
+.toolbar,
+.segment,
+.mobile {
+  display: flex;
+  align-items: center;
+}
+.header {
+  gap: 16px;
+  min-height: 72px;
+  border-bottom: 1px solid var(--border);
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.toolbar {
+  gap: 20px;
+  padding-block: 28px;
+  flex-wrap: wrap;
+}
+.toolbar > label {
+  margin-left: auto;
+}
+.segment,
+.mobile {
+  padding: 4px;
+  gap: 2px;
+  background: #0e0f10;
+  border-radius: 10px;
+  color: #b9bec6;
+}
+.demo button[aria-pressed='true'] {
+  background: #34363a;
+  color: white;
+}
+.mobile {
+  display: none;
+}
+.comparison {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.comparison h2 {
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  margin-bottom: 12px;
+}
+.scene {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  height: clamp(470px, calc(100dvh - 345px), 670px);
+  overflow: hidden;
+  border-radius: 14px;
+}
+.project {
+  padding: 6cqw;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.scene .card {
+  margin: auto;
+  width: min(100%, 460px);
+  padding: clamp(16px, 5cqw, 32px);
+  gap: 24px;
+  box-shadow: none;
+  color: inherit;
+}
+.details {
+  padding-top: 20px;
+  border-top: 1px solid #ffffff1f;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+.details dt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #b9bec6;
+}
+.details svg {
+  width: 16px;
+  height: 16px;
+}
+.scene button[data-focus='Project'],
+.scene button[data-focus='Alert dialog'],
+.sheet input,
+.sheet textarea {
+  background: transparent;
+  border-color: #ffffff38;
+  color: inherit;
+}
+.scene button[data-focus]:hover {
+  background: #ffffff12;
+}
+/* Keep every generated fill intact while receding the inactive content. */
+.project[inert] > :first-child,
+.project[inert] .card > *,
+.sheet[inert] > * {
+  opacity: 0.45;
+}
+.sheet {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(350px, max(62%, 250px), 92%);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: clamp(16px, 4cqw, 26px);
+}
+.sheet label {
+  display: grid;
+  gap: 7px;
+}
+.sheet textarea {
+  height: 96px;
+  resize: none;
+}
+.sheet button:last-child {
+  margin-top: -12px;
+}
+.alert {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(92%, 365px);
+  padding: clamp(16px, 4cqw, 24px);
+  border-radius: 12px;
+}
+.demo[data-borders='true'] :is(.card, .sheet, .alert) {
+  box-shadow: inset 0 0 0 1px #ffffff29;
+}
+.legend {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding-block: 18px;
+  gap: 8px;
+}
+.legend dt {
+  color: #c0c3cb;
+  font-size: 13px;
+}
+.legend dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font:
+    15px ui-monospace,
+    monospace;
+}
+.legend span {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  outline: 1px solid #ffffff21;
+}
+.legend [data-active='false'] :is(dt, dd) {
+  color: #969ba6;
+}
+@media (max-width: 959px) {
+  .comparison {
+    display: block;
+  }
+  .comparison h2,
+  .comparison > [data-visible='false'] {
+    display: none;
+  }
+  .mobile {
+    display: flex;
+    margin-bottom: 12px;
+  }
+  .mobile button,
+  .segment button {
+    flex: 1;
+  }
+  .toolbar {
+    padding-block: 16px;
+    gap: 14px;
+  }
+  .toolbar > div:first-child {
+    flex: 1;
+  }
+  .segment {
+    order: 1;
+    width: 100%;
+  }
+  .scene {
+    height: clamp(440px, calc(100dvh - 340px), 620px);
+  }
+}
+@media (max-width: 520px) {
+  .header {
+    min-height: 54px;
+    gap: 10px;
+    font-size: 16px;
+  }
+  .toolbar > div:first-child {
+    gap: 8px;
+  }
+  .toolbar [data-slot='select-trigger'] {
+    width: 126px;
+  }
+  .segment button {
+    padding-inline: 6px;
+  }
+  .segment svg {
+    display: none;
+  }
+  .legend dd {
+    font-size: 14px;
+  }
+}
+@media (max-width: 385px) {
+  .toolbar > div:first-child > span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
+@container (max-width: 305px) {
+  .details svg,
+  .card button svg {
+    display: none;
+  }
+  .details {
+    gap: 12px 4px;
+  }
+  .alert > div {
+    flex-wrap: wrap;
+  }
+}

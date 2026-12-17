@@ -68,7 +68,9 @@
   --prism-neutral-800: oklch(31% 0 0);
   --prism-neutral-850: oklch(26.75% 0 0);
   --prism-neutral-900: oklch(22.5% 0 0);
+  --prism-neutral-925: oklch(20.25% 0 0);
   --prism-neutral-950: oklch(17.75% 0 0);
+  --prism-neutral-975: oklch(14% 0 0);
   --prism-neutral-999: oklch(0% 0 0);
   --prism-primary-000: oklch(100% 0 none);
   --prism-primary-025: oklch(97.847% 0.00736 244.63);
@@ -91,7 +93,9 @@
   --prism-primary-800: oklch(30.888% 0.09386 244.63);
   --prism-primary-850: oklch(26.667% 0.08103 244.63);
   --prism-primary-900: oklch(22.446% 0.06821 244.63);
+  --prism-primary-925: oklch(20.144% 0.06121 244.63);
   --prism-primary-950: oklch(17.65% 0.05363 244.63);
+  --prism-primary-975: oklch(14.005% 0.04256 244.63);
   --prism-primary-999: oklch(0% 0 none);
   --prism-secondary-000: oklch(100% 0 none);
   --prism-secondary-025: oklch(98.017% 0.00232 80.105);
@@ -114,7 +118,9 @@
   --prism-secondary-800: oklch(31.244% 0.03225 78.022);
   --prism-secondary-850: oklch(26.781% 0.02764 78.022);
   --prism-secondary-900: oklch(22.317% 0.02304 78.022);
+  --prism-secondary-925: oklch(20.404% 0.02106 78.022);
   --prism-secondary-950: oklch(17.854% 0.01843 78.022);
+  --prism-secondary-975: oklch(14.028% 0.01448 78.022);
   --prism-secondary-999: oklch(0% 0 none);
   --prism-negative-000: oklch(100% 0 none);
   --prism-negative-025: oklch(97.954% 0.01043 29.234);
@@ -137,7 +143,9 @@
   --prism-negative-800: oklch(32.713% 0.13424 29.234);
   --prism-negative-850: oklch(28.096% 0.11529 29.234);
   --prism-negative-900: oklch(23.611% 0.09689 29.234);
+  --prism-negative-925: oklch(21.369% 0.08769 29.234);
   --prism-negative-950: oklch(18.599% 0.07632 29.234);
+  --prism-negative-975: oklch(14.774% 0.06062 29.234);
   --prism-negative-999: oklch(0% 0 none);
   --prism-positive-000: oklch(100% 0 none);
   --prism-positive-025: oklch(97.725% 0.00799 142.5);
@@ -160,7 +168,9 @@
   --prism-positive-800: oklch(30.133% 0.10254 142.5);
   --prism-positive-850: oklch(25.874% 0.08804 142.5);
   --prism-positive-900: oklch(21.772% 0.07408 142.5);
+  --prism-positive-925: oklch(19.563% 0.06657 142.5);
   --prism-positive-950: oklch(17.197% 0.05852 142.5);
+  --prism-positive-975: oklch(13.568% 0.04617 142.5);
   --prism-positive-999: oklch(0% 0 none);
   --prism-highlight-000: oklch(100% 0 none);
   --prism-highlight-025: oklch(97.858% 0.02366 84.934);
@@ -183,7 +193,9 @@
   --prism-highlight-800: oklch(31.252% 0.06374 84.934);
   --prism-highlight-850: oklch(26.762% 0.05458 84.934);
   --prism-highlight-900: oklch(22.451% 0.04579 84.934);
+  --prism-highlight-925: oklch(20.296% 0.04139 84.934);
   --prism-highlight-950: oklch(17.781% 0.03626 84.934);
+  --prism-highlight-975: oklch(14.01% 0.02857 84.934);
   --prism-highlight-999: oklch(0% 0 none);
   --prism-info-000: oklch(100% 0 none);
   --prism-info-025: oklch(97.797% 0.01063 260.43);
@@ -206,7 +218,9 @@
   --prism-info-800: oklch(31.79% 0.14228 261.72);
   --prism-info-850: oklch(27.43% 0.12276 261.72);
   --prism-info-900: oklch(23.069% 0.10325 261.72);
+  --prism-info-925: oklch(20.818% 0.09318 261.72);
   --prism-info-950: oklch(18.146% 0.08121 261.72);
+  --prism-info-975: oklch(14.348% 0.06422 261.72);
   --prism-info-999: oklch(0% 0 none);
   --prism-system-000: oklch(100% 0 none);
   --prism-system-025: oklch(97.873% 0.00871 258.04);
@@ -229,7 +243,9 @@
   --prism-system-800: oklch(31.4% 0.113 258.04);
   --prism-system-850: oklch(27.103% 0.09754 258.04);
   --prism-system-900: oklch(22.641% 0.08148 258.04);
+  --prism-system-925: oklch(20.493% 0.07375 258.04);
   --prism-system-950: oklch(17.848% 0.06423 258.04);
+  --prism-system-975: oklch(14.213% 0.05115 258.04);
   --prism-system-999: oklch(0% 0 none);
   --background: var(--prism-neutral-075);
   --foreground: var(--prism-neutral-950);

@@ -24,7 +24,7 @@ Use these assignments as starting points for Mise en Mode consumers. The [palett
 | `border.default`           | 150          | 850         |
 | `border.subtle`            | 100          | 800         |
 
-- Surfaces use Highlights in light mode. In dark mode, page and overlay use Shadows. Chrome, content, raised surfaces, and control backgrounds use 3/4 Tones.
+- Surfaces use Highlights in light mode. In dark mode, page, overlay, chrome, and raised surfaces use Shadows. Content uses 3/4 Tones. Control backgrounds span both categories.
 - Light borders and dividers use 1/4 Tones. Dark borders and dividers use 3/4 Tones. Focus rings use Mid Tones in both modes.
 - Action fills use Mid Tones except for the primary pressed state. Its move from 600 to 650 carries it into 3/4 Tones. Try a Highlight foreground on a dark fill and verify the pair.
-- Light primary and secondary text use 3/4 Tones. Muted text uses a Mid Tone. In dark mode, primary text uses a Highlight, secondary text uses a 1/4 Tone, and muted text spans the 1/4 Tone and Mid Tone boundary.
+- In light mode, primary text uses a Shadow and secondary text uses a 3/4 Tone. Muted text uses a Mid Tone. In dark mode, primary text uses a Highlight, secondary text uses a 1/4 Tone, and muted text spans the 1/4 Tone and Mid Tone boundary.

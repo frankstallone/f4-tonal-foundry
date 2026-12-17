@@ -19,6 +19,18 @@ const paletteSeed = [
 ]
 
 describe('buildPalette', () => {
+  it('targets evenly spaced shadow lightness across Prism scales', () => {
+    const palette = buildPalette(paletteSeed)
+    for (const scale of palette.values) {
+      const shadows = scale.swatches.slice(-5)
+      const expected = [10, 7.5, 5, 2.5, 0]
+      shadows.forEach((swatch, i) => {
+        expect(targets[swatch.index]).toBe(expected[i])
+        expect(Math.abs(swatch.lab_d65_l - expected[i])).toBeLessThan(0.25)
+      })
+    }
+  })
+
   it('preserves seed order, scale IDs, and the requested destination space', () => {
     const expectedOrder = paletteSeed.map(({ index, semantic }) => [
       index,

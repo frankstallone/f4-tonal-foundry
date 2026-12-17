@@ -6,8 +6,8 @@ const tonalGroups = [
   { label: 'Highlights', start: 0, end: 3 },
   { label: '1/4 tones', start: 4, end: 9 },
   { label: 'Mid tones', start: 10, end: 14 },
-  { label: '3/4 tones', start: 15, end: 20 },
-  { label: 'Shadows', start: 21, end: 22 },
+  { label: '3/4 tones', start: 15, end: 19 },
+  { label: 'Shadows', start: 20, end: weights.length - 1 },
 ]
 
 export function TonalGuide({ selected }: { selected?: number }) {

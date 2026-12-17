@@ -5,7 +5,7 @@
 Choose **Export → Copy agent prompt** and paste the prompt into your agent.
 
 The prompt includes the palette name, output space, scales, original keys,
-and all 23 swatches per scale. The editor includes unsaved changes. The
+and all swatches per scale. The editor includes unsaved changes. The
 agent can use the supplied swatches to create CSS custom properties without
 calling the public API.
 
@@ -48,7 +48,7 @@ Content-Type: application/json. No API key or account is needed.
   Never change or remove a color without my approval. Retry once after
   correction. On 429, wait a minute and retry once.
 
-For each scale, return a table of all 23 swatches with weight, hex, and
+For each scale, return a table of all swatches with weight, hex, and
 OKLCH. Keep weights as strings from "000" to "999". Mark anchor and
 supporting swatches using the "key" field. Use the returned values because
 the engine can map wide-gamut colors to sRGB.

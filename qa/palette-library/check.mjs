@@ -70,7 +70,7 @@ async function copy(page, format) {
   return page.evaluate(() => window.copied)
 }
 
-test('the ruler follows all 184 swatches at phone, tablet and desktop widths', async (t) => {
+test('the ruler follows all 200 swatches at phone, tablet and desktop widths', async (t) => {
   const page = await open(t)
   for (const width of [
     320, 360, 390, 430, 768, 820, 1000, 1101, 1280, 1440, 1600,
@@ -126,10 +126,10 @@ test('the ruler follows all 184 swatches at phone, tablet and desktop widths', a
     assert.equal(overflow, false, 'Document overflow at ' + width)
     assert.deepEqual(clipped, [], 'Clipped heading at ' + width)
     assert.ok(guideBelow, 'Guide must follow all scales at ' + width)
-    assert.equal(ruler.length, 23)
-    assert.equal(cells.length, 184)
+    assert.equal(ruler.length, 25)
+    assert.equal(cells.length, 200)
     assert.ok(
-      cells.every((c, i) => Math.abs(c - ruler[i % 23]) < 1),
+      cells.every((c, i) => Math.abs(c - ruler[i % ruler.length]) < 1),
       'Misaligned grid at ' + width,
     )
     if (width >= 390) assert.ok(inside, 'Clipped grid at ' + width)
@@ -150,7 +150,7 @@ test('the guide distinguishes targets from measured lightness and follows keyboa
   ])
     assert.ok(summary.includes(text), text)
   const guide = page.getByRole('region', { name: 'Tonal category chart' })
-  assert.equal(await guide.locator('small').count(), 23)
+  assert.equal(await guide.locator('small').count(), 25)
   assert.equal(await guide.locator('div[style]').count(), 5)
   assert.equal(
     await guide.locator('small[data-selected=true]').innerText(),
@@ -181,6 +181,21 @@ test('the guide distinguishes targets from measured lightness and follows keyboa
     await guide.locator('small[data-selected=true]').innerText(),
     '40',
   )
+  await selected(page).press('End')
+  for (const [weight, target] of [
+    ['975', '2.5'],
+    ['950', '5'],
+    ['925', '7.5'],
+    ['900', '10'],
+  ]) {
+    await selected(page).press('ArrowLeft')
+    assert.equal(await selected(page).getAttribute('data-weight'), weight)
+    assert.equal(await selected(page).getAttribute('data-excluded'), 'false')
+    assert.equal(
+      await guide.locator('small[data-selected=true]').innerText(),
+      target,
+    )
+  }
   await button(page, 'Inspect primary').click()
   await choose(page, 'Contrast', 'APCA')
   await details(page).getByText('APCA on white').waitFor()

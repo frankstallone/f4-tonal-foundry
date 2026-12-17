@@ -42,7 +42,7 @@ const palette = generatePalette({
 ```
 
 The public API accepts the same input as JSON at
-`POST https://tonal.frankstall.one/api/v1/palettes`. Both return 23 swatches
+`POST https://tonal.frankstall.one/api/v1/palettes`. Both return swatches
 per scale and a link to review the result. See the
 [package and API reference](packages/tonal-foundry/README.md) for examples,
 supported colors, limits, and errors.
@@ -51,6 +51,8 @@ supported colors, limits, and errors.
 
 - Create and manage multiple palettes with local persistence.
 - Edit scales with multiple color keys and immediate swatch previews.
+- Choose dark surfaces from 900, 925, 950, 975, and 999. These weights target
+  CIE L* values of 10, 7.5, 5, 2.5, and 0.
 - Switch optimization presets to balance universal weights and accessibility.
 - Compare contrast readouts across WCAG 2.1, APCA, CIE L*, Ok L*, CAM16, and HCT.
 - Visual flags for anchors, key colors, locked endpoints, and out-of-gamut
