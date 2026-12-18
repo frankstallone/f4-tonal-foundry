@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { optimizations } from '@/src/engine'
+import { equinox, optimizations } from '@/src/engine'
 import { contrastOptions, isContrastMetric } from '@/src/lib/swatch-display'
 import { Label } from '@/components/ui/label'
 import type { usePreviewSettings } from './use-preview-settings'
@@ -27,9 +27,7 @@ export function PreviewControls({
         </Label>
         <Select
           value={optimization}
-          onValueChange={(value) =>
-            setOptimization(value ?? optimizations[0]?.name ?? 'Universal')
-          }
+          onValueChange={(value) => setOptimization(value ?? equinox.name)}
         >
           <SelectTrigger
             size="sm"

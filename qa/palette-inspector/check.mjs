@@ -71,7 +71,7 @@ async function checkLayout(page, width, height, vertical = false) {
         targets: vertical
           ? []
           : centers('[aria-label="Tonal category chart"] small'),
-        ruler: centers('span[title^="Universal weight "]'),
+        ruler: centers('span[title^="Equinox weight "]'),
         cells: centers('button[data-weight]'),
         points: centers('section[aria-label="Chroma by weight"] button'),
         overflow: document.documentElement.scrollWidth > innerWidth,
@@ -115,7 +115,7 @@ test('Prism matches the dashboard, including all 200 colors and the Primary 550 
   await checkLayout(page, 1280, 800)
   await checkLayout(page, 1600, 900)
   assert.match(await page.locator('aside').innerText(), /3\.99:1/)
-  const peak = button(page, 'Universal weight 550 · Chroma 0.1609')
+  const peak = button(page, 'Equinox weight 550 · Chroma 0.1609')
   assert.equal(await peak.getAttribute('aria-pressed'), 'true')
   await peak.press('ArrowRight')
   assert.equal(await selected(page).getAttribute('data-weight'), '600')
@@ -218,12 +218,12 @@ test('the phone guide follows selection and stays in view when panning Chroma', 
   )
   await page.keyboard.press('Escape')
   await group(page, 'primary').locator('[data-weight="600"]').tap()
-  const target = guide(page).getByText('Universal weight 600 · L* 40')
+  const target = guide(page).getByText('Equinox weight 600 · L* 40')
   await target.waitFor()
   await button(page, 'Chroma').tap()
   await page.getByRole('region', { name: 'Chroma by weight' }).waitFor()
   await group(page, 'primary').locator('[data-weight="999"]').tap()
-  await guide(page).getByText('Universal weight 999 · L* 0').waitFor()
+  await guide(page).getByText('Equinox weight 999 · L* 0').waitFor()
   const box = await guide(page).boundingBox()
   const summary = await button(page, 'Inspect swatch').boundingBox()
   assert.ok(
@@ -291,9 +291,19 @@ test('preview controls and all export actions work with edited palette data', as
   await page.getByLabel('Key color 1', { exact: true }).fill('#2563eb')
   await choose(page, 'Contrast', 'APCA')
   await page.getByText('APCA on black').waitFor()
+  assert.equal(
+    await page.getByRole('combobox', { name: 'Optimization' }).innerText(),
+    'Equinox',
+  )
+  await choose(page, 'Optimization', 'Universal')
+  assert.equal(
+    await group(page, 'primary').locator('[data-excluded=false]').count(),
+    22,
+  )
+  await page.getByText('Universal weight', { exact: true }).waitFor()
   await choose(page, 'Optimization', 'Genome')
   assert.equal(
-    await page.locator('[title="Universal weight 550"]').innerText(),
+    await page.locator('[title="Equinox weight 550"]').innerText(),
     '400',
   )
   await page.getByText('Genome weight', { exact: true }).waitFor()

@@ -108,7 +108,7 @@ test('the ruler follows all 200 swatches at phone, tablet and desktop widths', a
             )
             .map((el) => el.textContent),
           ruler: Array.from(
-            document.querySelectorAll('span[title^="Universal weight "]'),
+            document.querySelectorAll('span[title^="Equinox weight "]'),
             center,
           ),
           cells: swatches.map(center),
@@ -162,16 +162,14 @@ test('the guide distinguishes targets from measured lightness and follows keyboa
   )
   const [label, first] = await Promise.all([
     page.getByText('Weight', { exact: true }).boundingBox(),
-    page.locator('[title="Universal weight 000"]').boundingBox(),
+    page.locator('[title="Equinox weight 000"]').boundingBox(),
   ])
   assert.ok(
     Math.abs(label.y + label.height / 2 - first.y - first.height / 2) < 1,
     'Weight label must share the ruler baseline',
   )
   const offsets = await guide.locator('small').evaluateAll((nodes) => {
-    const weights = document.querySelectorAll(
-      'span[title^="Universal weight "]',
-    )
+    const weights = document.querySelectorAll('span[title^="Equinox weight "]')
     return nodes.map((el, i) =>
       Math.abs(
         el.getBoundingClientRect().x - weights[i].getBoundingClientRect().x,
@@ -205,11 +203,61 @@ test('the guide distinguishes targets from measured lightness and follows keyboa
   await details(page).getByText('APCA on white').waitFor()
   await choose(page, 'Optimization', 'Genome')
   assert.equal(
-    await page.locator('span[title="Universal weight 550"]').innerText(),
+    await page.locator('span[title="Equinox weight 550"]').innerText(),
     '400',
   )
   await details(page).getByText('Genome weight', { exact: true }).waitFor()
   assert.ok(await guide.isVisible())
+})
+
+test('Universal marks three gaps and switching back to Equinox restores the full scale', async (t) => {
+  const page = await open(t)
+  const preset = page.getByRole('combobox', { name: 'Optimization' })
+  const ranges = page.locator(
+    '[aria-label="Tonal category chart"] div[style] span',
+  )
+  const excluded = page.locator('[data-weight][data-excluded=true]')
+  assert.equal(await preset.innerText(), 'Equinox')
+  assert.equal(await excluded.count(), 0)
+  await page.getByRole('button', { name: /^neutral 925 / }).click()
+  await choose(page, 'Optimization', 'Universal')
+  assert.deepEqual(
+    await excluded.evaluateAll((cells) =>
+      cells.map((cell) => cell.dataset.weight),
+    ),
+    Array(8).fill(['075', '925', '975']).flat(),
+  )
+  for (const weight of ['075', '925', '975']) {
+    assert.equal(
+      await page
+        .locator('span[title="Equinox weight ' + weight + '"]')
+        .innerText(),
+      '–',
+    )
+  }
+  assert.deepEqual(await ranges.allTextContents(), [
+    '000–050',
+    '100–350',
+    '400–600',
+    '650–900',
+    '950–999',
+  ])
+  await details(page).getByText('Universal weight', { exact: true }).waitFor()
+  await details(page).getByText('Excluded', { exact: true }).waitFor()
+  await choose(page, 'Optimization', 'Equinox')
+  assert.equal(await selected(page).getAttribute('data-weight'), '925')
+  assert.equal(await excluded.count(), 0)
+  assert.equal(
+    await page.locator('span[title="Equinox weight 925"]').innerText(),
+    '925',
+  )
+  assert.deepEqual(await ranges.allTextContents(), [
+    '000–075',
+    '100–350',
+    '400–600',
+    '650–900',
+    '925–999',
+  ])
 })
 
 test('Grayscale previews the grid without changing selection, readings or exports', async (t) => {
@@ -268,7 +316,7 @@ test('phone inspection, keyboard selection and copies preserve the correct color
   await button(page, 'Close swatch details').tap()
   await selected(page).press('ArrowDown')
   assert.equal(await selected(page).getAttribute('data-weight'), '600')
-  await page.getByText('Universal weight 600 · L* 40').waitFor()
+  await page.getByText('Equinox weight 600 · L* 40').waitFor()
 })
 
 test('all export formats, search, switching and editing a shared copy use the current record', async (t) => {

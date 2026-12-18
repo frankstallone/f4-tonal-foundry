@@ -121,7 +121,7 @@ export function PaletteGrid({
           />
         ))}
       </div>
-      <TonalGuide selected={selected?.index} />
+      <TonalGuide preview={preview} selected={selected?.index} />
       <AlertDialog
         open={deleting !== null}
         onOpenChange={(open) => {
@@ -370,7 +370,7 @@ function ChromaChart({
           </svg>
           {values.map((c, i) => {
             const label =
-              'Universal weight ' + weights[i] + ' · Chroma ' + c.toFixed(4)
+              'Equinox weight ' + weights[i] + ' · Chroma ' + c.toFixed(4)
             return (
               <button
                 key={weights[i]}

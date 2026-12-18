@@ -99,7 +99,7 @@ export function PaletteOverview({
             )
           })}
         </div>
-        <TonalGuide selected={selected.index} />
+        <TonalGuide preview={preview} selected={selected.index} />
       </div>
       <SwatchDetails
         name={scale.semantic}
@@ -160,7 +160,7 @@ function SwatchDetails({
         </div>
       </div>
       <dl className={styles.metrics}>
-        {optimization !== 'Universal' && (
+        {!preview.isEquinox && (
           <div>
             <dt>{optimization} weight</dt>
             <dd>

@@ -11,12 +11,23 @@ export interface Optimization {
   values: OptimizationValue[]
 }
 
-const universal: Optimization = Object.freeze({
-  name: 'Universal',
+export const equinox: Optimization = Object.freeze({
+  name: 'Equinox',
   values: weights.map((weight, index) => ({
     target: targets[index],
     universalWeight: Number(weight),
     weight,
+  })),
+})
+
+// Kevin Muldoon's published scale predates Prism's 075 and Equinox's 925/975.
+const universal: Optimization = Object.freeze({
+  name: 'Universal',
+  values: equinox.values.map((value) => ({
+    ...value,
+    weight: [75, 925, 975].includes(value.universalWeight)
+      ? undefined
+      : value.weight,
   })),
 })
 
@@ -300,6 +311,7 @@ const colorBox: Optimization = Object.freeze({
 })
 
 export const optimizations: Optimization[] = [
+  equinox,
   universal,
   genome,
   materialDesign,
