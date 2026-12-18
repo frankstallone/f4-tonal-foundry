@@ -1,14 +1,7 @@
 import { ArrowUpRight } from 'lucide-react'
 import { targets, weights } from '@/src/engine/constants'
+import { tonalCategories } from '@/src/lib/tonal-categories'
 import styles from './palette-workspace.module.css'
-
-const tonalGroups = [
-  { label: 'Highlights', start: 0, end: 3 },
-  { label: '1/4 tones', start: 4, end: 9 },
-  { label: 'Mid tones', start: 10, end: 14 },
-  { label: '3/4 tones', start: 15, end: 19 },
-  { label: 'Shadows', start: 20, end: weights.length - 1 },
-]
 
 export function TonalGuide({ selected }: { selected?: number }) {
   return (
@@ -32,14 +25,16 @@ export function TonalGuide({ selected }: { selected?: number }) {
             {target}
           </small>
         ))}
-        {tonalGroups.map(({ label, start, end }) => (
+        {tonalCategories.map(({ label, start, end }) => (
           <div
             key={start}
-            style={{ gridColumn: start + 1 + ' / ' + (end + 2) }}
+            style={{
+              gridColumn: `${weights.indexOf(start) + 1} / ${weights.indexOf(end) + 2}`,
+            }}
           >
             {label}
             <span>
-              {weights[start]}–{weights[end]}
+              {start}–{end}
             </span>
           </div>
         ))}

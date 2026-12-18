@@ -35,11 +35,11 @@ Lower weights are lighter, higher weights are darker, `500` is the middle densit
 Highlights: 000-075
 1/4 Tones: 100-350
 Mid Tones: 400-600
-3/4 Tones: 650-850
-Shadows: 900-999
+3/4 Tones: 650-900
+Shadows: 925-999
 ```
 
-Use categories as density bands for choosing and discussing swatches. They are not semantic token names.
+Highlights and Shadows mirror each other around `500`. The `100` and `900` weights belong to the quarter-tone bands. A dark surface can still use `900`. Consumer apps choose which weights to use for each role.
 
 ## Color And Contrast
 

@@ -50,9 +50,10 @@ supported colors, limits, and errors.
 ## Highlights
 
 - Create and manage multiple palettes with local persistence.
-- Edit scales with multiple color keys and immediate swatch previews.
+- Edit scales with multiple color keys and preview all 25 swatches as you type.
 - Choose dark surfaces from 900, 925, 950, 975, and 999. These weights target
-  CIE L* values of 10, 7.5, 5, 2.5, and 0.
+  CIE L* values of 10, 7.5, 5, 2.5, and 0. The 3/4 tones end at 900.
+  Shadows span 925–999, mirroring Highlights at 000–075.
 - Switch optimization presets to balance universal weights and accessibility.
 - Compare contrast readouts across WCAG 2.1, APCA, CIE L*, Ok L*, CAM16, and HCT.
 - Visual flags for anchors, key colors, locked endpoints, and out-of-gamut

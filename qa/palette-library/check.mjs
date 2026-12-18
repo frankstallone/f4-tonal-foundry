@@ -152,6 +152,10 @@ test('the guide distinguishes targets from measured lightness and follows keyboa
   const guide = page.getByRole('region', { name: 'Tonal category chart' })
   assert.equal(await guide.locator('small').count(), 25)
   assert.equal(await guide.locator('div[style]').count(), 5)
+  assert.deepEqual(
+    (await guide.locator('div[style] span').allTextContents()).slice(-2),
+    ['650–900', '925–999'],
+  )
   assert.equal(
     await guide.locator('small[data-selected=true]').innerText(),
     '45',
@@ -296,7 +300,12 @@ test('all export formats, search, switching and editing a shared copy use the cu
   assert.equal(await button(page, 'Copy agent prompt').count(), 0)
   const prompt = await copy(page, 'agent prompt')
   await page.getByText('Agent prompt copied.').waitFor()
-  assert.equal(JSON.parse(prompt.split('\n').at(-1)).name, 'Prism proof')
+  const reopened = JSON.parse(prompt.split('\n').at(-1))
+  assert.equal(reopened.name, 'Prism proof')
+  assert.deepEqual(
+    reopened.scales.map(({ name, swatches }) => ({ name, swatches })),
+    json.scales,
+  )
   await picker(page).click()
   for (const name of ['On this device', 'Shared link'])
     await page.getByRole('group', { name, exact: true }).waitFor()

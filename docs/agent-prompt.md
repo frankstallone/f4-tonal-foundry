@@ -5,7 +5,7 @@
 Choose **Export → Copy agent prompt** and paste the prompt into your agent.
 
 The prompt includes the palette name, output space, scales, original keys,
-and all swatches per scale. The editor includes unsaved changes. The
+and all 25 swatches per scale. The editor includes unsaved changes. The
 agent can use the supplied swatches to create CSS custom properties without
 calling the public API.
 
