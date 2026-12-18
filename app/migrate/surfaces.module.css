@@ -226,3 +226,14 @@
     padding: 10px;
   }
 }
+.stages {
+  display: flex;
+  gap: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  padding: 3px;
+}
+.stages button[aria-pressed='true'] {
+  background: var(--background);
+  box-shadow: 0 1px 3px #1112;
+}

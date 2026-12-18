@@ -65,11 +65,11 @@
 .sourceBar .tabs {
   height: 100%;
   padding: 0;
-  gap: clamp(12px, 2vw, 32px);
+  gap: clamp(10px, 4cqw, 24px);
 }
 .tabs button {
   padding-inline: 0;
-  font-size: 16px;
+  font-size: clamp(13px, 3.6cqw, 16px);
   color: var(--muted-foreground);
 }
 .tabs button[data-active] {
@@ -292,10 +292,6 @@
   font-weight: 500;
 }
 @media (max-width: 1100px) {
-  .sourceBar .tabs {
-    gap: 12px;
-  }
-  .tabs button,
   .sourceBar [data-slot='button'] {
     font-size: 14px;
   }
@@ -433,7 +429,68 @@
   .header {
     gap: 5px;
   }
-  .sourceBar [data-slot='button'] svg {
+}
+.source {
+  container-type: inline-size;
+}
+@container (max-width: 480px) {
+  .sourceBar [data-slot='button'] span {
     display: none;
   }
+  .sourceBar [data-slot='button'] svg {
+    display: block;
+  }
+  .sourceBar [data-slot='button'] {
+    padding-inline: 7px;
+  }
+}
+@container (max-width: 365px) {
+  .sourceBar {
+    padding-inline: 10px;
+  }
+  .sourceBar .tabs {
+    gap: 9px;
+  }
+}
+.reference {
+  display: flex;
+  padding: 16px var(--pad);
+  border-top: 1px solid var(--border);
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 500;
+}
+.reference small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  margin-top: 4px;
+  font-size: 13px;
+}
+.cssScale {
+  padding: 18px 0;
+  display: grid;
+  gap: 14px;
+  border-top: 1px solid var(--border);
+}
+.ramp {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(8px, 1vw, 14px);
+}
+.ramp .weight {
+  margin-top: 9px;
+}
+.declarations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  font: 13px/1.5 var(--mono);
+  color: #08663e;
+  overflow-wrap: anywhere;
+}
+:global(.dark) .declarations {
+  color: #91e2ae;
 }

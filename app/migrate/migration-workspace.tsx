@@ -10,8 +10,6 @@ import {
   Copy,
   Download,
   Info,
-  Layers,
-  SquareTerminal,
   Upload,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -35,8 +33,10 @@ import {
   migratePalette,
   type Migration,
 } from '@/src/lib/migrate'
+import { extendCss, type CssExtension } from '@/src/lib/extend-css'
+import { CssComparison, cssExample } from './css-comparison'
 import { Comparison } from './comparison'
-import { Surfaces } from './surfaces'
+import { Surfaces, surfaceScales } from './surfaces'
 import styles from './migration.module.css'
 
 const recoveryPrompt = `Recover this project's current Tonal Foundry palette for the Migrate palette page. Work read-only in this project and its local Git history. Keep everything local. Do not open links, call an API, change files or include secrets.
@@ -51,7 +51,7 @@ Return the first verified source you can find in one copyable block. Put the sou
 {"name":"Harbor","scales":[{"name":"Ocean","anchor":"#2563eb","supporting":["#67e8f9"]}]}
 Preserve all scale names, key order and exact opaque hex, OKLCH or Display P3 values. Use an empty supporting array only when the scale had no supporting keys. Omit the palette name if unknown.
 
-Never assume 500 is the anchor or turn generated swatches into keys. If only CSS or unmarked tokens remain, report the scale names, available weights, file paths and missing key evidence. Stop there without fabricating JSON or a URL.`
+Never assume 500 is the anchor or turn generated swatches into keys. If only CSS or unmarked tokens remain, report the scale names, available weights, file paths and missing key evidence. Return the original weighted declarations from a single theme in a CSS block for Paste CSS. Keep all original names and values. Leave missing endpoints out. Do not fabricate JSON or a URL.`
 
 const example = JSON.stringify(
   {
@@ -66,10 +66,19 @@ const example = JSON.stringify(
   2,
 )
 
-function review(text: string) {
+type Review = {
+  migration?: Migration
+  extension?: CssExtension
+  missingKeys?: boolean
+  error?: string
+}
+
+function review(text: string, css: boolean, useBlack: boolean): Review {
   if (!text.trim()) return {}
   try {
-    return { migration: migratePalette(text) }
+    return css
+      ? { extension: extendCss(text, useBlack) }
+      : { migration: migratePalette(text) }
   } catch (error) {
     return {
       missingKeys: error instanceof MissingSourceKeysError,
@@ -122,7 +131,8 @@ function PaletteHelp({ note }: { note?: string }) {
                 </p>
                 <p className="mt-2">
                   You can also paste the original input JSON or a complete CLI
-                  or API result.
+                  or API result. If you only have weighted CSS variables, use{' '}
+                  <strong>Paste CSS</strong> to extend those scales directly.
                 </p>
               </>
             )}
@@ -133,49 +143,77 @@ function PaletteHelp({ note }: { note?: string }) {
   )
 }
 
-function download({ updated }: Migration) {
-  const file = new Blob([JSON.stringify(updated, null, 2)], {
-    type: 'application/json',
-  })
+function download(text: string, filename: string, mime: string) {
+  const file = new Blob([text], { type: mime })
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
-  link.download =
-    (updated.name.replace(/[^a-z0-9_-]+/gi, '-').toLowerCase() || 'palette') +
-    '-equinox.json'
+  link.download = filename
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
-async function copy(text: string, kind: 'palette' | 'prompt') {
-  const prompt = kind === 'prompt'
+const copyMessages = {
+  prompt: [
+    'Prompt copied. Paste it into your agent in the original project.',
+    'Copy recovery prompt',
+  ],
+  palette: ['Updated palette copied.', 'Copy updated palette JSON'],
+  css: [
+    'Additions copied. Paste them inside the original CSS rule.',
+    'Copy CSS additions',
+  ],
+}
+
+async function copy(text: string, kind: keyof typeof copyMessages) {
+  const [message, fallback] = copyMessages[kind]
   try {
     await navigator.clipboard.writeText(text)
-    toast.success(
-      prompt
-        ? 'Prompt copied. Paste it into your agent in the original project.'
-        : 'Updated palette copied.',
-    )
+    toast.success(message)
   } catch {
-    window.prompt(
-      prompt ? 'Copy recovery prompt' : 'Copy updated palette JSON',
-      text,
-    )
+    window.prompt(fallback, text)
   }
 }
 
 export function MigrationWorkspace() {
   const [tab, setTab] = useState('json')
   const [json, setJson] = useState(example)
+  const [css, setCss] = useState(cssExample)
+  const [useBlack, setUseBlack] = useState(true)
   const [url, setUrl] = useState('')
   const [onlyAdditions, setOnlyAdditions] = useState(false)
   const [preview, setPreview] = useState(false)
   const [reading, setReading] = useState(false)
   const [fileError, setFileError] = useState('')
   const picker = useRef<HTMLInputElement>(null)
-  const text = tab === 'json' ? json : url
-  const result = useMemo(() => review(text), [text])
+  const isCss = tab === 'css'
+  const text = isCss ? css : tab === 'json' ? json : url
+  const result = useMemo(
+    () => review(text, isCss, useBlack),
+    [text, isCss, useBlack],
+  )
   const error = fileError || result.error
   const migration = reading || fileError ? undefined : result.migration
+
+  const extension = reading || fileError ? undefined : result.extension
+  const source = extension ?? migration
+  const surfaces = source ? surfaceScales(source) : []
+  const additions = extension?.declarations.join('\n')
+  const canExport = !!(additions || migration)
+
+  function exportChanges() {
+    if (additions)
+      download(additions + '\n', 'shadow-additions.css', 'text/css')
+    else if (migration) {
+      const name =
+        migration.updated.name.replace(/[^a-z0-9_-]+/gi, '-').toLowerCase() ||
+        'palette'
+      download(
+        JSON.stringify(migration.updated, null, 2),
+        name + '-equinox.json',
+        'application/json',
+      )
+    }
+  }
 
   async function upload(file: File) {
     if (file.size > maxImportSize) {
@@ -184,12 +222,17 @@ export function MigrationWorkspace() {
     }
     setReading(true)
     setFileError('')
-    setTab('json')
-    setJson('')
+    const cssFile =
+      /\.css$/i.test(file.name) ||
+      file.type === 'text/css' ||
+      (isCss && /\.txt$/i.test(file.name))
+    setTab(cssFile ? 'css' : 'json')
+    const setSource = cssFile ? setCss : setJson
+    setSource('')
     try {
-      setJson((await file.text()).replace(/\r\n?/g, '\n'))
+      setSource((await file.text()).replace(/\r\n?/g, '\n'))
     } catch {
-      setFileError('Could not read this file. Paste your palette JSON instead.')
+      setFileError('Could not read this file. Paste the contents instead.')
     } finally {
       setReading(false)
     }
@@ -237,13 +280,19 @@ export function MigrationWorkspace() {
           Cancel
         </Button>
         <Button
-          aria-label="Export palette"
-          title="Download updated palette JSON"
-          disabled={!migration}
-          onClick={() => migration && download(migration)}
+          aria-label={isCss ? 'Export CSS' : 'Export palette'}
+          title={
+            isCss
+              ? 'Download new declarations only'
+              : 'Download updated palette JSON'
+          }
+          disabled={!canExport}
+          onClick={exportChanges}
         >
           <Download />
-          <span className="hidden sm:inline">Export palette</span>
+          <span className="hidden sm:inline">
+            {isCss ? 'Export CSS' : 'Export palette'}
+          </span>
         </Button>
       </header>
 
@@ -253,9 +302,9 @@ export function MigrationWorkspace() {
         data-surfaces={preview}
         tabIndex={-1}
       >
-        {preview && migration ? (
+        {preview && surfaces.length ? (
           <Surfaces
-            migration={migration}
+            scales={surfaces}
             back={
               <Button variant="outline" onClick={() => setPreview(false)}>
                 <ArrowLeft />
@@ -285,12 +334,15 @@ export function MigrationWorkspace() {
                   <TabsTrigger value="url" disabled={reading}>
                     Preview URL
                   </TabsTrigger>
+                  <TabsTrigger value="css" disabled={reading}>
+                    Paste CSS
+                  </TabsTrigger>
                 </TabsList>
                 <input
                   hidden
                   ref={picker}
                   type="file"
-                  accept=".json,.txt,application/json,text/plain"
+                  accept=".json,.txt,.css,application/json,text/plain,text/css"
                   aria-label="Palette file"
                   onChange={(event) => {
                     const file = event.target.files?.[0]
@@ -301,18 +353,31 @@ export function MigrationWorkspace() {
                 <Button
                   variant="outline"
                   disabled={reading}
+                  aria-label="Upload file"
+                  title="Upload JSON or CSS"
                   onClick={() => picker.current?.click()}
                 >
                   <Upload />
-                  Upload file
+                  <span>Upload file</span>
                 </Button>
               </div>
               <TabsContent className="relative min-h-0" value="json">
-                <JsonEditor
+                <SourceEditor
                   text={json}
                   disabled={reading}
                   onEdit={(value) => {
                     setJson(value)
+                    setFileError('')
+                  }}
+                />
+              </TabsContent>
+              <TabsContent className="relative min-h-0" value="css">
+                <SourceEditor
+                  css
+                  text={css}
+                  disabled={reading}
+                  onEdit={(value) => {
+                    setCss(value)
                     setFileError('')
                   }}
                 />
@@ -337,12 +402,36 @@ export function MigrationWorkspace() {
                   The link is decoded in this browser. No request is sent.
                 </p>
               </TabsContent>
+              {isCss && (
+                <label className={styles.reference}>
+                  <Switch
+                    aria-label="Use black when 999 is missing"
+                    checked={useBlack}
+                    onCheckedChange={setUseBlack}
+                  />
+                  <span>
+                    Use black when 999 is missing
+                    <small>
+                      Only to calculate 975. No 999 token will be added.
+                    </small>
+                  </span>
+                </label>
+              )}
               <div
                 role="status"
                 className={styles.sourceStatus}
                 data-dev={process.env.NODE_ENV === 'development'}
               >
-                {migration ? (
+                {extension ? (
+                  <>
+                    <span>
+                      {extension.count} existing weights across{' '}
+                      {extension.scales.length}{' '}
+                      {extension.scales.length === 1 ? 'scale' : 'scales'}
+                    </span>
+                    <PaletteHelp note="New weights use OKLCH interpolation and Equinox lightness targets. They may differ from colors generated with the original keys. Paste the exported additions inside the original CSS rule." />
+                  </>
+                ) : migration ? (
                   <>
                     <span className={styles.valid}>
                       <CircleCheck size={15} />
@@ -366,78 +455,115 @@ export function MigrationWorkspace() {
                   'Your palette stays in this browser.'
                 )}
                 <div className={styles.sourceActions}>
-                  {!reading &&
-                    (tab !== 'json' || json !== example || error) && (
+                  {isCss ? (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="p-0"
+                      disabled={reading}
+                      onClick={() => {
+                        setCss(cssExample)
+                        setFileError('')
+                        setUseBlack(true)
+                      }}
+                    >
+                      Use Prism sample
+                    </Button>
+                  ) : (
+                    <>
+                      {!reading &&
+                        (tab !== 'json' || json !== example || error) && (
+                          <Button
+                            variant="link"
+                            size="sm"
+                            className="p-0"
+                            onClick={() => {
+                              setTab('json')
+                              setJson(example)
+                              setFileError('')
+                            }}
+                          >
+                            Use example
+                          </Button>
+                        )}
                       <Button
-                        variant="link"
+                        variant="outline"
                         size="sm"
-                        className="p-0"
-                        onClick={() => {
-                          setTab('json')
-                          setJson(example)
-                          setFileError('')
-                        }}
+                        title="Ask your agent to find the original palette in your project"
+                        onClick={() => copy(recoveryPrompt, 'prompt')}
                       >
-                        Use example
+                        Copy recovery prompt
                       </Button>
-                    )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    title="Ask your agent to find the original palette in your project"
-                    onClick={() => copy(recoveryPrompt, 'prompt')}
-                  >
-                    <SquareTerminal />
-                    Copy recovery prompt
-                  </Button>
+                    </>
+                  )}
                 </div>
               </div>
             </Tabs>
 
             <section className={styles.review} aria-label="Palette comparison">
               <div className={styles.reviewBar}>
-                <h2>Review changes</h2>
+                <h2>{isCss ? 'Review additions' : 'Review changes'}</h2>
                 <Button
                   variant="outline"
-                  disabled={!migration}
+                  disabled={!surfaces.length}
+                  title={
+                    isCss
+                      ? 'Requires 800, 850, 900, 925, 950 and 975 on a scale'
+                      : undefined
+                  }
                   onClick={() => setPreview(true)}
                 >
-                  <Layers />
                   Preview surfaces
                 </Button>
                 <label className="flex items-center gap-3 whitespace-nowrap">
                   Only additions
                   <Switch
                     checked={onlyAdditions}
-                    disabled={!migration}
+                    disabled={!source}
                     onCheckedChange={setOnlyAdditions}
                   />
                 </label>
               </div>
-              {migration ? (
+              {extension ? (
+                <CssComparison
+                  extension={extension}
+                  onlyAdditions={onlyAdditions}
+                />
+              ) : migration ? (
                 <Comparison
                   migration={migration}
                   onlyAdditions={onlyAdditions}
                 />
               ) : (
                 <p className="m-auto max-w-md px-6 text-center text-muted-foreground">
-                  Paste a Tonal Foundry CLI or API result, the original palette
-                  input, or a preview link to compare swatches.
+                  {isCss
+                    ? 'Paste a single rule with weighted CSS variables, such as --primary-900 and --primary-950.'
+                    : 'Paste a Tonal Foundry CLI or API result, the original palette input, or a preview link to compare swatches.'}
                 </p>
               )}
               <div className={styles.reviewStatus}>
+                {extension && (
+                  <span role="status">
+                    {extension.declarations.length} added · 0 changed · 0
+                    removed
+                  </span>
+                )}
                 {migration && <Summary migration={migration} />}
                 <Button
                   variant="outline"
-                  disabled={!migration}
-                  onClick={() =>
-                    migration &&
-                    copy(JSON.stringify(migration.updated, null, 2), 'palette')
-                  }
+                  disabled={!canExport}
+                  onClick={() => {
+                    if (additions) void copy(additions, 'css')
+                    else if (migration)
+                      void copy(
+                        JSON.stringify(migration.updated, null, 2),
+                        'palette',
+                      )
+                  }}
                   className="ml-auto"
                 >
                   <Copy />
-                  Copy JSON
+                  {isCss ? 'Copy additions' : 'Copy JSON'}
                 </Button>
               </div>
             </section>
@@ -471,11 +597,13 @@ function Summary({ migration }: { migration: Migration }) {
 
 // Keep a native text editor for selection, keyboard navigation and undo.
 // Its read-only backdrop uses escaped React text nodes for JSON strings.
-function JsonEditor({
+function SourceEditor({
+  css = false,
   text,
   disabled,
   onEdit,
 }: {
+  css?: boolean
   text: string
   disabled: boolean
   onEdit: (value: string) => void
@@ -484,6 +612,16 @@ function JsonEditor({
   const code = useRef<HTMLPreElement>(null)
   const highlighted = useMemo(() => {
     if (text.length > 100_000) return null
+    if (css)
+      return text.split(/(--[\w-]+\s*:)/g).map((part, i) =>
+        i % 2 ? (
+          <span key={i} className={styles.key}>
+            {part}
+          </span>
+        ) : (
+          part
+        ),
+      )
     return text.split(/("(?:[^"\\\n]|\\.)*"\s*:?)/g).map((part, i) =>
       i % 2 ? (
         <span
@@ -496,7 +634,7 @@ function JsonEditor({
         part
       ),
     )
-  }, [text])
+  }, [text, css])
   return (
     <div className={styles.editor}>
       <pre ref={lines} aria-hidden="true">
@@ -510,18 +648,24 @@ function JsonEditor({
         {highlighted} {/* Keep a trailing empty line in the scroll range. */}
       </pre>
       <textarea
-        aria-label="Palette JSON"
+        aria-label={css ? 'Palette CSS' : 'Palette JSON'}
         disabled={disabled}
         wrap="off"
         spellCheck={false}
         autoCapitalize="off"
         autoComplete="off"
         data-highlighted={!!highlighted}
-        placeholder="Paste palette JSON here"
+        placeholder={
+          css ? 'Paste weighted CSS variables here' : 'Paste palette JSON here'
+        }
         onPaste={(e) => {
           if (
-            text === example &&
-            /^\s*(?:\{|https?:)/i.test(e.clipboardData.getData('text/plain')) &&
+            (css
+              ? text === cssExample
+              : text === example &&
+                /^\s*(?:\{|https?:)/i.test(
+                  e.clipboardData.getData('text/plain'),
+                )) &&
             e.currentTarget.selectionStart === e.currentTarget.selectionEnd
           ) {
             e.currentTarget.select()

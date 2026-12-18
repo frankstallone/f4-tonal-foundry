@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Check, Info, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import type { CssExtension } from '@/src/lib/extend-css'
 import type { Migration } from '@/src/lib/migrate'
 import styles from './surfaces.module.css'
 import shared from './migration.module.css'
@@ -12,31 +13,70 @@ const mappings = [
   { name: 'Suggested', weights: ['975', '950', '925', '900'] },
 ]
 
+// Only offer comparisons with real colors at every mapped weight.
+export function surfaceScales(source: Migration | CssExtension) {
+  return source.scales.flatMap((scale, index) => {
+    const { name } = scale
+    const rows = mappings.map(({ name, weights }, i) => {
+      const swatches = weights.flatMap((weight) => {
+        if ('colors' in scale) {
+          const color =
+            scale.colors.get(weight) ??
+            (i === 1 ? scale.additions.get(weight) : undefined)
+          return color
+            ? [
+                {
+                  weight,
+                  color,
+                  added: scale.additions.has(weight),
+                  title: color,
+                },
+              ]
+            : []
+        }
+        if (!('updated' in source)) return []
+        const original =
+          i === 0 ? source.current[index] : source.updated.scales[index]
+        const swatch = original.swatches.find((s) => s.weight === weight)
+        return swatch
+          ? [
+              {
+                weight,
+                color: swatch.oklch,
+                added: scale.added.includes(weight),
+                title: swatch.hex + ' · ' + swatch.oklch,
+              },
+            ]
+          : []
+      })
+      return { name, swatches }
+    })
+    if (rows.some((row) => row.swatches.length !== layers.length)) return []
+    const chip =
+      'colors' in scale
+        ? (scale.colors.get('500') ?? scale.colors.get('900'))
+        : scale.anchor
+    return [{ name, chip, rows }]
+  })
+}
+
 export function Surfaces({
-  migration,
+  scales,
   back,
 }: {
-  migration: Migration
+  scales: ReturnType<typeof surfaceScales>
   back: ReactNode
 }) {
   const [index, setIndex] = useState(() =>
     Math.max(
       0,
-      migration.scales.findIndex((s) => s.name.toLowerCase() === 'neutral'),
+      scales.findIndex((s) => s.name.toLowerCase() === 'neutral'),
     ),
   )
   const [borders, setBorders] = useState(false)
-  const selected = migration.scales[index]
-  const rows = mappings.map(({ name, weights }, i) => {
-    const scale =
-      i === 0 ? migration.current[index] : migration.updated.scales[index]
-    return {
-      name,
-      swatches: weights.map((weight) =>
-        scale.swatches.find((s) => s.weight === weight)!,
-      ),
-    }
-  })
+  const [stage, setStage] = useState('Dialog')
+  const selected = scales[index]
+  const { rows } = selected
   return (
     <>
       <aside className={styles.sidebar}>
@@ -44,17 +84,14 @@ export function Surfaces({
           Scales
         </h2>
         <div className={styles.options}>
-          {migration.scales.map(({ name, anchor }, i) => (
+          {scales.map(({ name, chip }, i) => (
             <Button
               key={name}
               variant="ghost"
               aria-pressed={i === index}
               onClick={() => setIndex(i)}
             >
-              <span
-                className={shared.chip}
-                style={{ backgroundColor: anchor }}
-              />
+              <span className={shared.chip} style={{ backgroundColor: chip }} />
               <span className="truncate" title={name}>
                 {name}
               </span>
@@ -69,6 +106,23 @@ export function Surfaces({
       >
         <div className={shared.reviewBar}>
           <h2>Dark surfaces</h2>
+          <div
+            className={styles.stages}
+            role="group"
+            aria-label="Preview stage"
+          >
+            {layers.slice(1).map((layer) => (
+              <Button
+                variant="ghost"
+                size="sm"
+                key={layer}
+                aria-pressed={layer === stage}
+                onClick={() => setStage(layer)}
+              >
+                {layer}
+              </Button>
+            ))}
+          </div>
           {back}
           <label className="flex items-center gap-3">
             <Switch checked={borders} onCheckedChange={setBorders} />
@@ -79,7 +133,7 @@ export function Surfaces({
           {rows.map(({ name, swatches }) => (
             <figure key={name}>
               <figcaption>{name}</figcaption>
-              <Scene colors={swatches.map((s) => s.oklch)} />
+              <Scene stage={stage} colors={swatches.map((s) => s.color)} />
             </figure>
           ))}
         </div>
@@ -98,26 +152,25 @@ export function Surfaces({
                 <tr key={layer}>
                   <th scope="row">{layer}</th>
                   {rows.map(({ name, swatches }) => {
-                    const { weight, oklch, hex } = swatches[i]
+                    const { weight, color, title, added } = swatches[i]
                     return (
                       <td key={name}>
                         <span
                           className="inline-flex items-center gap-2 align-middle"
-                          title={hex + ' · ' + oklch}
+                          title={title}
                         >
                           <span
                             className={shared.chip}
-                            style={{ backgroundColor: oklch }}
+                            style={{ backgroundColor: color }}
                           />
                           {weight}
-                          {name === 'Suggested' &&
-                            selected.added.includes(weight) && (
-                              <span
-                                role="img"
-                                aria-label="New swatch"
-                                className="size-1.5 rounded-full bg-primary"
-                              />
-                            )}
+                          {name === 'Suggested' && added && (
+                            <span
+                              role="img"
+                              aria-label="New swatch"
+                              className="size-1.5 rounded-full bg-primary"
+                            />
+                          )}
                         </span>
                       </td>
                     )
@@ -136,7 +189,13 @@ export function Surfaces({
   )
 }
 
-function Scene({ colors: [page, card, sheet, dialog] }: { colors: string[] }) {
+function Scene({
+  stage,
+  colors: [page, card, sheet, dialog],
+}: {
+  stage: string
+  colors: string[]
+}) {
   return (
     <div
       className={styles.scene}
@@ -162,25 +221,29 @@ function Scene({ colors: [page, card, sheet, dialog] }: { colors: string[] }) {
           ))}
         </div>
       </div>
-      <div className={styles.sheet} style={{ backgroundColor: sheet }}>
-        <div>
-          Edit project <X />
-        </div>
-        {['Name', 'Summary', 'Team', 'Access'].map((text) => (
-          <div key={text}>
-            {text}
-            <i />
+      {stage !== 'Card' && (
+        <div className={styles.sheet} style={{ backgroundColor: sheet }}>
+          <div>
+            Edit project <X />
           </div>
-        ))}
-      </div>
-      <div className={styles.dialog} style={{ backgroundColor: dialog }}>
-        <strong>Delete project?</strong>
-        <p>This will permanently remove the project and all its files.</p>
-        <div>
-          <span>Cancel</span>
-          <span>Delete</span>
+          {['Name', 'Summary', 'Team', 'Access'].map((text) => (
+            <div key={text}>
+              {text}
+              <i />
+            </div>
+          ))}
         </div>
-      </div>
+      )}
+      {stage === 'Dialog' && (
+        <div className={styles.dialog} style={{ backgroundColor: dialog }}>
+          <strong>Delete project?</strong>
+          <p>This will permanently remove the project and all its files.</p>
+          <div>
+            <span>Cancel</span>
+            <span>Delete</span>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
