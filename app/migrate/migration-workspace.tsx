@@ -11,6 +11,7 @@ import {
   Download,
   Info,
   Layers,
+  SquareTerminal,
   Upload,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -37,6 +38,20 @@ import {
 import { Comparison } from './comparison'
 import { Surfaces } from './surfaces'
 import styles from './migration.module.css'
+
+const recoveryPrompt = `Recover this project's current Tonal Foundry palette for the Migrate palette page. Work read-only in this project and its local Git history. Keep everything local. Do not open links, call an API, change files or include secrets.
+
+Trace the active theme back to its source. Search stylesheets, token files, comments, docs, generation scripts and past commits for Tonal Foundry, tonal.frankstall.one, ?share=, previewUrl, anchor and supporting. Check which palette matches the current CSS. If several are plausible, ask me which one to use.
+
+Return the first verified source you can find in one copyable block. Put the source path or commit and any differences from today's CSS outside the block.
+
+1. The complete original Tonal Foundry preview URL with its share parameter, unchanged.
+2. The intact original input JSON, CLI/API result with previewUrl or marked keys, or palette JSON from a Tonal Foundry agent prompt.
+3. If the original keys are explicitly documented for every scale, assemble valid JSON following this example. Replace every example value.
+{"name":"Harbor","scales":[{"name":"Ocean","anchor":"#2563eb","supporting":["#67e8f9"]}]}
+Preserve all scale names, key order and exact opaque hex, OKLCH or Display P3 values. Use an empty supporting array only when the scale had no supporting keys. Omit the palette name if unknown.
+
+Never assume 500 is the anchor or turn generated swatches into keys. If only CSS or unmarked tokens remain, report the scale names, available weights, file paths and missing key evidence. Stop there without fabricating JSON or a URL.`
 
 const example = JSON.stringify(
   {
@@ -131,13 +146,20 @@ function download({ updated }: Migration) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
-async function copy({ updated }: Migration) {
-  const json = JSON.stringify(updated, null, 2)
+async function copy(text: string, kind: 'palette' | 'prompt') {
+  const prompt = kind === 'prompt'
   try {
-    await navigator.clipboard.writeText(json)
-    toast.success('Updated palette copied.')
+    await navigator.clipboard.writeText(text)
+    toast.success(
+      prompt
+        ? 'Prompt copied. Paste it into your agent in the original project.'
+        : 'Updated palette copied.',
+    )
   } catch {
-    window.prompt('Copy updated palette JSON', json)
+    window.prompt(
+      prompt ? 'Copy recovery prompt' : 'Copy updated palette JSON',
+      text,
+    )
   }
 }
 
@@ -343,20 +365,32 @@ export function MigrationWorkspace() {
                 ) : (
                   'Your palette stays in this browser.'
                 )}
-                {!reading && (tab !== 'json' || json !== example || error) && (
+                <div className={styles.sourceActions}>
+                  {!reading &&
+                    (tab !== 'json' || json !== example || error) && (
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="p-0"
+                        onClick={() => {
+                          setTab('json')
+                          setJson(example)
+                          setFileError('')
+                        }}
+                      >
+                        Use example
+                      </Button>
+                    )}
                   <Button
-                    variant="link"
+                    variant="outline"
                     size="sm"
-                    className="p-0 ml-auto"
-                    onClick={() => {
-                      setTab('json')
-                      setJson(example)
-                      setFileError('')
-                    }}
+                    title="Ask your agent to find the original palette in your project"
+                    onClick={() => copy(recoveryPrompt, 'prompt')}
                   >
-                    Use example
+                    <SquareTerminal />
+                    Copy recovery prompt
                   </Button>
-                )}
+                </div>
               </div>
             </Tabs>
 
@@ -396,7 +430,10 @@ export function MigrationWorkspace() {
                 <Button
                   variant="outline"
                   disabled={!migration}
-                  onClick={() => migration && copy(migration)}
+                  onClick={() =>
+                    migration &&
+                    copy(JSON.stringify(migration.updated, null, 2), 'palette')
+                  }
                   className="ml-auto"
                 >
                   <Copy />

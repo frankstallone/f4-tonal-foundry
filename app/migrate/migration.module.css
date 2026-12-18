@@ -159,25 +159,23 @@
 .sourceStatus {
   padding-block: 7px;
   font-size: 13px;
-  gap: 10px;
+  gap: 4px 8px;
+  flex-wrap: wrap;
   flex: none;
   max-height: 145px;
   overflow-y: auto;
 }
+.sourceActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-left: auto;
+  gap: 4px 14px;
+}
 @media (min-width: 841px) {
-  .sourceStatus {
-    height: var(--footer);
-    align-items: safe center;
-  }
   /* Keep the dev tools launcher clear of the validation message. */
   .sourceStatus[data-dev='true'] {
     padding-left: 64px;
-  }
-}
-@media (min-width: 841px) and (max-width: 1250px), (max-width: 410px) {
-  .sourceStatus {
-    flex-wrap: wrap;
-    row-gap: 4px;
   }
 }
 .sourceStatus > span:not(.valid) {
