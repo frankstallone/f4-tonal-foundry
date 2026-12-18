@@ -1,0 +1,228 @@
+.sidebar,
+.preview {
+  overflow: auto;
+}
+.sidebar {
+  padding: var(--pad) 16px;
+  background: var(--background);
+  border-right: 1px solid var(--border);
+}
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+}
+.sidebar .options button {
+  justify-content: flex-start;
+  gap: 12px;
+  height: 42px;
+  font-weight: 400;
+}
+.sidebar .options button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--primary) 8%, var(--background));
+  font-weight: 500;
+}
+.scenes,
+.table,
+.preview > p {
+  margin: 0 var(--pad) min(2.25dvh, 22px);
+}
+.scenes {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  --edge: transparent;
+}
+.scenes[data-borders='true'] {
+  --edge: #ffffff40;
+}
+.scenes figure,
+.table {
+  background: var(--background);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  box-shadow: 0 2px 4px #17192808;
+}
+.scenes figure {
+  padding: clamp(10px, 1.2vw, 24px);
+}
+.scenes figcaption {
+  display: inline-block;
+  margin-bottom: 14px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.scene {
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1.71;
+  border-radius: 8px;
+  color: #fafafa;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+.bar,
+.sheet div:first-child,
+.dialog div {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+}
+.bar {
+  height: 9%;
+  border-bottom: 1px solid #ffffff20;
+  padding-inline: 2cqw;
+}
+.bar i,
+.bar span,
+.details i,
+.sheet i {
+  display: block;
+  background: #fff3;
+  border-radius: 10cqw;
+  height: 1.45cqw;
+}
+.bar i {
+  width: 1.45cqw;
+}
+.bar span {
+  width: 8cqw;
+  margin-left: 2cqw;
+}
+.bar span:last-child {
+  margin-left: auto;
+}
+.card,
+.sheet,
+.dialog {
+  position: absolute;
+  border: 1px solid var(--edge);
+  font-size: 1.9cqw;
+}
+.card strong,
+.dialog strong {
+  font-size: 2.25cqw;
+}
+.card {
+  inset: 17% 40% 8% 4.5%;
+  border-radius: 1.5cqw;
+  padding: 2.5cqw;
+}
+.status {
+  width: fit-content;
+  margin-block: 2cqw;
+  background: #17af4c21;
+  color: #57df91;
+  padding: 0.25cqw 1cqw;
+  border-radius: 3cqw;
+  font-size: 1.75cqw;
+}
+.details div {
+  display: flex;
+  align-items: center;
+  gap: 4cqw;
+  font-weight: 500;
+  color: #ffffffa8;
+  padding-block: 1cqw;
+}
+.details i {
+  width: 20cqw;
+}
+.sheet {
+  inset: 9% 0 0 65%;
+  border-width: 0 0 0 1px;
+  color: #ffffffae;
+}
+.sheet div {
+  padding: 1.6cqw 2.3cqw;
+  border-bottom: 1px solid #ffffff1a;
+}
+.sheet svg {
+  margin-left: auto;
+  width: 2.4cqw;
+  height: 2.4cqw;
+}
+.sheet i {
+  width: 65%;
+  margin-block: 1cqw;
+}
+.dialog {
+  top: 50%;
+  left: 50%;
+  width: 41%;
+  transform: translate(-50%, -50%);
+  padding: 2.6cqw;
+  border-radius: 1.45cqw;
+}
+.dialog p {
+  margin: 1cqw 0 2.4cqw;
+  color: #ffffffbd;
+}
+.dialog div {
+  justify-content: flex-end;
+}
+.dialog span {
+  padding: 0.65cqw 1.5cqw;
+  border-radius: 1cqw;
+  border: 1px solid #fff4;
+}
+.dialog span:last-child {
+  background: #dc3535;
+  color: white;
+  border-color: transparent;
+}
+.table table {
+  width: 100%;
+  table-layout: fixed;
+  text-align: left;
+  font-size: 14px;
+}
+.table th,
+.table td {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+}
+.table thead th {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.table tr td:last-child {
+  font-weight: 600;
+}
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+@media (max-width: 840px) {
+  .sidebar {
+    border-bottom: 1px solid var(--border);
+    padding: 10px 12px;
+  }
+  .options {
+    flex-direction: row;
+    overflow: auto;
+    margin-top: 4px;
+  }
+  .options button {
+    max-width: 225px;
+  }
+  .scenes {
+    gap: 12px;
+  }
+}
+@media (max-width: 680px) {
+  .scenes {
+    grid-template-columns: 1fr;
+  }
+  .table th,
+  .table td {
+    padding: 10px;
+  }
+}

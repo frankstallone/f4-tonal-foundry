@@ -1,4 +1,4 @@
-import { targets } from './constants'
+import { targets, type TargetValue } from './constants'
 import type { ColorCoords } from './types'
 
 export const hexToDecimal = (value: string) => {
@@ -47,8 +47,11 @@ export const toCoords = (value: string): ColorCoords => {
     .slice(0, 3) as ColorCoords
 }
 
-export const labD65LightnessToTarget = (lightness: number) => {
-  return targets.reduce((prev, curr) => {
+export const labD65LightnessToTarget = (
+  lightness: number,
+  rampTargets: readonly TargetValue[] = targets,
+) => {
+  return rampTargets.reduce((prev, curr) => {
     return Math.abs(curr - lightness) < Math.abs(prev - lightness) ? curr : prev
   })
 }
