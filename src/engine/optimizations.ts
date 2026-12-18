@@ -1,3 +1,5 @@
+import { targets, weights } from './constants'
+
 export interface OptimizationValue {
   target: number
   universalWeight: number
@@ -9,33 +11,24 @@ export interface Optimization {
   values: OptimizationValue[]
 }
 
+export const equinox: Optimization = Object.freeze({
+  name: 'Equinox',
+  values: weights.map((weight, index) => ({
+    target: targets[index],
+    universalWeight: Number(weight),
+    weight,
+  })),
+})
+
+// Kevin Muldoon's published scale predates Prism's 075 and Equinox's 925/975.
 const universal: Optimization = Object.freeze({
   name: 'Universal',
-  values: [
-    { target: 100, universalWeight: 0, weight: '000' },
-    { target: 97.5, universalWeight: 25, weight: '025' },
-    { target: 95, universalWeight: 50, weight: '050' },
-    { target: 92.5, universalWeight: 75, weight: '075' },
-    { target: 90, universalWeight: 100, weight: '100' },
-    { target: 85, universalWeight: 150, weight: '150' },
-    { target: 80, universalWeight: 200, weight: '200' },
-    { target: 75, universalWeight: 250, weight: '250' },
-    { target: 70, universalWeight: 300, weight: '300' },
-    { target: 65, universalWeight: 350, weight: '350' },
-    { target: 60, universalWeight: 400, weight: '400' },
-    { target: 55, universalWeight: 450, weight: '450' },
-    { target: 50, universalWeight: 500, weight: '500' },
-    { target: 45, universalWeight: 550, weight: '550' },
-    { target: 40, universalWeight: 600, weight: '600' },
-    { target: 35, universalWeight: 650, weight: '650' },
-    { target: 30, universalWeight: 700, weight: '700' },
-    { target: 25, universalWeight: 750, weight: '750' },
-    { target: 20, universalWeight: 800, weight: '800' },
-    { target: 15, universalWeight: 850, weight: '850' },
-    { target: 10, universalWeight: 900, weight: '900' },
-    { target: 5, universalWeight: 950, weight: '950' },
-    { target: 0, universalWeight: 999, weight: '999' },
-  ],
+  values: equinox.values.map((value) => ({
+    ...value,
+    weight: [75, 925, 975].includes(value.universalWeight)
+      ? undefined
+      : value.weight,
+  })),
 })
 
 const genome: Optimization = Object.freeze({
@@ -62,7 +55,9 @@ const genome: Optimization = Object.freeze({
     { target: 20, universalWeight: 800, weight: '700' },
     { target: 15, universalWeight: 850, weight: '800' },
     { target: 10, universalWeight: 900, weight: '900' },
+    { target: 7.5, universalWeight: 925, weight: undefined },
     { target: 5, universalWeight: 950, weight: undefined },
+    { target: 2.5, universalWeight: 975, weight: undefined },
     { target: 0, universalWeight: 999, weight: '950' },
   ],
 })
@@ -91,7 +86,9 @@ const materialDesign: Optimization = Object.freeze({
     { target: 20, universalWeight: 800, weight: '900' },
     { target: 15, universalWeight: 850, weight: undefined },
     { target: 10, universalWeight: 900, weight: undefined },
+    { target: 7.5, universalWeight: 925, weight: undefined },
     { target: 5, universalWeight: 950, weight: undefined },
+    { target: 2.5, universalWeight: 975, weight: undefined },
     { target: 0, universalWeight: 999, weight: undefined },
   ],
 })
@@ -120,7 +117,9 @@ const materialDesign3: Optimization = Object.freeze({
     { target: 20, universalWeight: 800, weight: '20' },
     { target: 15, universalWeight: 850, weight: '15' },
     { target: 10, universalWeight: 900, weight: '10' },
+    { target: 7.5, universalWeight: 925, weight: undefined },
     { target: 5, universalWeight: 950, weight: '5' },
+    { target: 2.5, universalWeight: 975, weight: undefined },
     { target: 0, universalWeight: 999, weight: '0' },
   ],
 })
@@ -149,7 +148,9 @@ const adobeSpectrum: Optimization = Object.freeze({
     { target: 20, universalWeight: 800, weight: undefined },
     { target: 15, universalWeight: 850, weight: '1300' },
     { target: 10, universalWeight: 900, weight: undefined },
+    { target: 7.5, universalWeight: 925, weight: undefined },
     { target: 5, universalWeight: 950, weight: undefined },
+    { target: 2.5, universalWeight: 975, weight: undefined },
     { target: 0, universalWeight: 999, weight: undefined },
   ],
 })
@@ -178,7 +179,9 @@ const ibmCarbon: Optimization = Object.freeze({
     { target: 20, universalWeight: 800, weight: undefined },
     { target: 15, universalWeight: 850, weight: '90' },
     { target: 10, universalWeight: 900, weight: undefined },
+    { target: 7.5, universalWeight: 925, weight: undefined },
     { target: 5, universalWeight: 950, weight: '100' },
+    { target: 2.5, universalWeight: 975, weight: undefined },
     { target: 0, universalWeight: 999, weight: undefined },
   ],
 })
@@ -207,7 +210,9 @@ const saleforceLightning: Optimization = Object.freeze({
     { target: 20, universalWeight: 800, weight: '20' },
     { target: 15, universalWeight: 850, weight: '15' },
     { target: 10, universalWeight: 900, weight: '10' },
+    { target: 7.5, universalWeight: 925, weight: undefined },
     { target: 5, universalWeight: 950, weight: undefined },
+    { target: 2.5, universalWeight: 975, weight: undefined },
     { target: 0, universalWeight: 999, weight: undefined },
   ],
 })
@@ -236,7 +241,9 @@ const antDesign: Optimization = Object.freeze({
     { target: 20, universalWeight: 800, weight: '10' },
     { target: 15, universalWeight: 850, weight: undefined },
     { target: 10, universalWeight: 900, weight: undefined },
+    { target: 7.5, universalWeight: 925, weight: undefined },
     { target: 5, universalWeight: 950, weight: undefined },
+    { target: 2.5, universalWeight: 975, weight: undefined },
     { target: 0, universalWeight: 999, weight: undefined },
   ],
 })
@@ -265,7 +272,9 @@ const accessiblePalette: Optimization = Object.freeze({
     { target: 20, universalWeight: 800, weight: undefined },
     { target: 15, universalWeight: 850, weight: undefined },
     { target: 10, universalWeight: 900, weight: undefined },
+    { target: 7.5, universalWeight: 925, weight: undefined },
     { target: 5, universalWeight: 950, weight: undefined },
+    { target: 2.5, universalWeight: 975, weight: undefined },
     { target: 0, universalWeight: 999, weight: undefined },
   ],
 })
@@ -294,12 +303,15 @@ const colorBox: Optimization = Object.freeze({
     { target: 20, universalWeight: 800, weight: '8' },
     { target: 15, universalWeight: 850, weight: undefined },
     { target: 10, universalWeight: 900, weight: '9' },
+    { target: 7.5, universalWeight: 925, weight: undefined },
     { target: 5, universalWeight: 950, weight: undefined },
+    { target: 2.5, universalWeight: 975, weight: undefined },
     { target: 0, universalWeight: 999, weight: '10' },
   ],
 })
 
 export const optimizations: Optimization[] = [
+  equinox,
   universal,
   genome,
   materialDesign,

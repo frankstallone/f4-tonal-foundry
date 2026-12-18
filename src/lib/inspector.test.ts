@@ -44,7 +44,7 @@ describe('palette inspector', () => {
     for (const key of [0, 1, 2])
       expect(selectedSwatch(ramp, { key })).toBeUndefined()
     expect(selectionAt(ramp, 0)).toEqual({ key: 3 })
-    expect(selectionAt(ramp, 22)).toEqual({ key: 4 })
+    expect(selectionAt(ramp, weights.indexOf('999'))).toEqual({ key: 4 })
     expect(ramp.swatches[0].value.destination).toContain('display-p3')
   })
 

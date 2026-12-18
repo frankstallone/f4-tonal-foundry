@@ -20,11 +20,11 @@ When working in this repo, use the exported constants as source of truth.
 ```text
 Weights:
 000 025 050 075 100 150 200 250 300 350 400 450
-500 550 600 650 700 750 800 850 900 950 999
+500 550 600 650 700 750 800 850 900 925 950 975 999
 
 L* targets:
 100 97.5 95 92.5 90 85 80 75 70 65 60 55
-50 45 40 35 30 25 20 15 10 5 0
+50 45 40 35 30 25 20 15 10 7.5 5 2.5 0
 ```
 
 Lower weights are lighter, higher weights are darker, `500` is the middle density, `250` is the quarter-tone anchor, `750` is the three-quarter-tone anchor, and `000`/`999` are endpoints.
@@ -36,10 +36,10 @@ Highlights: 000-075
 1/4 Tones: 100-350
 Mid Tones: 400-600
 3/4 Tones: 650-900
-Shadows: 950-999
+Shadows: 925-999
 ```
 
-Use categories as density bands for choosing and discussing swatches. They are not semantic token names.
+Highlights and Shadows mirror each other around `500`. The `100` and `900` weights belong to the quarter-tone bands. A dark surface can still use `900`. Consumer apps choose which weights to use for each role.
 
 ## Color And Contrast
 

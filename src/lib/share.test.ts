@@ -1,6 +1,53 @@
 import { describe, expect, it } from 'vitest'
-import { buildScale } from '@/src/engine/scale'
-import { buildDtcgTokens } from './share'
+import { buildPalette, buildScale } from '@/src/engine'
+import { weightContract } from '@/src/engine/__tests__/fixtures/scale-goldens'
+import { seedPalette } from './palettes'
+import {
+  buildAgentPrompt,
+  buildDtcgTokens,
+  buildExportPayload,
+  buildTailwindThemeExport,
+} from './share'
+
+describe('Prism exports', () => {
+  const { name, seed } = seedPalette
+  const { values } = buildPalette(seed)
+  const { scales } = buildExportPayload(name, values)
+
+  it('keeps every weight in order in JSON and the agent prompt', () => {
+    const prompt = buildAgentPrompt(seedPalette, values)
+    const payload = JSON.parse(prompt.split('\n').at(-1)!)
+    expect(scales).toHaveLength(seed.length)
+    expect(payload.scales).toMatchObject(scales)
+    for (const scale of scales) {
+      expect(scale.swatches.map((s) => s.weight)).toEqual(weightContract)
+    }
+    expect(scales.find((s) => s.name === 'neutral')?.swatches).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ weight: '925', hex: '#171717' }),
+        expect.objectContaining({ weight: '975', hex: '#090909' }),
+      ]),
+    )
+  })
+
+  it('matches the JSON colors for every DTCG and Tailwind weight', () => {
+    const tokens = buildDtcgTokens(name, values).color[name]
+    const { css } = buildTailwindThemeExport(name, values)
+    expect(css.match(/--color-/g)).toHaveLength(
+      seed.length * weightContract.length,
+    )
+    for (const scale of scales) {
+      expect(Object.keys(tokens[scale.name]).sort()).toEqual(weightContract)
+      for (const { weight, hex, oklch } of scale.swatches) {
+        expect(tokens[scale.name][weight].$extensions).toEqual({
+          hex,
+          css: oklch,
+        })
+        expect(css).toContain(`--color-${scale.name}-${weight}: ${oklch};`)
+      }
+    }
+  })
+})
 
 const inheritedNames = [
   '__proto__',

@@ -29,7 +29,7 @@ export function WeightRuler({
       {weights.map((weight, i) => (
         <span
           key={weight}
-          title={'Universal weight ' + weight}
+          title={'Equinox weight ' + weight}
           data-selected={selected?.index === i}
         >
           {labels[i] ?? '–'}

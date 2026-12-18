@@ -1,6 +1,6 @@
 # Tonal Foundry
 
-Turn brand colors into 23-swatch color scales. The CLI, JavaScript library,
+Turn brand colors into 25-swatch color scales. The CLI, JavaScript library,
 and public HTTP API accept the same palette input. They return the same hex
 and OKLCH values and a link to review the palette in
 [Tonal Foundry](https://tonal.frankstall.one).
@@ -113,8 +113,9 @@ percentages. An achromatic OKLCH key can use `none` for hue.
 ## Read the result
 
 The result contains `name`, `scales` in input order, and `previewUrl`. Each
-scale has a `name` and 23 `swatches` ordered from light (`000`) to dark (`999`).
-Keep weights as strings. Combine the scale name and weight for a primitive
+scale has a `name` and 25 `swatches` ordered from light (`000`) to dark (`999`).
+The last five weights are `900`, `925`, `950`, `975`, and `999`. Use the weight
+string to look up a swatch and combine it with the scale name for a primitive
 like `ocean-550`.
 
 The Coast example places the ocean anchor at this weight.

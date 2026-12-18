@@ -23,7 +23,9 @@ export const weightContract = [
   '800',
   '850',
   '900',
+  '925',
   '950',
+  '975',
   '999',
 ] as const
 
@@ -88,7 +90,7 @@ export const primaryHexGolden = {
       labD65L: 45.02859003134078,
     },
     {
-      index: 22,
+      index: 24,
       weight: '999',
       destination: 'rgb(0% 0% 0%)',
       hex: '#000000',
@@ -193,7 +195,7 @@ export const p3Golden = {
       isOutOfSrgb: true,
     },
     {
-      index: 22,
+      index: 24,
       weight: '999',
       destination: 'color(display-p3 0 0 0)',
       hex: '#000000',
@@ -228,7 +230,9 @@ export const primaryCliGolden = {
     ['800', 'oklch(30.888% 0.09386 244.63)', '#00325b', true],
     ['850', 'oklch(26.667% 0.08103 244.63)', '#00284a', true],
     ['900', 'oklch(22.446% 0.06821 244.63)', '#001d39', true],
+    ['925', 'oklch(20.144% 0.06121 244.63)', '#001830', true],
     ['950', 'oklch(17.65% 0.05363 244.63)', '#001226', true],
+    ['975', 'oklch(14.005% 0.04256 244.63)', '#000a19', true],
     ['999', 'oklch(0% 0 none)', '#000000', false],
   ]),
 }
@@ -258,7 +262,9 @@ export const secondaryCliGolden = {
     ['800', 'rgb(22.745% 18.431% 11.765%)', '#3a2f1e', false],
     ['850', 'rgb(17.795% 14.237% 8.7389%)', '#2d2416', false],
     ['900', 'rgb(13.047% 10.215% 5.837%)', '#211a0f', false],
+    ['925', 'rgb(11.082% 8.5495% 4.6356%)', '#1c160c', false],
     ['950', 'rgb(8.5328% 6.3897% 3.1299%)', '#161008', false],
+    ['975', 'rgb(4.8807% 3.324% 1.5182%)', '#0c0804', false],
     ['999', 'rgb(0% 0% 0%)', '#000000', false],
   ]),
 }

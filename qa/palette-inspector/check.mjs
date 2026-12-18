@@ -33,7 +33,7 @@ async function open(t, phone = false) {
     assert.deepEqual(errors, [])
   })
   await page.goto(editor)
-  await page.locator('[data-weight]').nth(183).waitFor()
+  await page.locator('[data-weight]').nth(199).waitFor()
   return page
 }
 
@@ -71,7 +71,7 @@ async function checkLayout(page, width, height, vertical = false) {
         targets: vertical
           ? []
           : centers('[aria-label="Tonal category chart"] small'),
-        ruler: centers('span[title^="Universal weight "]'),
+        ruler: centers('span[title^="Equinox weight "]'),
         cells: centers('button[data-weight]'),
         points: centers('section[aria-label="Chroma by weight"] button'),
         overflow: document.documentElement.scrollWidth > innerWidth,
@@ -79,20 +79,20 @@ async function checkLayout(page, width, height, vertical = false) {
     }, vertical)
   assert.equal(overflow, false)
   assert.ok(guideBelow, 'Guide must follow all scales at ' + width)
-  if (!vertical) assert.equal(targets.length, 23)
-  assert.equal(ruler.length, 23)
-  assert.equal(cells.length, 184)
+  if (!vertical) assert.equal(targets.length, 25)
+  assert.equal(ruler.length, 25)
+  assert.equal(cells.length, 200)
   assert.ok(ruler[0] > 0 && ruler.at(-1) < (vertical ? height : width))
   assert.ok(ruler.every((v, i) => i === 0 || v > ruler[i - 1]))
-  if (points.length) assert.equal(points.length, 23)
+  if (points.length) assert.equal(points.length, 25)
   for (const [i, c] of [...cells, ...points, ...targets].entries())
     assert.ok(
-      Math.abs(c - ruler[i % 23]) < 1,
+      Math.abs(c - ruler[i % ruler.length]) < 1,
       'Misaligned swatch, target or point at ' + width + 'px',
     )
 }
 
-test('Prism matches the dashboard, including all 184 colors and the Primary 550 measurements', async (t) => {
+test('Prism matches the dashboard, including all 200 colors and the Primary 550 measurements', async (t) => {
   const page = await open(t)
   const colors = await page
     .locator('button[data-weight]')
@@ -115,7 +115,7 @@ test('Prism matches the dashboard, including all 184 colors and the Primary 550 
   await checkLayout(page, 1280, 800)
   await checkLayout(page, 1600, 900)
   assert.match(await page.locator('aside').innerText(), /3\.99:1/)
-  const peak = button(page, 'Universal weight 550 · Chroma 0.1609')
+  const peak = button(page, 'Equinox weight 550 · Chroma 0.1609')
   assert.equal(await peak.getAttribute('aria-pressed'), 'true')
   await peak.press('ArrowRight')
   assert.equal(await selected(page).getAttribute('data-weight'), '600')
@@ -141,7 +141,7 @@ test('Prism matches the dashboard, including all 184 colors and the Primary 550 
   )
   await page.goto(origin + '/dashboard')
   const dashboard = page.locator('#main [data-swatch-grid] > button')
-  await dashboard.nth(183).waitFor()
+  await dashboard.nth(199).waitFor()
   assert.deepEqual(
     colors,
     await dashboard.evaluateAll((cells) =>
@@ -218,12 +218,12 @@ test('the phone guide follows selection and stays in view when panning Chroma', 
   )
   await page.keyboard.press('Escape')
   await group(page, 'primary').locator('[data-weight="600"]').tap()
-  const target = guide(page).getByText('Universal weight 600 · L* 40')
+  const target = guide(page).getByText('Equinox weight 600 · L* 40')
   await target.waitFor()
   await button(page, 'Chroma').tap()
   await page.getByRole('region', { name: 'Chroma by weight' }).waitFor()
   await group(page, 'primary').locator('[data-weight="999"]').tap()
-  await guide(page).getByText('Universal weight 999 · L* 0').waitFor()
+  await guide(page).getByText('Equinox weight 999 · L* 0').waitFor()
   const box = await guide(page).boundingBox()
   const summary = await button(page, 'Inspect swatch').boundingBox()
   assert.ok(
@@ -291,9 +291,19 @@ test('preview controls and all export actions work with edited palette data', as
   await page.getByLabel('Key color 1', { exact: true }).fill('#2563eb')
   await choose(page, 'Contrast', 'APCA')
   await page.getByText('APCA on black').waitFor()
+  assert.equal(
+    await page.getByRole('combobox', { name: 'Optimization' }).innerText(),
+    'Equinox',
+  )
+  await choose(page, 'Optimization', 'Universal')
+  assert.equal(
+    await group(page, 'primary').locator('[data-excluded=false]').count(),
+    22,
+  )
+  await page.getByText('Universal weight', { exact: true }).waitFor()
   await choose(page, 'Optimization', 'Genome')
   assert.equal(
-    await page.locator('[title="Universal weight 550"]').innerText(),
+    await page.locator('[title="Equinox weight 550"]').innerText(),
     '400',
   )
   await page.getByText('Genome weight', { exact: true }).waitFor()
@@ -312,7 +322,7 @@ test('preview controls and all export actions work with edited palette data', as
   const json = JSON.parse(await copy('Copy JSON'))
   assert.equal(json.name, 'Ocean')
   assert.equal(json.scales.length, 8)
-  assert.equal(json.scales[0].swatches.length, 23)
+  assert.equal(json.scales[0].swatches.length, 25)
   assert.equal(await button(page, 'Copy agent prompt').count(), 0)
   const prompt = await copy('Copy agent prompt')
   await page.getByText('Agent prompt copied.').waitFor()

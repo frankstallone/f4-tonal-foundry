@@ -367,7 +367,7 @@ function Metrics({
   return (
     <>
       <dl className={styles.metrics}>
-        {optimization !== 'Universal' && (
+        {!preview.isEquinox && (
           <div>
             <dt>{optimization} weight</dt>
             <dd>

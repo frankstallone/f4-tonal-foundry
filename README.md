@@ -42,7 +42,7 @@ const palette = generatePalette({
 ```
 
 The public API accepts the same input as JSON at
-`POST https://tonal.frankstall.one/api/v1/palettes`. Both return 23 swatches
+`POST https://tonal.frankstall.one/api/v1/palettes`. Both return swatches
 per scale and a link to review the result. See the
 [package and API reference](packages/tonal-foundry/README.md) for examples,
 supported colors, limits, and errors.
@@ -50,8 +50,14 @@ supported colors, limits, and errors.
 ## Highlights
 
 - Create and manage multiple palettes with local persistence.
-- Edit scales with multiple color keys and immediate swatch previews.
-- Switch optimization presets to balance universal weights and accessibility.
+- Edit scales with multiple color keys and preview all 25 swatches as you type.
+- Choose dark surfaces from 900, 925, 950, 975, and 999. These weights target
+  CIE L* values of 10, 7.5, 5, 2.5, and 0. The 3/4 tones end at 900.
+  Shadows span 925–999, mirroring Highlights at 000–075.
+- Equinox is the default optimization and shows all 25 weights. Universal
+  previews the 22 weights in Kevin Muldoon’s [The universal color palette](https://uxdesign.cc/the-universal-color-palette-9826deb94f7).
+  It dims 075, 925, and 975 so you can compare the scales in place.
+  Optimization presets affect the preview only. Exports keep all 25 weights.
 - Compare contrast readouts across WCAG 2.1, APCA, CIE L*, Ok L*, CAM16, and HCT.
 - Visual flags for anchors, key colors, locked endpoints, and out-of-gamut
   swatches.

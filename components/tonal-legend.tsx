@@ -1,12 +1,5 @@
 import { cn } from '@/lib/utils'
-
-const tonalCategories = [
-  { label: 'Highlights', range: '000–075' },
-  { label: '1/4 Tones', range: '100–350' },
-  { label: 'Mid Tones', range: '400–600' },
-  { label: '3/4 Tones', range: '650–900' },
-  { label: 'Shadows', range: '950–999' },
-]
+import { tonalCategories } from '@/src/lib/tonal-categories'
 
 type TonalLegendProps = {
   className?: string
@@ -47,7 +40,7 @@ export function TonalLegend({
               : 'border-muted/60 text-muted-foreground',
           )}
         >
-          {category.label} {category.range}
+          {category.label} {category.start}–{category.end}
         </span>
       ))}
     </div>

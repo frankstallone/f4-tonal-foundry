@@ -42,7 +42,7 @@ These are visual judgments of rendered states. The final production screenshots 
 
 ## Verification
 
-The [editor browser tests](check.mjs) compare all 184 Prism colors with the dashboard and check ruler and graph positions within one CSS pixel. They also exercise keyboard and touch input, a drag, the scale menu, OKLCH and CSS edits, invalid input, saving, reopening, preview settings and all four export actions. The tests capture clipboard payloads in the page. They leave the system clipboard alone.
+The [editor browser tests](check.mjs) compare all 200 Prism colors with the dashboard and check ruler and graph positions within one CSS pixel. They also exercise keyboard and touch input, a drag, the scale menu, OKLCH and CSS edits, invalid input, saving, reopening, preview settings and all four export actions. The tests capture clipboard payloads in the page. They leave the system clipboard alone.
 
 The default grid fits at tested widths from 360 to 1600 pixels. At 320 pixels, extra scales scroll sideways with the ruler pinned. The phone chart also scrolls horizontally with fixed scale names. The tests use isolated Chrome profiles. Touch emulation does not verify a physical phone.
 

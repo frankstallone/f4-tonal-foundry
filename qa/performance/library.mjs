@@ -83,7 +83,7 @@ async function snapshot(page, record) {
   assert.equal(exported.name, record.name)
   assert.equal(exported.scales.length, record.seed.length)
   assert.equal(exported.scales[0].name, record.seed[0].semantic)
-  assert.equal(exported.scales[0].swatches.length, 23)
+  assert.equal(exported.scales[0].swatches.length, 25)
   return { preview, exported }
 }
 
