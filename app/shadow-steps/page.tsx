@@ -1,17 +1,15 @@
-import { notFound } from 'next/navigation'
+import type { Metadata } from 'next'
 import Color from 'colorjs.io'
 import { buildPalette } from '@/src/engine'
 import { seedPalette } from '@/src/lib/palettes'
 import { Comparison } from './comparison'
 
-export default function ShadowStepsPage() {
-  if (
-    process.env.NODE_ENV !== 'development' &&
-    process.env.VERCEL_ENV !== 'preview'
-  ) {
-    notFound()
-  }
+export const metadata: Metadata = {
+  title: 'Dark elevation · Tonal Foundry',
+  robots: { index: false },
+}
 
+export default function ShadowStepsPage() {
   const { values } = buildPalette(seedPalette.seed)
   const scales = values.map(({ semantic, swatches }) => {
     const colors = swatches.map(({ value }) => new Color(value.destination))
