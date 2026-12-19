@@ -208,6 +208,36 @@ test('drag and menu actions move the same scale and retain its selected key', as
   assert.equal(await selected(page).getAttribute('data-weight'), '550')
 })
 
+test('new scales and Chroma reveal once without delaying edits or selection', async (t) => {
+  const page = await open(t, true)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.evaluate(() => {
+    window.reveals = []
+    document.addEventListener('animationstart', ({ target }) => {
+      if (target.matches('[data-swatch-grid]')) window.reveals.push('scale')
+      if (target.matches('svg[viewBox]')) window.reveals.push('chart')
+    })
+  })
+  await button(page, 'Add scale').tap()
+  const field = page.locator('input[aria-label="Scale name"]:focus')
+  await field.fill('Accent')
+  await field.press('Enter')
+  await page.waitForFunction(() => window.reveals.includes('scale'))
+  assert.equal(await selected(page).getAttribute('data-weight'), '500')
+  await button(page, 'Chroma').tap()
+  await page.waitForFunction(() => window.reveals.includes('chart'))
+  await group(page, 'Accent').locator('[data-weight="600"]').tap()
+  await button(page, 'Inspect swatch').tap()
+  await button(page, 'Back to scales').tap()
+  assert.equal(await selected(page).getAttribute('data-weight'), '600')
+  assert.equal(
+    await page.evaluate(
+      () => window.reveals.filter((v) => v === 'chart').length,
+    ),
+    1,
+  )
+})
+
 test('the phone guide follows selection and stays in view when panning Chroma', async (t) => {
   const page = await open(t, true)
   await button(page, 'More palette actions').tap()
