@@ -135,6 +135,16 @@ function SwatchDetails({
       window.prompt('Copy color', value)
     }
   }
+  const copyCss = (
+    <Button
+      className={styles.copyCss}
+      variant="outline"
+      title={swatch.value.destination}
+      onClick={() => copy(swatch.value.destination)}
+    >
+      Copy CSS
+    </Button>
+  )
   return (
     <section
       aria-label="Swatch details"
@@ -159,38 +169,6 @@ function SwatchDetails({
           </span>
         </div>
       </div>
-      <dl className={styles.metrics}>
-        {!preview.isEquinox && (
-          <div>
-            <dt>{optimization} weight</dt>
-            <dd>
-              {optimizationWeights.get(Number(swatch.weight)) ?? 'Excluded'}
-            </dd>
-          </div>
-        )}
-        {!apca && contrast !== 'WCAG21' && (
-          <div>
-            <dt>{contrast === 'CIE L* (d65)' ? 'CIE L*' : contrast}</dt>
-            <dd>{label.split(' ').at(-1)}</dd>
-          </div>
-        )}
-        <div>
-          <dt>{apca ? 'APCA' : 'Contrast'} on white</dt>
-          <dd>
-            {apca
-              ? 'Lc ' + swatch.apca_white.toFixed(1)
-              : swatch.wcag_white.toFixed(2) + ':1'}
-          </dd>
-        </div>
-        <div>
-          <dt>{apca ? 'APCA' : 'Contrast'} on black</dt>
-          <dd>
-            {apca
-              ? 'Lc ' + swatch.apca_black.toFixed(1)
-              : swatch.wcag_black.toFixed(2) + ':1'}
-          </dd>
-        </div>
-      </dl>
       <div className={styles.copyGroup}>
         {swatch.isOutOfGamut && (
           <span className={workspace.warning}>
@@ -209,13 +187,7 @@ function SwatchDetails({
           )}
           {swatch.hex.toUpperCase()} <Copy />
         </Button>
-        <Button
-          variant="outline"
-          title={swatch.value.destination}
-          onClick={() => copy(swatch.value.destination)}
-        >
-          Copy CSS
-        </Button>
+        {copyCss}
         <Button
           variant="ghost"
           aria-label={expanded ? 'Close swatch details' : 'Inspect swatch'}
@@ -224,6 +196,44 @@ function SwatchDetails({
         >
           {expanded ? 'Close' : 'Inspect'} <ChevronUp />
         </Button>
+      </div>
+      <div className={styles.more}>
+        <dl className={styles.metrics}>
+          {!preview.isEquinox && (
+            <div>
+              <dt>{optimization} weight</dt>
+              <dd>
+                {optimizationWeights.get(Number(swatch.weight)) ?? 'Excluded'}
+              </dd>
+            </div>
+          )}
+          {!apca && contrast !== 'WCAG21' && (
+            <div>
+              <dt>{contrast === 'CIE L* (d65)' ? 'CIE L*' : contrast}</dt>
+              <dd>{label.split(' ').at(-1)}</dd>
+            </div>
+          )}
+          <div>
+            <dt>{apca ? 'APCA' : 'Contrast'} on white</dt>
+            <dd>
+              {apca
+                ? 'Lc ' + swatch.apca_white.toFixed(1)
+                : swatch.wcag_white.toFixed(2) + ':1'}
+            </dd>
+          </div>
+          <div>
+            <dt>{apca ? 'APCA' : 'Contrast'} on black</dt>
+            <dd>
+              {apca
+                ? 'Lc ' + swatch.apca_black.toFixed(1)
+                : swatch.wcag_black.toFixed(2) + ':1'}
+            </dd>
+          </div>
+        </dl>
+        <div className={styles.mobileActions}>
+          <span>{swatchRole(swatch)}</span>
+          {copyCss}
+        </div>
       </div>
     </section>
   )

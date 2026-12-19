@@ -146,6 +146,7 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
   const [activeId, setActiveId] = useState(order[0])
   const [selection, setSelection] = useState<Selection>({ key: 0 })
   const [analysis, setAnalysis] = useState(false)
+  const [reveal, setReveal] = useState<number | 'chroma' | null>(null)
   const [inspecting, setInspecting] = useState(false)
   const preview = usePreviewSettings()
   const active = scales[activeId] ?? scales[order[0]]
@@ -170,11 +171,17 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
     setActiveId(id)
     setSelection(next)
   }
+  const openInspector = () => {
+    // Hiding the phone grid cancels its CSS animations before animationend.
+    setReveal(null)
+    setInspecting(true)
+  }
   const addScale = (source?: number) => {
     const store = usePaletteEditorStore.getState()
     if (source === undefined) store.addScale()
     else store.duplicateScale(source)
     const id = usePaletteEditorStore.getState().scaleOrder.at(-1)!
+    setReveal(source === undefined ? id : null)
     select(id)
     setInspecting(false)
     requestAnimationFrame(() => {
@@ -205,6 +212,7 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
         preview={preview}
         analysis={analysis}
         onToggle={() => {
+          setReveal(analysis ? null : 'chroma')
           setAnalysis(!analysis)
           setInspecting(false)
         }}
@@ -223,7 +231,7 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
               select(invalidId, {
                 key: scales[invalidId].keys.findIndex((key) => !parseKey(key)),
               })
-              setInspecting(true)
+              openInspector()
             }}
           >
             Edit {scales[invalidId].name || 'scale'}
@@ -236,6 +244,8 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
           <>
             <PaletteGrid
               active={active}
+              reveal={reveal}
+              onRevealEnd={() => setReveal(null)}
               ramp={ramp}
               selected={selected}
               analysis={analysis}
@@ -243,7 +253,7 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
               onSelect={select}
               onInspect={(id) => {
                 select(id)
-                setInspecting(true)
+                openInspector()
               }}
               onDuplicate={addScale}
               onDelete={removeScale}
@@ -260,7 +270,7 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
             />
             <button
               className={styles.summary}
-              onClick={() => setInspecting(true)}
+              onClick={openInspector}
               aria-label={selected ? 'Inspect swatch' : 'Edit key'}
             >
               <span

@@ -314,9 +314,25 @@ test('phone inspection, keyboard selection and copies preserve the correct color
   await button(page, 'Copy CSS').tap()
   assert.match(await page.evaluate(() => window.copied), /^oklch\(/)
   await button(page, 'Close swatch details').tap()
+  await button(page, 'Copy CSS').waitFor({ state: 'hidden' })
   await selected(page).press('ArrowDown')
   assert.equal(await selected(page).getAttribute('data-weight'), '600')
   await page.getByText('Equinox weight 600 · L* 40').waitFor()
+})
+
+test('phone details open and close immediately with reduced motion', async (t) => {
+  const page = await open(t, true)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const collapsed = await details(page).boundingBox()
+  await button(page, 'Inspect swatch').press('Enter')
+  assert.ok((await details(page).boundingBox()).height > collapsed.height)
+  await page.keyboard.press('Tab')
+  assert.ok(
+    await button(page, 'Copy CSS').evaluate((el) => el.matches(':focus')),
+  )
+  await button(page, 'Close swatch details').tap()
+  assert.deepEqual(await details(page).boundingBox(), collapsed)
+  assert.equal(await button(page, 'Copy CSS').count(), 0)
 })
 
 test('all export formats, search, switching and editing a shared copy use the current record', async (t) => {

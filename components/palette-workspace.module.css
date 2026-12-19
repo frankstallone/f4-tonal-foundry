@@ -445,6 +445,64 @@
   height: 100%;
   overflow: visible;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .plot svg[data-reveal='true'] {
+    animation: trace-chroma 220ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+
+  /* Uncover the new scale from weight 500 without clipping the hit targets. */
+  .row[data-reveal='true'] .cells {
+    position: relative;
+  }
+  .row[data-reveal='true'] .cells::before,
+  .row[data-reveal='true'] .cells::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    pointer-events: none;
+    background: var(--muted);
+    inset: -1px 52% -1px -1px;
+    transform-origin: left;
+    animation: reveal-scale 240ms cubic-bezier(0.19, 1, 0.22, 1);
+    animation-fill-mode: forwards;
+  }
+  .row[data-reveal='true'] .cells::after {
+    inset: -1px -1px -1px 52%;
+    transform-origin: right;
+  }
+}
+@media (max-width: 819px) and (prefers-reduced-motion: no-preference) {
+  .surface[data-analysis='false'] .row[data-reveal='true'] .cells {
+    &::before {
+      inset: -1px -1px 52%;
+      transform-origin: top;
+      animation-name: reveal-column;
+    }
+    &::after {
+      inset: 52% -1px -1px;
+      transform-origin: bottom;
+      animation-name: reveal-column;
+    }
+  }
+  @keyframes reveal-column {
+    to {
+      transform: scaleY(0);
+    }
+  }
+}
+@keyframes trace-chroma {
+  from {
+    clip-path: inset(-3px 100% -3px 0);
+  }
+  to {
+    clip-path: inset(-3px 0);
+  }
+}
+@keyframes reveal-scale {
+  to {
+    transform: scaleX(0);
+  }
+}
 .gridline {
   position: absolute;
   left: calc(50% / var(--weight-count));

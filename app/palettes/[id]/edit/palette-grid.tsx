@@ -71,6 +71,8 @@ type GridProps = {
 
 export function PaletteGrid({
   active,
+  reveal,
+  onRevealEnd,
   ramp,
   selected,
   analysis,
@@ -79,7 +81,10 @@ export function PaletteGrid({
   onInspect,
   onDuplicate,
   onDelete,
-}: GridProps) {
+}: GridProps & {
+  reveal: number | 'chroma' | null
+  onRevealEnd: () => void
+}) {
   const order = usePaletteEditorStore((state) => state.scaleOrder)
   const [deleting, setDeleting] = useState<number | null>(null)
   const scroll = useRef<HTMLDivElement>(null)
@@ -98,6 +103,7 @@ export function PaletteGrid({
         {analysis && (
           <ChromaChart
             name={active.name}
+            onRevealEnd={reveal === 'chroma' ? onRevealEnd : undefined}
             swatches={ramp.swatches}
             selected={selected}
             onPick={(index) => onSelect(active.id, selectionAt(ramp, index))}
@@ -108,6 +114,7 @@ export function PaletteGrid({
           <ScaleRow
             key={id}
             id={id}
+            onRevealEnd={reveal === id ? onRevealEnd : undefined}
             position={position}
             last={position === order.length - 1}
             ramp={active.id === id ? ramp : undefined}
@@ -155,6 +162,7 @@ export function PaletteGrid({
 
 type ScaleRowProps = Omit<GridProps, 'active' | 'ramp'> & {
   id: number
+  onRevealEnd?: () => void
   position: number
   last: boolean
   ramp?: Ramp
@@ -162,6 +170,7 @@ type ScaleRowProps = Omit<GridProps, 'active' | 'ramp'> & {
 
 const ScaleRow = memo(function ScaleRow({
   id,
+  onRevealEnd,
   position,
   last,
   ramp,
@@ -192,6 +201,8 @@ const ScaleRow = memo(function ScaleRow({
     <div
       className={styles.row}
       data-active={isActive}
+      data-reveal={Boolean(onRevealEnd)}
+      onAnimationEnd={onRevealEnd}
       data-over={over}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('application/x-tonal-scale')) {
@@ -305,11 +316,13 @@ const ScaleRow = memo(function ScaleRow({
 
 function ChromaChart({
   name,
+  onRevealEnd,
   swatches,
   selected,
   onPick,
 }: {
   name: string
+  onRevealEnd?: () => void
   swatches: Swatch[]
   selected?: Swatch | null
   onPick: (index: number) => void
@@ -345,6 +358,8 @@ function ChromaChart({
             />
           ))}
           <svg
+            data-reveal={Boolean(onRevealEnd)}
+            onAnimationEnd={onRevealEnd}
             aria-hidden="true"
             viewBox={'0 0 ' + values.length + ' 1'}
             preserveAspectRatio="none"
