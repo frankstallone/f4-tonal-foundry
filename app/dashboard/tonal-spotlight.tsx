@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTheme } from 'next-themes'
-import { CalendarDays, RotateCcw, X } from 'lucide-react'
+import { ArrowUpRight, Files, Moon, RotateCcw, Sun, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { weights, type Scale, type WeightValue } from '@/src/engine'
 import { swatchBackground } from '@/src/lib/swatch-display'
@@ -8,74 +8,50 @@ import { tonalCategories } from '@/src/lib/tonal-categories'
 import styles from './tonal-spotlight.module.css'
 
 type Pick = { row: number; index: number }
-type Example = 'Card' | 'Button' | 'Text'
-type Role = [
-  label: string,
-  light: WeightValue,
-  dark: WeightValue,
-  scale?: 'primary',
-]
-
-const examples: Record<Example, Role[]> = {
-  Card: [
-    ['Page', '075', '950'],
-    ['Card', '025', '900'],
-    ['Heading', '900', '050'],
-    ['Details', '650', '300'],
-  ],
-  Button: [
-    ['Default', '550', '550', 'primary'],
-    ['Hover', '600', '600', 'primary'],
-    ['Pressed', '650', '650', 'primary'],
-    ['Label', '000', '000'],
-  ],
-  Text: [
-    ['Heading', '950', '050'],
-    ['Details', '650', '300'],
-    ['Divider', '150', '850'],
-    ['Link', '600', '400', 'primary'],
-  ],
-}
-
 type Mode = 'light' | 'dark'
-type Application = [example: Example, role: number]
 type Category = (typeof tonalCategories)[number]['label']
 
-const lessons: Record<
-  Category,
-  { description: string; light: Application; dark: Application }
-> = {
+const lessons: Record<Category, Record<Mode, string>> = {
   Highlights: {
-    description:
-      'Light surfaces, elevated backgrounds, and foreground elements on dark surfaces.',
-    light: ['Card', 1],
-    dark: ['Card', 2],
+    light:
+      'Light surfaces separate the card from the page. White text stands out on the button.',
+    dark: 'Bright text and icons draw attention to the title and the primary action.',
   },
   '1/4 tones': {
-    description:
-      'Subtle borders, dividers, tinted backgrounds, and secondary text in dark mode.',
-    light: ['Text', 2],
-    dark: ['Text', 1],
+    light:
+      'A faint divider groups the actions below the request without competing with the text.',
+    dark: 'Light gray keeps supporting details readable while giving the title more emphasis.',
   },
   'Mid tones': {
-    description:
-      'Interactive elements, primary actions, focus indicators, and accents.',
-    light: ['Button', 0],
-    dark: ['Text', 3],
+    light:
+      'A solid button draws the eye first. A darker link gives the secondary action less weight.',
+    dark: 'The button keeps its fill. A lighter link stays readable against the dark card.',
   },
   '3/4 tones': {
-    description:
-      'Primary text, icons, pressed states, and elevated surfaces in dark mode.',
-    light: ['Card', 2],
-    dark: ['Card', 1],
+    light:
+      'A dark heading leads the eye. A softer tone puts the supporting text second.',
+    dark: 'A lighter surface raises the card above the page. A subtle divider groups the actions.',
   },
   Shadows: {
-    description:
-      'Dark backgrounds, overlays, and the strongest foreground contrast on light surfaces.',
-    light: ['Text', 0],
-    dark: ['Card', 0],
+    light:
+      'Near-black strokes keep small icons and fine details sharp on light surfaces.',
+    dark: 'A deep page background makes the lighter card appear closer.',
   },
 }
+
+const assignments = [
+  ['Card', '025', '900', 'Page'],
+  ['Page', '075', '950', 'Card'],
+  ['Heading', '900', '050', 'Card'],
+  ['Details', '650', '300', 'Card'],
+  ['Icon', '950', '050', 'Card'],
+  ['Divider', '150', '850', 'Card'],
+  ['Button', '550', '550', 'Label'],
+  ['Link', '600', '400', 'Card'],
+  ['Label', '000', '000', 'Button'],
+] as const satisfies readonly [string, WeightValue, WeightValue, string][]
+
+type Role = (typeof assignments)[number][0]
 
 function category(weight: string) {
   return tonalCategories.findIndex(
@@ -85,100 +61,94 @@ function category(weight: string) {
 
 export function useSpotlight(scales: Scale[], universal: boolean) {
   const { resolvedTheme, setTheme } = useTheme()
-  const mode = resolvedTheme === 'dark' ? 'dark' : 'light'
+  const mode: Mode = resolvedTheme === 'dark' ? 'dark' : 'light'
   const [selection, setSelection] = useState<{
     band: number
-    manual?: { mode: Mode; example: Example; role: number }
+    role?: Role
   } | null>(null)
-  const [changes, setChanges] = useState<Record<string, Pick>>({})
+  const [changes, setChanges] = useState<
+    Record<Mode, Partial<Record<Role, Pick>>>
+  >({ light: {}, dark: {} })
   function openBand(band: number) {
     setSelection({ band })
   }
   function close() {
     setSelection(null)
-    setChanges({})
+    setChanges({ light: {}, dark: {} })
   }
   if (!selection || !scales.length) return { openBand, panel: null }
 
-  const { band, manual } = selection
-  const lesson = lessons[tonalCategories[band].label]
-  // A manual choice belongs to its theme. The other theme shows the same category in use.
-  const [example, role] =
-    manual?.mode === mode
-      ? ([manual.example, manual.role] as const)
-      : lesson[mode]
-  const key = (example: Example, i: number) => [mode, example, i].join('/')
-  function defaultWeight(example: Example, i: number) {
-    const [, light, dark] = examples[example][i]
-    return mode === 'dark' ? dark : universal && light === '075' ? '050' : light
-  }
-  function show(
-    next: Example,
-    i: number,
-    pick: Pick | null = changes[key(next, i)],
-  ) {
-    const weight = pick ? weights[pick.index] : defaultWeight(next, i)
-    setSelection({
-      band: category(weight),
-      manual: { mode, example: next, role: i },
-    })
-  }
-
-  const rowFor = (name: string) =>
-    Math.max(
+  const { band } = selection
+  const defaults = assignments.map(([label, light, dark, against]) => {
+    const scale = label === 'Button' || label === 'Link' ? 'primary' : 'neutral'
+    const weight =
+      mode === 'dark' ? dark : universal && light === '075' ? '050' : light
+    const row = Math.max(
       0,
-      scales.findIndex((s) => s.semantic.toLowerCase() === name),
+      scales.findIndex((s) => s.semantic.toLowerCase() === scale),
     )
-  const neutral = scales[rowFor('neutral')]
-  const roles = examples[example].map(([label, , , scale = 'neutral'], i) => {
-    const change = changes[key(example, i)]
-    // Don't let an earlier experiment outside the selected band move the spotlight.
-    const useChange =
-      change && (i !== role || category(weights[change.index]) === band)
-    const { row, index } = useChange
-      ? change
-      : {
-          row: rowFor(scale),
-          index: weights.indexOf(defaultWeight(example, i)),
-        }
-    const swatch = scales[row].swatches[index]
     return {
       label,
-      changed: !!useChange,
+      against,
+      row,
+      index: weights.indexOf(weight),
+      band: category(weight),
+    }
+  })
+  const edits = changes[mode]
+  const hasMatch = defaults.some(
+    ({ label, index }) =>
+      category(weights[edits[label]?.index ?? index]) === band,
+  )
+  const preview = defaults.map((base) => {
+    // A category can lose its last match after a manual edit. Restore only its examples.
+    const { row, index } =
+      !hasMatch && base.band === band ? base : (edits[base.label] ?? base)
+    const swatch = scales[row].swatches[index]
+    return {
+      label: base.label,
+      against: base.against,
       row,
       index,
       swatch,
       name: scales[row].semantic,
       band: category(swatch.weight),
+      defaultBand: base.band,
     }
   })
-  const current = roles[role]
+  const matches = preview.filter((role) => role.band === band)
+  const current =
+    matches.find((role) => role.label === selection.role) ?? matches[0]
+
   return {
     openBand,
     panel: {
-      example,
-      description: lesson.description,
-      role,
-      roles,
+      role: (label: Role) => preview.find((r) => r.label === label)!,
+      matches,
       current,
-      show,
       close,
       mode,
       setTheme,
-      surface:
-        neutral.swatches[weights.indexOf(mode === 'dark' ? '900' : '025')],
-      changed: roles.some((r) => r.changed),
+      select: (role: Role, band: number) => setSelection({ role, band }),
+      changed: Object.keys(edits).length > 0,
       reset: () => {
-        const remaining = { ...changes }
-        roles.forEach((_, i) => delete remaining[key(example, i)])
-        setChanges(remaining)
-        show(example, role, null)
+        setChanges({ ...changes, [mode]: {} })
+        setSelection({
+          role: current.label,
+          band: current.defaultBand,
+        })
       },
       pick: (pick: Pick) => {
-        setChanges({ ...changes, [key(example, role)]: pick })
-        show(example, role, pick)
+        setChanges({
+          ...changes,
+          [mode]: { ...edits, [current.label]: pick },
+        })
+        setSelection({
+          role: current.label,
+          band: category(weights[pick.index]),
+        })
       },
-    },
+    } as const,
   }
 }
 
@@ -193,139 +163,128 @@ export function TonalSpotlight({
   panel: Panel
   grayscale: boolean
 }) {
-  const { example, role, roles, current, show, mode, setTheme, surface } = panel
-  const [a, b, c, d] = roles.map((r) => swatchBackground(r.swatch, grayscale))
-  const backdrop = swatchBackground(surface, grayscale)
-  const [first, second, , last] = roles
-  const against =
-    example === 'Button'
-      ? role === 3
-        ? first.swatch
-        : last.swatch
-      : example === 'Text'
-        ? surface
-        : role === 1
-          ? first.swatch
-          : second.swatch
-  // WCAG ratios against black share a denominator, so it cancels for this pair.
-  const relative = current.swatch.wcag_black / against.wcag_black
-  const contrast = Math.max(relative, 1 / relative).toFixed(2)
-  const hot = (i: number) => (role === i ? styles.hot : undefined)
+  const { current, mode, setTheme, select, matches, role } = panel
+  const category = tonalCategories[current.band]
+  function part(label: Role, property: 'backgroundColor' | 'color' = 'color') {
+    const item = role(label)
+    return {
+      'data-role': label,
+      'data-highlighted': item.band === current.band,
+      'aria-label':
+        property === 'backgroundColor' || label === 'Icon'
+          ? 'Inspect ' + label.toLowerCase()
+          : undefined,
+      'aria-pressed': item === current,
+      onClick: () => select(label, item.band),
+      style: { [property]: swatchBackground(item.swatch, grayscale) },
+    }
+  }
   return (
     <section className={styles.panel} aria-label="Tonal spotlight">
       <div className={styles.lesson}>
-        <div className={styles.controls}>
-          <div className={styles.group} role="group" aria-label="Example">
-            {(['Card', 'Button', 'Text'] as const).map((item) => (
+        <div className={styles.group} role="group" aria-label="Theme">
+          {(['light', 'dark'] as const).map((theme) => {
+            const Icon = theme === 'light' ? Sun : Moon
+            return (
               <button
-                key={item}
-                aria-pressed={example === item}
-                onClick={() => show(item, item === 'Card' ? 1 : 0)}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
-          <div className={styles.group} role="group" aria-label="Theme">
-            {['light', 'dark'].map((theme) => (
-              <button
-                key={theme === 'light' ? 'Light' : 'Dark'}
+                key={theme}
                 aria-pressed={mode === theme}
                 onClick={() => setTheme(theme)}
               >
+                <Icon size={14} />
                 {theme === 'light' ? 'Light' : 'Dark'}
               </button>
-            ))}
-          </div>
+            )
+          })}
         </div>
-        <div aria-live="polite">
-          <h2>
-            {tonalCategories[current.band].label} ·{' '}
-            {current.label === 'Default'
-              ? 'button fill'
-              : current.label.toLowerCase()}
-          </h2>
-          <p>{panel.description}</p>
-          <small>
-            Contrast with{' '}
-            {example === 'Button'
-              ? role === 3
-                ? 'default fill'
-                : 'label'
-              : example === 'Card' && role === 1
-                ? 'page'
-                : 'card'}{' '}
-            · {contrast}:1
-          </small>
-        </div>
+        <h2>{category.label}</h2>
+        <p aria-live="polite">{lessons[category.label][mode]}</p>
       </div>
       <div
         className={styles.demo}
-        style={{ backgroundColor: example === 'Card' ? a : backdrop }}
-        data-page={example === 'Card' && role === 0}
+        role="group"
+        aria-label="Design review request"
       >
-        {example === 'Card' ? (
-          <div
-            className={styles.card}
-            data-active={role === 1}
-            style={{ backgroundColor: b, color: c }}
-          >
-            <CalendarDays size={23} />
-            <div>
-              <strong className={hot(2)}>Weekly digest</strong>
-              <span className={hot(3)} style={{ color: d }}>
-                Every Friday at 9 am
-              </span>
+        <button
+          className={styles.surface}
+          {...part('Page', 'backgroundColor')}
+        />
+        <div className={styles.card}>
+          <button
+            className={styles.surface}
+            {...part('Card', 'backgroundColor')}
+          />
+          <div className={styles.request}>
+            <button className={styles.icon} {...part('Icon')}>
+              <Files size={24} strokeWidth={1.6} />
+            </button>
+            <button
+              className={styles.heading}
+              {...part('Heading')}
+              title="Inspect heading"
+            >
+              Homepage redesign
+            </button>
+            <button
+              className={styles.details}
+              {...part('Details')}
+              title="Inspect details"
+            >
+              Maya Chen requested your review
+            </button>
+          </div>
+          <button
+            className={styles.divider}
+            {...part('Divider', 'backgroundColor')}
+          />
+          <div className={styles.footer}>
+            <button
+              className={styles.link}
+              {...part('Link')}
+              title="Inspect link"
+            >
+              View project <ArrowUpRight size={14} />
+            </button>
+            <div className={styles.primary}>
+              <button
+                className={styles.surface}
+                {...part('Button', 'backgroundColor')}
+              />
+              <button {...part('Label')} title="Inspect label">
+                Review files
+              </button>
             </div>
           </div>
-        ) : example === 'Button' ? (
-          roles.slice(0, 3).map(({ label }, i) => (
+        </div>
+      </div>
+      <div
+        className={styles.roles}
+        role="group"
+        aria-label="Highlighted colors"
+      >
+        {matches.map(({ label, swatch, name, against }) => {
+          // WCAG ratios against black share a denominator, so it cancels for this pair.
+          const relative = swatch.wcag_black / role(against).swatch.wcag_black
+          const contrast = Math.max(relative, 1 / relative).toFixed(2)
+          return (
             <button
               key={label}
-              className={styles.state}
-              onClick={() => show(example, i)}
+              aria-pressed={label === current.label}
+              onClick={() => select(label, current.band)}
             >
-              <strong
-                className={hot(i)}
-                style={{ backgroundColor: [a, b, c][i], color: d }}
-              >
-                <span className={hot(3)}>Save</span>
-              </strong>
+              <i
+                style={{ backgroundColor: swatchBackground(swatch, grayscale) }}
+              />
               <span>{label}</span>
+              <code title={name + ' ' + swatch.weight}>
+                {name} {swatch.weight}
+              </code>
+              <small>
+                Contrast with {against.toLowerCase()} · {contrast}:1
+              </small>
             </button>
-          ))
-        ) : (
-          <div className={styles.text}>
-            <strong className={hot(0)} style={{ color: a }}>
-              Weekly digest
-            </strong>
-            <span className={hot(1)} style={{ color: b }}>
-              Every Friday at 9 am
-            </span>
-            <hr className={hot(2)} style={{ backgroundColor: c }} />
-            <b className={hot(3)} style={{ color: d }}>
-              Edit schedule →
-            </b>
-          </div>
-        )}
-      </div>
-      <div className={styles.roles} role="group" aria-label="Preview colors">
-        {roles.map(({ label, swatch, name, band }, i) => (
-          <button
-            key={label}
-            aria-pressed={i === role}
-            onClick={() => show(example, i)}
-          >
-            <i
-              style={{ backgroundColor: swatchBackground(swatch, grayscale) }}
-            />
-            {label}
-            <code title={name + ' ' + swatch.weight}>
-              {name} {swatch.weight}
-            </code>
-            <span>{tonalCategories[band].label}</span>
-          </button>
-        ))}
+          )
+        })}
       </div>
       <div className={styles.actions}>
         <Button
