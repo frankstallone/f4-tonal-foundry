@@ -571,6 +571,41 @@ test('one review request highlights every use of the selected category in both t
   }
 })
 
+test('hover pairs the example and its color rows without changing the selected swatch', async (t) => {
+  const page = await open(t)
+  const panel = page.getByRole('region', { name: 'Tonal spotlight' })
+  const list = panel.getByRole('group', { name: 'Highlighted colors' })
+  const row = (label) =>
+    list.getByRole('button', { name: new RegExp('^' + label) })
+  const part = (label) => panel.locator('[data-role="' + label + '"]')
+  const outline = (loc) =>
+    loc.evaluate((el) => getComputedStyle(el).outlineWidth)
+  const ring = (loc) => loc.evaluate((el) => getComputedStyle(el).boxShadow)
+  await button(page, 'Mid tones').click()
+  const initial = await selected(page).getAttribute('aria-label')
+  const normal = await outline(part('Link'))
+  await part('Link').hover()
+  assert.notEqual(await ring(row('Link')), 'none')
+  assert.equal(await ring(row('Button')), 'none')
+  await panel.getByRole('heading').hover()
+  assert.equal(await ring(row('Link')), 'none')
+  await row('Link').hover()
+  assert.notEqual(await outline(part('Link')), normal)
+  assert.equal(await row('Button').getAttribute('aria-pressed'), 'true')
+  assert.equal(await selected(page).getAttribute('aria-label'), initial)
+  await part('Label').hover()
+  assert.notEqual(await ring(row('Button')), 'none')
+  assert.equal(await outline(part('Link')), normal)
+  await button(panel, 'Dark').click()
+  await button(page, 'Highlights').click()
+  await part('Label').hover()
+  assert.notEqual(await ring(row('Label')), 'none')
+  await row('Icon').hover()
+  assert.equal(await part('Icon').getAttribute('data-hovered'), 'true')
+  await panel.getByRole('heading').hover()
+  assert.equal(await panel.locator('[data-hovered=true]').count(), 0)
+})
+
 test('inspecting a part selects its category and keeps the same role when possible', async (t) => {
   const page = await open(t)
   const panel = page.getByRole('region', { name: 'Tonal spotlight' })

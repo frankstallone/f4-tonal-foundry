@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type PointerEvent } from 'react'
 import { useTheme } from 'next-themes'
 import { ArrowUpRight, Files, Moon, RotateCcw, Sun, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -165,9 +165,29 @@ export function TonalSpotlight({
 }) {
   const { current, mode, setTheme, select, matches, role } = panel
   const category = tonalCategories[current.band]
+  const [hovered, setHovered] = useState<Role | null>(null)
+
+  function pair(label: Role) {
+    return {
+      'data-hovered': hovered === label,
+      onPointerEnter: (event: PointerEvent) => {
+        if (event.pointerType === 'touch') return
+        // The label sits over the fill. Treat the whole button as the target
+        // when the fill is highlighted and the label is not.
+        const target =
+          label === 'Label' && role(label).band !== current.band
+            ? 'Button'
+            : label
+        setHovered(role(target).band === current.band ? target : null)
+      },
+      onPointerLeave: () => setHovered(null),
+    }
+  }
+
   function part(label: Role, property: 'backgroundColor' | 'color' = 'color') {
     const item = role(label)
     return {
+      ...pair(label),
       'data-role': label,
       'data-highlighted': item.band === current.band,
       'aria-label':
@@ -269,6 +289,7 @@ export function TonalSpotlight({
           return (
             <button
               key={label}
+              {...pair(label)}
               aria-pressed={label === current.label}
               onClick={() => select(label, current.band)}
             >
