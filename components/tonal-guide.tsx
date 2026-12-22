@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, ChevronDown } from 'lucide-react'
 import { targets, weights } from '@/src/engine/constants'
 import { tonalCategories } from '@/src/lib/tonal-categories'
 import type { usePreviewSettings } from './use-preview-settings'
@@ -7,8 +7,12 @@ import styles from './palette-workspace.module.css'
 export function TonalGuide({
   selected,
   preview,
+  active,
+  onSelect,
 }: {
   selected?: number
+  active?: number
+  onSelect?: (band: number) => void
   preview: ReturnType<typeof usePreviewSettings>
 }) {
   const universal = preview.optimization === 'Universal'
@@ -35,7 +39,7 @@ export function TonalGuide({
               : target}
           </small>
         ))}
-        {tonalCategories.map((category) => {
+        {tonalCategories.map((category, i) => {
           const { label } = category
           const start =
             universal && category.start === '925' ? '950' : category.start
@@ -47,7 +51,19 @@ export function TonalGuide({
                 gridColumn: `${weights.indexOf(start) + 1} / ${weights.indexOf(end) + 2}`,
               }}
             >
-              {label}
+              {onSelect ? (
+                <button
+                  data-band={label}
+                  aria-pressed={i === active}
+                  onClick={() => onSelect(i)}
+                  title={i === active ? 'Close spotlight' : 'Explore ' + label}
+                >
+                  {label}
+                  <ChevronDown size={14} aria-hidden />
+                </button>
+              ) : (
+                label
+              )}
               <span>
                 {start}–{end}
               </span>

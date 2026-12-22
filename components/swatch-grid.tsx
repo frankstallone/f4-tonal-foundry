@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import { Anchor, KeyRound, Lock, TriangleAlert } from 'lucide-react'
 import { weights, type Swatch } from '@/src/engine'
+import { tonalCategories } from '@/src/lib/tonal-categories'
 import { middleIndex } from '@/src/lib/inspector'
 import {
   resolveSwatchDisplay,
@@ -46,6 +47,7 @@ export function SwatchGrid({
   selected,
   analysis = false,
   grayscale = false,
+  spotlight,
   onPick,
 }: {
   name: string
@@ -54,6 +56,7 @@ export function SwatchGrid({
   selected?: Swatch | null
   analysis?: boolean
   grayscale?: boolean
+  spotlight?: number
   onPick: (index: number) => void
 }) {
   return (
@@ -69,6 +72,7 @@ export function SwatchGrid({
           swatch,
           preview.contrast,
         )
+        const band = spotlight === undefined ? null : tonalCategories[spotlight]
         const current = selected?.index === i
         const enabled =
           preview.optimizationWeights.get(Number(weight)) !== undefined
@@ -91,6 +95,9 @@ export function SwatchGrid({
             aria-label={title}
             aria-pressed={current}
             data-weight={weight}
+            data-dimmed={
+              (band && (weight < band.start || weight > band.end)) || undefined
+            }
             data-excluded={!enabled}
             tabIndex={i === (selected?.index ?? middleIndex) ? 0 : -1}
             style={{

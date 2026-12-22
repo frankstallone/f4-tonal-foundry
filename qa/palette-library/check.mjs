@@ -523,3 +523,227 @@ test('color copies display a top-centered toast', async (t) => {
   assert.equal(await toast.getAttribute('data-y-position'), 'top')
   assert.equal(await toast.getAttribute('data-x-position'), 'center')
 })
+
+test('one review request highlights every use of the selected category in both themes', async (t) => {
+  const page = await open(t)
+  const guide = page.getByRole('region', { name: 'Tonal category chart' })
+  const panel = page.getByRole('region', { name: 'Tonal spotlight' })
+  const example = panel.getByRole('group', { name: 'Design review request' })
+  const list = panel.getByRole('group', { name: 'Highlighted colors' })
+  for (const [band, light, dark] of [
+    ['Highlights', ['Card', 'Page', 'Label'], ['Heading', 'Icon', 'Label']],
+    ['1/4 tones', ['Divider'], ['Details']],
+    ['Mid tones', ['Button', 'Link'], ['Button', 'Link']],
+    ['3/4 tones', ['Heading', 'Details'], ['Card', 'Divider']],
+    ['Shadows', ['Icon'], ['Page']],
+  ]) {
+    const category = button(guide, band)
+    await category.click()
+    assert.equal(await panel.getByRole('group', { name: 'Example' }).count(), 0)
+    const description = await panel.locator('p').innerText()
+    const check = async (roles) => {
+      assert.equal(await category.getAttribute('aria-pressed'), 'true')
+      assert.equal(await panel.getByRole('heading').innerText(), band)
+      assert.match(await example.innerText(), /Homepage redesign/)
+      assert.equal(await example.locator('[data-role]').count(), 9)
+      assert.deepEqual(
+        await example
+          .locator('[data-highlighted=true]')
+          .evaluateAll((elements) =>
+            elements.map((el) => el.dataset.role).sort(),
+          ),
+        [...roles].sort(),
+      )
+      assert.deepEqual(await list.locator('span').allTextContents(), roles)
+      assert.equal(await list.locator('small').count(), roles.length)
+      assert.match(
+        await list.locator('[aria-pressed=true] code').innerText(),
+        new RegExp((await selected(page).getAttribute('data-weight')) + '$'),
+      )
+    }
+    await check(light)
+    await button(panel, 'Dark').click()
+    await check(dark)
+    assert.notEqual(await panel.locator('p').innerText(), description)
+    await button(panel, 'Light').click()
+    await check(light)
+    assert.equal(await panel.locator('p').innerText(), description)
+  }
+})
+
+test('hover pairs the example and its color rows without changing the selected swatch', async (t) => {
+  const page = await open(t)
+  const panel = page.getByRole('region', { name: 'Tonal spotlight' })
+  const list = panel.getByRole('group', { name: 'Highlighted colors' })
+  const row = (label) =>
+    list.getByRole('button', { name: new RegExp('^' + label) })
+  const part = (label) => panel.locator('[data-role="' + label + '"]')
+  const outline = (loc) =>
+    loc.evaluate((el) => getComputedStyle(el).outlineWidth)
+  const ring = (loc) => loc.evaluate((el) => getComputedStyle(el).boxShadow)
+  await button(page, 'Mid tones').click()
+  const initial = await selected(page).getAttribute('aria-label')
+  const normal = await outline(part('Link'))
+  await part('Link').hover()
+  assert.notEqual(await ring(row('Link')), 'none')
+  assert.equal(await ring(row('Button')), 'none')
+  await panel.getByRole('heading').hover()
+  assert.equal(await ring(row('Link')), 'none')
+  await row('Link').hover()
+  assert.notEqual(await outline(part('Link')), normal)
+  assert.equal(await row('Button').getAttribute('aria-pressed'), 'true')
+  assert.equal(await selected(page).getAttribute('aria-label'), initial)
+  await part('Label').hover()
+  assert.notEqual(await ring(row('Button')), 'none')
+  assert.equal(await outline(part('Link')), normal)
+  await button(panel, 'Dark').click()
+  await button(page, 'Highlights').click()
+  await part('Label').hover()
+  assert.notEqual(await ring(row('Label')), 'none')
+  await row('Icon').hover()
+  assert.equal(await part('Icon').getAttribute('data-hovered'), 'true')
+  await panel.getByRole('heading').hover()
+  assert.equal(await panel.locator('[data-hovered=true]').count(), 0)
+})
+
+test('inspecting a part selects its category and keeps the same role when possible', async (t) => {
+  const page = await open(t)
+  const panel = page.getByRole('region', { name: 'Tonal spotlight' })
+  await button(page, 'Highlights').click()
+  await button(panel, 'View project').click()
+  assert.equal(await panel.getByRole('heading').innerText(), 'Mid tones')
+  assert.equal(await selected(page).getAttribute('data-weight'), '600')
+  await button(panel, 'Dark').click()
+  assert.equal(await selected(page).getAttribute('data-weight'), '400')
+  await panel
+    .getByRole('group', { name: 'Highlighted colors' })
+    .getByRole('button', { name: /Button/ })
+    .click()
+  assert.equal(await selected(page).getAttribute('data-weight'), '550')
+  await button(panel, 'Light').click()
+  assert.equal(await selected(page).getAttribute('data-weight'), '550')
+})
+
+test('spotlight follows a manually chosen category through the toolbar theme menu without editing the palette', async (t) => {
+  const page = await open(t)
+  const guide = page.getByRole('region', { name: 'Tonal category chart' })
+  const panel = page.getByRole('region', { name: 'Tonal spotlight' })
+  const initial = await selected(page).getAttribute('aria-label')
+  const palette = await page.evaluate(
+    (key) => localStorage.getItem(key),
+    libraryKey,
+  )
+  await button(guide, 'Mid tones').click()
+  assert.match(await panel.innerText(), /5\.26:1/)
+  assert.equal(
+    await page.locator('[data-weight][data-dimmed=true]').count(),
+    160,
+  )
+  await selected(page).press('ArrowRight')
+  await selected(page).press('ArrowRight')
+  assert.equal(await selected(page).getAttribute('data-weight'), '650')
+  await button(page, 'Theme').click()
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click()
+  await page.keyboard.press('Escape')
+  assert.match(await selected(page).getAttribute('aria-label'), /neutral 900/i)
+  assert.equal(
+    await button(guide, '3/4 tones').getAttribute('aria-pressed'),
+    'true',
+  )
+  await button(panel, 'Light').click()
+  assert.match(await panel.innerText(), /primary 650/i)
+  await button(panel, 'Reset example').click()
+  assert.equal(await selected(page).getAttribute('data-weight'), '550')
+  assert.equal(
+    await button(guide, 'Mid tones').getAttribute('aria-pressed'),
+    'true',
+  )
+  await button(panel, 'Close spotlight').click()
+  assert.equal(await selected(page).getAttribute('aria-label'), initial)
+  assert.equal(
+    await page.evaluate((key) => localStorage.getItem(key), libraryKey),
+    palette,
+  )
+})
+
+test('on phones the active tone stays visible between the scale names and the guide', async (t) => {
+  const page = await open(t, true)
+  const guide = page.getByRole('region', { name: 'Tonal category chart' })
+  for (const band of [
+    'Highlights',
+    '1/4 tones',
+    'Mid tones',
+    '3/4 tones',
+    'Shadows',
+  ]) {
+    await button(guide, band).click()
+    assert.ok(
+      await selected(page).evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return (
+          document
+            .elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+            ?.closest('[data-weight]') === el
+        )
+      }),
+      band,
+    )
+  }
+})
+
+test('the review request, theme controls and mono contrast stay in place', async (t) => {
+  const page = await open(t)
+  const guide = page.getByRole('region', { name: 'Tonal category chart' })
+  await button(guide, 'Mid tones').click()
+  const panel = page.getByRole('region', { name: 'Tonal spotlight' })
+  const contrast = panel.locator('small').first()
+  assert.equal(await contrast.innerText(), 'Contrast with label · 5.26:1')
+  assert.equal(
+    await contrast.evaluate((el) => getComputedStyle(el).fontFamily),
+    await panel
+      .locator('code')
+      .first()
+      .evaluate((el) => getComputedStyle(el).fontFamily),
+  )
+  for (const [width, height] of [
+    [1600, 900],
+    [960, 800],
+    [920, 790],
+    [390, 844],
+    [375, 667],
+    [320, 720],
+  ]) {
+    await page.setViewportSize({ width, height })
+    assert.ok(
+      await panel.evaluate(
+        (el) =>
+          el.scrollHeight === el.clientHeight &&
+          el.scrollWidth === el.clientWidth,
+      ),
+      'panel fits at ' + width,
+    )
+    const positions = async () => [
+      await panel.getByRole('group', { name: 'Theme' }).boundingBox(),
+      await button(panel, 'Inspect card').boundingBox(),
+      (await contrast.boundingBox()).y,
+    ]
+    const initial = await positions()
+    for (const band of [
+      'Highlights',
+      'Shadows',
+      '3/4 tones',
+      '1/4 tones',
+      'Mid tones',
+    ]) {
+      await button(guide, band).click()
+      for (const theme of ['Dark', 'Light']) {
+        await button(panel, theme).click()
+        assert.deepEqual(
+          await positions(),
+          initial,
+          [band, theme, width].join(' '),
+        )
+      }
+    }
+  }
+})

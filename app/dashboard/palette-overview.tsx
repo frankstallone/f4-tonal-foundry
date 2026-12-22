@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ChevronUp, Copy, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -13,6 +13,7 @@ import {
   swatchRole,
 } from '@/src/lib/swatch-display'
 import workspace from '@/components/palette-workspace.module.css'
+import { TonalSpotlight, useSpotlight } from './tonal-spotlight'
 import styles from './dashboard.module.css'
 
 type Preview = ReturnType<typeof usePreviewSettings>
@@ -31,14 +32,34 @@ export function PaletteOverview({
   onEdit: () => void
 }) {
   const scales = palette?.values ?? []
-  const [selection, setSelection] = useState(() => ({
+  const [inspection, setInspection] = useState(() => ({
     row: 0,
     index:
       scales[0]?.swatches.find((swatch) => swatch.isAnchor)?.index ??
       middleIndex,
   }))
+  const { panel, openBand } = useSpotlight(
+    scales,
+    preview.optimization === 'Universal',
+  )
+  const selection = panel?.current ?? inspection
+  const setSelection = panel?.pick ?? setInspection
   const scale = scales[selection.row]
   const selected = scale?.swatches[selection.index]
+  const scroll = useRef<HTMLDivElement>(null)
+  const open = !!panel
+  useLayoutEffect(() => {
+    if (!open) return
+    scroll.current
+      ?.querySelector('[data-weight][aria-pressed=true]')
+      ?.scrollIntoView({ block: 'center', inline: 'nearest' })
+  }, [open, selection.row, selection.index])
+  function closeSpotlight() {
+    panel?.close()
+    scroll.current
+      ?.querySelector<HTMLButtonElement>('button[data-band][aria-pressed=true]')
+      ?.focus({ preventScroll: true })
+  }
   if (!scale || !selected)
     return (
       <main id="main" tabIndex={-1} className="m-auto text-center">
@@ -54,9 +75,17 @@ export function PaletteOverview({
     )
 
   return (
-    <main id="main" tabIndex={-1} className={styles.overview}>
+    <main
+      id="main"
+      tabIndex={-1}
+      className={styles.overview}
+      data-spotlight={open}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') closeSpotlight()
+      }}
+    >
       <h1 className="sr-only">{name} palette</h1>
-      <div className={workspace.scroll}>
+      <div ref={scroll} className={workspace.scroll}>
         <div className={workspace.matrix}>
           <WeightRuler preview={preview} selected={selected} />
           {scales.map(({ id, semantic, swatches, destinationSpace }, row) => {
@@ -90,6 +119,7 @@ export function PaletteOverview({
                 <SwatchGrid
                   name={semantic}
                   swatches={swatches}
+                  spotlight={panel?.current.band}
                   grayscale={grayscale}
                   preview={preview}
                   selected={active ? selected : undefined}
@@ -99,8 +129,22 @@ export function PaletteOverview({
             )
           })}
         </div>
-        <TonalGuide preview={preview} selected={selected.index} />
+        <TonalGuide
+          preview={preview}
+          selected={selected.index}
+          active={panel?.current.band}
+          onSelect={(i) =>
+            i === panel?.current.band ? closeSpotlight() : openBand(i)
+          }
+        />
       </div>
+      {panel && (
+        <TonalSpotlight
+          panel={panel}
+          onClose={closeSpotlight}
+          grayscale={grayscale}
+        />
+      )}
       <SwatchDetails
         name={scale.semantic}
         swatch={selected}
