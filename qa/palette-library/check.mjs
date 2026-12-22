@@ -621,3 +621,32 @@ test('on phones the active tone stays visible between the scale names and the gu
     )
   }
 })
+
+test('spotlight controls and the mono contrast line stay in place across examples', async (t) => {
+  const page = await open(t)
+  await button(page, 'Mid tones').click()
+  const panel = page.getByRole('region', { name: 'Tonal spotlight' })
+  const examples = panel.getByRole('group', { name: 'Example' })
+  const contrast = panel.locator('small')
+  assert.equal(
+    await contrast.evaluate((el) => getComputedStyle(el).fontFamily),
+    await panel
+      .locator('code')
+      .first()
+      .evaluate((el) => getComputedStyle(el).fontFamily),
+  )
+  for (const width of [1600, 920, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    const positions = async () => [
+      await examples.boundingBox(),
+      (await contrast.boundingBox()).y,
+      await panel.getByRole('group', { name: 'Preview colors' }).boundingBox(),
+    ]
+    await button(examples, 'Card').click()
+    const card = await positions()
+    for (const name of ['Button', 'Text']) {
+      await button(examples, name).click()
+      assert.deepEqual(await positions(), card, name + ' at ' + width)
+    }
+  }
+})

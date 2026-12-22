@@ -58,8 +58,14 @@
   color: var(--muted-foreground);
   line-height: 1.4;
 }
+.lesson p {
+  min-block-size: 2lh;
+  max-inline-size: 48ch;
+  text-wrap: balance;
+}
 .lesson small {
   display: block;
+  font-family: var(--mono);
   font-size: 13px;
   margin-top: 8px;
 }
@@ -268,8 +274,11 @@
     padding: 6px 7px;
   }
   .demo {
-    min-height: 100px;
+    min-height: 104px;
     padding: 12px 18px;
+  }
+  .text hr {
+    margin-block: 7px;
   }
   .roles {
     display: grid;
@@ -293,6 +302,9 @@
   }
 }
 @media (max-width: 365px) {
+  .lesson small {
+    font-size: 12px;
+  }
   .group button {
     padding-inline: 4px;
   }
