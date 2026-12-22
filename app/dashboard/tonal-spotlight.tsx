@@ -33,34 +33,49 @@ const examples: Record<Example, Role[]> = {
     ['Heading', '950', '050'],
     ['Details', '650', '300'],
     ['Divider', '150', '850'],
-    ['Link', '600', '350', 'primary'],
+    ['Link', '600', '400', 'primary'],
   ],
 }
 
-const categoryExamples: Record<string, [Example, number][]> = {
-  light: [
-    ['Card', 1],
-    ['Text', 2],
-    ['Button', 0],
-    ['Card', 2],
-    ['Text', 0],
-  ],
-  dark: [
-    ['Card', 2],
-    ['Card', 3],
-    ['Button', 0],
-    ['Card', 1],
-    ['Card', 0],
-  ],
-}
+type Mode = 'light' | 'dark'
+type Application = [example: Example, role: number]
+type Category = (typeof tonalCategories)[number]['label']
 
-const tips = [
-  'Try a bright card against a pale page, or light text on a dark card.',
-  'Try a subtle divider on a light card or secondary text on a dark one.',
-  'Use nearby mid tones for a button and its hover state.',
-  'Try dark text on a light card, or use the same tone for the card in dark mode.',
-  'Near-black tones can anchor a dark page or give a light page a strong heading.',
-]
+const lessons: Record<
+  Category,
+  { description: string; light: Application; dark: Application }
+> = {
+  Highlights: {
+    description:
+      'Light surfaces, elevated backgrounds, and foreground elements on dark surfaces.',
+    light: ['Card', 1],
+    dark: ['Card', 2],
+  },
+  '1/4 tones': {
+    description:
+      'Subtle borders, dividers, tinted backgrounds, and secondary text in dark mode.',
+    light: ['Text', 2],
+    dark: ['Text', 1],
+  },
+  'Mid tones': {
+    description:
+      'Interactive elements, primary actions, focus indicators, and accents.',
+    light: ['Button', 0],
+    dark: ['Text', 3],
+  },
+  '3/4 tones': {
+    description:
+      'Primary text, icons, pressed states, and elevated surfaces in dark mode.',
+    light: ['Card', 2],
+    dark: ['Card', 1],
+  },
+  Shadows: {
+    description:
+      'Dark backgrounds, overlays, and the strongest foreground contrast on light surfaces.',
+    light: ['Text', 0],
+    dark: ['Card', 0],
+  },
+}
 
 function category(weight: string) {
   return tonalCategories.findIndex(
@@ -71,29 +86,43 @@ function category(weight: string) {
 export function useSpotlight(scales: Scale[], universal: boolean) {
   const { resolvedTheme, setTheme } = useTheme()
   const mode = resolvedTheme === 'dark' ? 'dark' : 'light'
-  const [example, setExample] = useState<Example | null>(null)
-  const [role, setRole] = useState(0)
+  const [selection, setSelection] = useState<{
+    band: number
+    manual?: { mode: Mode; example: Example; role: number }
+  } | null>(null)
   const [changes, setChanges] = useState<Record<string, Pick>>({})
-  const key = (i: number) => [mode, example, i].join('/')
-  function show(next: Example, i: number) {
-    setExample(next)
-    setRole(i)
-  }
-  function openBand(i: number) {
-    const [next, position] = categoryExamples[mode][i]
-    const target = [mode, next, position].join('/')
-    if (changes[target] && category(weights[changes[target].index]) !== i) {
-      const remaining = { ...changes }
-      delete remaining[target]
-      setChanges(remaining)
-    }
-    show(next, position)
+  function openBand(band: number) {
+    setSelection({ band })
   }
   function close() {
-    setExample(null)
+    setSelection(null)
     setChanges({})
   }
-  if (!example || !scales.length) return { openBand, panel: null }
+  if (!selection || !scales.length) return { openBand, panel: null }
+
+  const { band, manual } = selection
+  const lesson = lessons[tonalCategories[band].label]
+  // A manual choice belongs to its theme. The other theme shows the same category in use.
+  const [example, role] =
+    manual?.mode === mode
+      ? ([manual.example, manual.role] as const)
+      : lesson[mode]
+  const key = (example: Example, i: number) => [mode, example, i].join('/')
+  function defaultWeight(example: Example, i: number) {
+    const [, light, dark] = examples[example][i]
+    return mode === 'dark' ? dark : universal && light === '075' ? '050' : light
+  }
+  function show(
+    next: Example,
+    i: number,
+    pick: Pick | null = changes[key(next, i)],
+  ) {
+    const weight = pick ? weights[pick.index] : defaultWeight(next, i)
+    setSelection({
+      band: category(weight),
+      manual: { mode, example: next, role: i },
+    })
+  }
 
   const rowFor = (name: string) =>
     Math.max(
@@ -101,30 +130,34 @@ export function useSpotlight(scales: Scale[], universal: boolean) {
       scales.findIndex((s) => s.semantic.toLowerCase() === name),
     )
   const neutral = scales[rowFor('neutral')]
-  const roles = examples[example].map(
-    ([label, light, dark, scale = 'neutral'], i) => {
-      const weight =
-        mode === 'dark' ? dark : universal && light === '075' ? '050' : light
-      const { row, index } = changes[key(i)] ?? {
-        row: rowFor(scale),
-        index: weights.indexOf(weight),
-      }
-      const swatch = scales[row].swatches[index]
-      return {
-        label,
-        row,
-        index,
-        swatch,
-        name: scales[row].semantic,
-        band: category(swatch.weight),
-      }
-    },
-  )
+  const roles = examples[example].map(([label, , , scale = 'neutral'], i) => {
+    const change = changes[key(example, i)]
+    // Don't let an earlier experiment outside the selected band move the spotlight.
+    const useChange =
+      change && (i !== role || category(weights[change.index]) === band)
+    const { row, index } = useChange
+      ? change
+      : {
+          row: rowFor(scale),
+          index: weights.indexOf(defaultWeight(example, i)),
+        }
+    const swatch = scales[row].swatches[index]
+    return {
+      label,
+      changed: !!useChange,
+      row,
+      index,
+      swatch,
+      name: scales[row].semantic,
+      band: category(swatch.weight),
+    }
+  })
   const current = roles[role]
   return {
     openBand,
     panel: {
       example,
+      description: lesson.description,
       role,
       roles,
       current,
@@ -134,16 +167,17 @@ export function useSpotlight(scales: Scale[], universal: boolean) {
       setTheme,
       surface:
         neutral.swatches[weights.indexOf(mode === 'dark' ? '900' : '025')],
-      changed: roles.some((_, i) => changes[key(i)]),
-      reset: () =>
-        setChanges(
-          Object.fromEntries(
-            Object.entries(changes).filter(
-              ([id]) => !id.startsWith(mode + '/' + example + '/'),
-            ),
-          ),
-        ),
-      pick: (pick: Pick) => setChanges({ ...changes, [key(role)]: pick }),
+      changed: roles.some((r) => r.changed),
+      reset: () => {
+        const remaining = { ...changes }
+        roles.forEach((_, i) => delete remaining[key(example, i)])
+        setChanges(remaining)
+        show(example, role, null)
+      },
+      pick: (pick: Pick) => {
+        setChanges({ ...changes, [key(example, role)]: pick })
+        show(example, role, pick)
+      },
     },
   }
 }
@@ -207,9 +241,11 @@ export function TonalSpotlight({
         <div aria-live="polite">
           <h2>
             {tonalCategories[current.band].label} ·{' '}
-            {current.label.toLowerCase()}
+            {current.label === 'Default'
+              ? 'button fill'
+              : current.label.toLowerCase()}
           </h2>
-          <p>{tips[current.band]}</p>
+          <p>{panel.description}</p>
           <small>
             Contrast with{' '}
             {example === 'Button'

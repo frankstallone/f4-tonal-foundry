@@ -524,7 +524,38 @@ test('color copies display a top-centered toast', async (t) => {
   assert.equal(await toast.getAttribute('data-x-position'), 'center')
 })
 
-test('spotlight connects the selected role to the grid across themes without editing the palette', async (t) => {
+test('spotlight keeps the category and description while changing the application in each theme', async (t) => {
+  const page = await open(t)
+  const guide = page.getByRole('region', { name: 'Tonal category chart' })
+  const panel = page.getByRole('region', { name: 'Tonal spotlight' })
+  for (const [band, lightRole, lightWeight, darkRole, darkWeight] of [
+    ['Highlights', 'card', '025', 'heading', '050'],
+    ['1/4 tones', 'divider', '150', 'details', '300'],
+    ['Mid tones', 'button fill', '550', 'link', '400'],
+    ['3/4 tones', 'heading', '900', 'card', '900'],
+    ['Shadows', 'heading', '950', 'page', '950'],
+  ]) {
+    const category = button(guide, band)
+    await category.click()
+    const description = await panel.locator('p').innerText()
+    const check = async (role, weight) => {
+      assert.equal(await category.getAttribute('aria-pressed'), 'true')
+      assert.equal(
+        await panel.getByRole('heading').innerText(),
+        band + ' · ' + role,
+      )
+      assert.equal(await panel.locator('p').innerText(), description)
+      assert.equal(await selected(page).getAttribute('data-weight'), weight)
+    }
+    await check(lightRole, lightWeight)
+    await button(panel, 'Dark').click()
+    await check(darkRole, darkWeight)
+    await button(panel, 'Light').click()
+    await check(lightRole, lightWeight)
+  }
+})
+
+test('spotlight follows a manually chosen category through the toolbar theme menu without editing the palette', async (t) => {
   const page = await open(t)
   const guide = page.getByRole('region', { name: 'Tonal category chart' })
   const panel = page.getByRole('region', { name: 'Tonal spotlight' })
@@ -539,19 +570,25 @@ test('spotlight connects the selected role to the grid across themes without edi
     await page.locator('[data-weight][data-dimmed=true]').count(),
     160,
   )
-  await button(guide, '3/4 tones').click()
+  await selected(page).press('ArrowRight')
+  await selected(page).press('ArrowRight')
+  assert.equal(await selected(page).getAttribute('data-weight'), '650')
+  await button(page, 'Theme').click()
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click()
+  await page.keyboard.press('Escape')
   assert.match(await selected(page).getAttribute('aria-label'), /neutral 900/i)
-  await button(panel, 'Dark').click()
-  await page.locator('html.dark').waitFor()
-  assert.match(await selected(page).getAttribute('aria-label'), /neutral 050/i)
   assert.equal(
-    await button(guide, 'Highlights').getAttribute('aria-pressed'),
+    await button(guide, '3/4 tones').getAttribute('aria-pressed'),
     'true',
   )
-  await selected(page).press('ArrowRight')
-  assert.match(await panel.innerText(), /neutral 075/i)
+  await button(panel, 'Light').click()
+  assert.match(await panel.innerText(), /primary 650/i)
   await button(panel, 'Reset example').click()
-  assert.equal(await selected(page).getAttribute('data-weight'), '050')
+  assert.equal(await selected(page).getAttribute('data-weight'), '550')
+  assert.equal(
+    await button(guide, 'Mid tones').getAttribute('aria-pressed'),
+    'true',
+  )
   await button(panel, 'Close spotlight').click()
   assert.equal(await selected(page).getAttribute('aria-label'), initial)
   assert.equal(
