@@ -496,3 +496,9 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+@container (height < 490px) {
+  .desktopName small {
+    display: none;
+  }
+}

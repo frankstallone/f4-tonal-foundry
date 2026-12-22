@@ -1325,3 +1325,74 @@
     display: block;
   }
 }
+
+.bands button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  border-radius: 5px;
+  padding-block: 4px;
+  margin-block: -4px;
+}
+.bands button:hover,
+.bands button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--highlight) 10%, transparent);
+  color: var(--highlight);
+}
+.bands button[aria-pressed='true'] svg {
+  transform: rotate(180deg);
+}
+.cells button[data-dimmed]:not(:hover, :focus-visible) {
+  opacity: 0.2;
+}
+[data-spotlight='true'] .scroll {
+  scroll-padding-block: 88px 85px;
+}
+[data-spotlight='true'] .guide {
+  position: sticky;
+  bottom: 0;
+  background: var(--muted);
+  z-index: 2;
+  padding-block: 8px 12px;
+}
+@media (min-width: 820px) {
+  [data-spotlight='true'] .scroll {
+    container-type: size;
+    scroll-padding-top: 46px;
+  }
+  [data-spotlight='true'] .matrix {
+    /* Reserve the sticky ruler and category chart above and below the eight starter scales. */
+    --row: clamp(32px, calc((100cqh - 130px) / 8), 88px);
+    --cell: calc(var(--row) - 9px);
+    padding-bottom: 4px;
+  }
+  [data-spotlight='true'] .axis {
+    height: 44px;
+    padding-top: 0;
+  }
+}
+@media (max-width: 819px) {
+  .bands button {
+    gap: 0;
+  }
+  .bands button svg {
+    display: none;
+  }
+  .surface[data-analysis='false'] [data-spotlight='true'] .matrix::before {
+    z-index: 3;
+  }
+  [data-spotlight='true'] .matrix .scaleName {
+    z-index: 4;
+  }
+  [data-spotlight='true'] .guide {
+    z-index: 5;
+  }
+  [data-spotlight='true'] .guide a {
+    display: none;
+  }
+  [data-spotlight='true'] .scroll {
+    scroll-padding-bottom: 58px;
+  }
+}

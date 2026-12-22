@@ -523,3 +523,64 @@ test('color copies display a top-centered toast', async (t) => {
   assert.equal(await toast.getAttribute('data-y-position'), 'top')
   assert.equal(await toast.getAttribute('data-x-position'), 'center')
 })
+
+test('spotlight connects the selected role to the grid across themes without editing the palette', async (t) => {
+  const page = await open(t)
+  const guide = page.getByRole('region', { name: 'Tonal category chart' })
+  const panel = page.getByRole('region', { name: 'Tonal spotlight' })
+  const initial = await selected(page).getAttribute('aria-label')
+  const palette = await page.evaluate(
+    (key) => localStorage.getItem(key),
+    libraryKey,
+  )
+  await button(guide, 'Mid tones').click()
+  assert.match(await panel.innerText(), /5\.26:1/)
+  assert.equal(
+    await page.locator('[data-weight][data-dimmed=true]').count(),
+    160,
+  )
+  await button(guide, '3/4 tones').click()
+  assert.match(await selected(page).getAttribute('aria-label'), /neutral 900/i)
+  await button(panel, 'Dark').click()
+  await page.locator('html.dark').waitFor()
+  assert.match(await selected(page).getAttribute('aria-label'), /neutral 050/i)
+  assert.equal(
+    await button(guide, 'Highlights').getAttribute('aria-pressed'),
+    'true',
+  )
+  await selected(page).press('ArrowRight')
+  assert.match(await panel.innerText(), /neutral 075/i)
+  await button(panel, 'Reset example').click()
+  assert.equal(await selected(page).getAttribute('data-weight'), '050')
+  await button(panel, 'Close spotlight').click()
+  assert.equal(await selected(page).getAttribute('aria-label'), initial)
+  assert.equal(
+    await page.evaluate((key) => localStorage.getItem(key), libraryKey),
+    palette,
+  )
+})
+
+test('on phones the active tone stays visible between the scale names and the guide', async (t) => {
+  const page = await open(t, true)
+  const guide = page.getByRole('region', { name: 'Tonal category chart' })
+  for (const band of [
+    'Highlights',
+    '1/4 tones',
+    'Mid tones',
+    '3/4 tones',
+    'Shadows',
+  ]) {
+    await button(guide, band).click()
+    assert.ok(
+      await selected(page).evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return (
+          document
+            .elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+            ?.closest('[data-weight]') === el
+        )
+      }),
+      band,
+    )
+  }
+})
