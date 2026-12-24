@@ -10,9 +10,7 @@ const eslintConfig = defineConfig([
     files: ['**/*.{js,jsx,ts,tsx}'],
     ...reactHooks.configs.flat.recommended,
   },
-  // Override default ignores of eslint-config-next.
   globalIgnores([
-    // Default ignores of eslint-config-next:
     '.next/**',
     'out/**',
     'build/**',
