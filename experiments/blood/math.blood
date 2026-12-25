@@ -18,6 +18,9 @@ priv struct Triple {
     x: f64
     y: f64
     z: f64
+    // An explicitly missing CSS token is truthy in the reference matrix
+    // multiplier. A generated NaN is falsy and contributes zero.
+    explicit_none: bool = false
 }
 
 priv fn vec(x: f64, y: f64, z: f64) -> Triple { Triple { x, y, z } }
@@ -27,7 +30,7 @@ priv fn zero(n: f64) -> f64 { if n.is_nan() { 0.0 } else { n } }
 priv fn clean(c: Triple) -> Triple { vec(zero(c.x), zero(c.y), zero(c.z)) }
 
 priv fn dot(c: Triple, x: f64, y: f64, z: f64) -> f64 {
-    // Color.js starts accumulation at +0 and treats a missing component as 0.
+    if c.explicit_none { return std.f64.NAN }
     0.0 + x * zero(c.x) + y * zero(c.y) + z * zero(c.z)
 }
 
@@ -49,10 +52,16 @@ priv fn polar(c: Triple, threshold: f64) -> Triple needs { Math } {
 }
 
 priv fn cartesian(c: Triple, ok: bool) -> Triple needs { Math } {
-    if ok && c.z.is_nan() { return vec(c.x, 0.0, 0.0) }
+    let missing_lightness = c.explicit_none && c.x.is_nan()
+    if ok && c.z.is_nan() {
+        return Triple { x: c.x, y: 0.0, z: 0.0, explicit_none: missing_lightness }
+    }
     let chroma = if !ok && c.y < 0.0 { 0.0 } else { c.y }
     let radians = zero(c.z) * std.f64.PI / 180.0
-    vec(c.x, chroma * Math.cos(radians), chroma * Math.sin(radians))
+    Triple {
+        x: c.x, y: chroma * Math.cos(radians), z: chroma * Math.sin(radians),
+        explicit_none: missing_lightness,
+    }
 }
 
 priv fn norm(a: Triple, b: Triple) -> f64 {

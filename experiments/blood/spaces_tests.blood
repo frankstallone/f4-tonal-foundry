@@ -23,3 +23,15 @@ test "all spaces return a midtone through XYZ D65" {
         }
     }
 }
+
+test "an explicit missing channel and an undefined conversion component differ" {
+    provide { Math } {
+        let authored = Color { space: OKLAB, c: vec(1.0, std.f64.NAN, 0.4), tokens: Tokens { y: 2 } }
+        let computed = Color { space: OKLAB, c: authored.c }
+        assert coords(authored, XYZ).y == 0.0
+        assert coords(computed, XYZ).y > 0.8
+        let xyz = Color { space: XYZ, c: vec(0.0, std.f64.NAN, 1.0) }
+        assert lightness(xyz) == 0.0
+        assert coords(xyz, XYZ).y.is_nan()
+    }
+}

@@ -16,6 +16,10 @@ priv fn luv(xyz: Triple) -> Triple needs { Math } {
 
 priv fn luv_xyz(c: Triple) -> Triple needs { Math } {
     if zero(c.x) == 0.0 { return vec(0.0, 0.0, 0.0) }
+    invert_luv(c)
+}
+
+priv fn invert_luv(c: Triple) -> Triple needs { Math } {
     let white = uv(reference(true))
     let u = zero(c.y) / (13.0 * c.x) + white.0
     let v = zero(c.z) / (13.0 * c.x) + white.1

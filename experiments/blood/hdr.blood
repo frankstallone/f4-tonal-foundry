@@ -48,6 +48,7 @@ priv fn ictcp_xyz(c: Triple) -> Triple needs { Math } {
 
 priv fn jzazbz(xyz: Triple) -> Triple needs { Math } {
     let adjusted = vec(1.15 * xyz.x - (1.15 - 1.0) * xyz.z, 0.66 * xyz.y - (0.66 - 1.0) * xyz.x, xyz.z)
+    adjusted.explicit_none = xyz.explicit_none && xyz.z.is_nan()
     let lms = vec(
         pq_encode(dot(adjusted, 0.41478972, 0.579999, 0.0146480), true),
         pq_encode(dot(adjusted, -0.2015100, 1.120649, 0.0531008), true),
@@ -63,6 +64,7 @@ priv fn jzazbz(xyz: Triple) -> Triple needs { Math } {
 
 priv fn jzazbz_xyz(c: Triple) -> Triple needs { Math } {
     let iab = vec((c.x + D0) / (1.0 - 0.56 + 0.56 * (c.x + D0)), c.y, c.z)
+    iab.explicit_none = c.explicit_none && (c.y.is_nan() || c.z.is_nan())
     let lms = vec(
         pq_decode(dot(iab, 1.0, 0.1386050432715393, 0.05804731615611886), true),
         pq_decode(dot(iab, 0.9999999999999999, -0.1386050432715393, -0.05804731615611886), true),

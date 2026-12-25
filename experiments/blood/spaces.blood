@@ -146,15 +146,28 @@ priv fn path(c: Triple, src: u32, dst: u32) -> Triple needs { Math } {
 priv fn components(color: Color) -> Triple {
     let c = color.c
     if !has_tokens(color.tokens) { return clean(c) }
-    vec(
+    let v = vec(
         if color.tokens.x != 0 { c.x } else { zero(c.x) },
         if color.tokens.y != 0 { c.y } else { zero(c.y) },
         if color.tokens.z != 0 { c.z } else { zero(c.z) },
     )
+    v.explicit_none = v.x.is_nan() || v.y.is_nan() || v.z.is_nan()
+    v
 }
 
 priv fn coords(color: Color, dst: u32) -> Triple needs { Math } {
     if color.space == dst { return color.c }
+    // Strict zero comparisons in the reference inverse functions bypass
+    // the black shortcut for a boxed zero (but not for a computed zero).
+    if (color.space == LUV || color.space == LCHUV) && (dst < LUV || dst > HPLUV) &&
+            color.tokens.x != 0 && color.c.x == 0.0 {
+        let c = components(color)
+        let value = if color.space == LCHUV { cartesian(c, false) } else { c }
+        return path(invert_luv(value), XYZ, dst)
+    }
+    if color.space == HCT && color.tokens.z != 0 && color.c.z == 0.0 {
+        return path(invert_hct(components(color)), XYZ, dst)
+    }
     if color.space == SRGB && has_tokens(color.tokens) && dst >= HSL && dst <= HWB {
         return path(rgb_hsl_tokens(components(color), color.tokens), HSL, dst)
     }

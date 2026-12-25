@@ -1,6 +1,5 @@
 namespace tonal
 
-@derive(Copy)
 priv struct Range {
     space: u32
     a: Triple
@@ -56,7 +55,6 @@ priv struct Candidate {
     tokens: Tokens = Tokens {}
 }
 
-@derive(Copy)
 priv struct Sample {
     p: f64
     c: Triple
@@ -69,7 +67,7 @@ priv fn sample(r: Range, p: f64) -> Sample needs { Math } {
     let color = Color { space: r.space, c, tokens: r.tokens }
     // Measure D50 Lab for subdivision and D65 L* for selection. Most
     // interpolation spaces share the same path up to XYZ D65.
-    let xyz = coords(color, XYZ)
+    let xyz = if r.space == XYZ { components(color) } else { coords(color, XYZ) }
     let distance_lab = if r.space == LAB || r.space == LCH || r.space == XYZ50 ||
             r.space == PHOTO || r.space == PHOTO_LINEAR {
         coords(color, LAB)
@@ -122,7 +120,7 @@ priv fn subdivide(start: Color, stop: Color, tween: u32, delta: f64, mut work: S
     while delta > 0.0 && max > delta && work.current.len() < MAX_STEPS {
         let remaining = MAX_STEPS - work.current.len()
         work.next.clear()
-        work.next.push(work.current[0])
+        work.next.push(work.current[0].clone())
         max = 0.0
         for i in 1..work.current.len() {
             let a = work.current[i - 1]
@@ -132,7 +130,7 @@ priv fn subdivide(start: Color, stop: Color, tween: u32, delta: f64, mut work: S
                 max = max.maximum(delta76(mid.lab, a.lab)).maximum(delta76(mid.lab, b.lab))
                 work.next.push(mid)
             }
-            work.next.push(b)
+            work.next.push(b.clone())
         }
         std.mem.swap(mut work.current, mut work.next)
     }

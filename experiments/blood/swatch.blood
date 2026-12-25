@@ -82,7 +82,9 @@ priv fn write_swatch(mut out: [f64], i: u64, s: Swatch, destination: u32, index:
     out[i + 23] = coords(c, OKLAB).x
     out[i + 24] = if c.space == CAM16 { c.c.x } else { cam_lightness(xyz) }
     write_tokens(mut out, i + 26, c.tokens)
-    out[i + 25] = if c.space == HCT { c.c.z } else { lstar(xyz.y) }
+    out[i + 25] = if c.space == HCT { c.c.z }
+        else if c.space == XYZ { s.light }
+        else { lstar(xyz.y) }
 }
 
 @export("swatch")

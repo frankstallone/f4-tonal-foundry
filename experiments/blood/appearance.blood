@@ -120,8 +120,12 @@ priv fn cam_xyz(j: f64, c: f64, h: f64, env: Viewing) -> Triple needs { Math } {
 }
 
 priv fn hct_xyz(c: Triple) -> Triple needs { Math } {
+    if c.z == 0.0 { return vec(0.0, 0.0, 0.0) }
+    invert_hct(c)
+}
+
+priv fn invert_hct(c: Triple) -> Triple needs { Math } {
     let t = c.z
-    if t == 0.0 { return vec(0.0, 0.0, 0.0) }
     let env = viewing(true)
     let y = relative_y(t)
     let j = if t > 0.0 {
