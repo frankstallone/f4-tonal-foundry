@@ -52,6 +52,39 @@ const inputs = [...valid, ...bad]
 const hash = (data) => createHash('sha256').update(data).digest('hex')
 const shadowCases = 1200
 
+// Compare the installed packages, including CSS for the authored swatch,
+// generated swatches and locked endpoints. Always use a pristine reference
+// when checking the generated palette serializer.
+function checkExports(reference, current) {
+  const { random, pick } = generator(0xe48a933)
+  const unit = () => random().toFixed(7)
+  const pct = () => (100 * random()).toFixed(6) + '%'
+  const digest = createHash('sha256')
+  const count = 512
+  for (let i = 0; i < count; i++) {
+    const hue = (random() * 720 - 360).toFixed(5)
+    const anchor = pick([
+      `oklch(${unit()} 0 none)`,
+      `oklch(${pct()} ${pct()} ${hue}deg)`,
+      `oklch(${unit()} ${(random() * 0.4).toFixed(6)} ${hue})`,
+      `color(display-p3 ${pct()} ${unit()} ${unit()})`,
+      '#' +
+        Math.floor(random() * 0x1000000)
+          .toString(16)
+          .padStart(6, '0'),
+    ])
+    const input = single(anchor)
+    const expected = JSON.stringify(reference.generatePalette(input))
+    assert.equal(
+      JSON.stringify(current.generatePalette(input)),
+      expected,
+      anchor,
+    )
+    digest.update(expected)
+  }
+  return { count, sha256: digest.digest('hex') }
+}
+
 function shadows(extend) {
   const { random, pick } = generator(0x310e83b)
   const key = (limit) => {
@@ -271,7 +304,7 @@ async function install(root, dir, experimental) {
     assert.equal(result.status, 0, result.stderr)
     return result.stdout
   })
-  return { types, calls, scales, snapshot: snapshot.stdout }
+  return { types, calls, scales, snapshot: snapshot.stdout, mod }
 }
 const routes = [
   ...inputs.map((v, i) => [i < valid.length ? 200 : 422, JSON.stringify(v)]),
@@ -331,6 +364,7 @@ else {
     assert.equal(current.types, reference.types)
     assert.deepEqual(current.calls, reference.calls)
     assert.deepEqual(current.scales, reference.scales)
+    const generated = checkExports(reference.mod, current.mod)
     assert.equal(
       hash(current.snapshot),
       hash(reference.snapshot),
@@ -348,6 +382,7 @@ else {
           scaleCli: current.scales.length,
           api: routes.length,
           shadowCases,
+          generated,
           typesSha256: hash(current.types),
           callsSha256: hash(JSON.stringify(current.calls)),
           apiSha256: hash(JSON.stringify(responses)),
