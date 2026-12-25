@@ -171,9 +171,13 @@ async function serve(cwd) {
 }
 function browser(cwd, origin, name) {
   const capture = join(dir, name)
-  const lines = command(cwd, qa('performance/browser'), origin, capture).split(
-    '\n',
-  )
+  const lines = command(
+    cwd,
+    node,
+    qa('performance/browser'),
+    origin,
+    capture,
+  ).split('\n')
   const result = { version: lines[0], captures: {} }
   for (const line of lines.slice(1)) {
     const [route, raw] = line.split(/ (.*)/)
@@ -266,6 +270,7 @@ try {
     'build/tonal-native',
   ])
   record('sizes', json(project, qa('blood/sizes'), ref))
+  record('crossings', json(staged, '--import', 'tsx', qa('blood/crossings')))
   for (const [name, cwd] of pair)
     record(name + '.profile', json(cwd, '--import', 'tsx', qa('blood/profile')))
   record(
