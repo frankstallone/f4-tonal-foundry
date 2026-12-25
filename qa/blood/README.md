@@ -1,11 +1,11 @@
 # Original Blood experiment on the Mac mini
 
-The [current engine](../../blood/README.md) ships in the normal build.
+See the [release decision and current measurements](RELEASE.md).
 This report records the original experiment and decision at the time.
 See the [follow-up measurements](NAVIGATION.md) for editor navigation
 and a second round of engine optimization.
 
-**Keep TypeScript in production. Continue the local WASM experiment.**
+At this stage we kept TypeScript in production.
 Blood 0.0.22 generated a complete Prism palette **37.1× faster**. In the
 editor, a hue drag reached the second animation frame 8.1 ms sooner.
 Keyboard edits still took 32.4 ms. The package grew, clients need

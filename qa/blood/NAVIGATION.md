@@ -1,5 +1,8 @@
 # Editing a palette in Blood
 
+These measurements predate the [normal Blood build](RELEASE.md).
+The release fixes the signed-zero discrepancy found in this preview.
+
 [Try the Blood preview](https://f4-tonal-foundry-orj5hnrz9-frankstallonedevs-projects.vercel.app/dashboard) ·
 [Review the deployed changes](https://github.com/frankstallone/f4-tonal-foundry/compare/e48a933...d3adf89) ·
 [Reproduce the measurements](REPRODUCE.md#compare-two-blood-builds)

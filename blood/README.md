@@ -3,7 +3,7 @@
 The dashboard, editor, HTTP endpoint, npm package and CLI use the same
 [Blood 0.0.22](https://github.com/anomalyco/blood/releases/tag/v0.0.22)
 WebAssembly image through the [TypeScript adapter](../src/engine/bridge.ts).
-The [Mac mini comparison](../qa/blood/NAVIGATION.md) separates engine time
+The [Mac mini comparison](../qa/blood/RELEASE.md) separates engine time
 from browser, bridge and startup costs.
 
 ## Run it
@@ -37,16 +37,19 @@ curl -sS -H 'Content-Type: application/json' --data "$palette" http://127.0.0.1:
 ## Regenerate and verify
 
 Edit the Blood sources in this directory. The canonical build uses the
-official Apple Silicon release and the LLVM linker from
+official Blood release and both Clang and the LLVM linker from
 [WASI SDK 29.0](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-29).
-The [CI workflow](../.github/workflows/engine.yml) pins the archive checksums.
-The helper verifies the SDK, extracts the linker under `build/` and leaves
-system tools unchanged. It also accepts a local archive path.
+The [CI workflow](../.github/workflows/engine.yml) rebuilds the same bytes
+with the pinned Linux x86-64 releases. On the Mac, the official
+`blood-0.0.22-macos-arm64.tar.gz` archive has SHA-256
+`c25990eff1787df0a1be04a66173f5f46c32d0c9c90766ec3b28a70d6f17d5c4`.
+The helper checks the archive digest, extracts the SDK under `build/`
+and leaves system tools unchanged. It also accepts a local archive path.
 
 ```sh
 export PATH="$HOME/.blood/bin:$PATH"
 blood --version
-./blood/prepare-linker.sh
+./blood/prepare-wasi.sh
 (cd blood && blood check && blood lint --dead && blood test --release)
 npm run blood:build
 npm run blood:check
