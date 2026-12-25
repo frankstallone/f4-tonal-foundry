@@ -14,7 +14,7 @@ import {
   usePaletteEditorStore,
   type ScaleState,
 } from '@/src/store/palette-editor-store'
-import { parseKey, type Ramp, type Selection } from '@/src/lib/inspector'
+import { oklch, type Ramp, type Selection } from '@/src/lib/inspector'
 import { resolveSwatchDisplay, swatchRole } from '@/src/lib/swatch-display'
 import type { usePreviewSettings } from '@/components/use-preview-settings'
 import type { OutputSpace } from '@/src/lib/palettes'
@@ -84,8 +84,12 @@ export function ColorInspector({
       ? (selected?.value.destination ?? '')
       : (scale.keys[index] ?? '')
   const color =
-    index === null && selected ? toColor(selected.color) : parseKey(raw)
+    index !== null ? ramp.colors[index] : selected && toColor(selected.color)
   const picking = index !== null && !analysis
+  const channels =
+    color && (picking || format === 'OKLCH')
+      ? { coords: oklch(color), alpha: color.alpha }
+      : null
   const setColor = (value: string) => {
     if (index !== null) update(scale.id, index, value)
   }
@@ -168,8 +172,8 @@ export function ColorInspector({
           </Button>
         )}
       </div>
-      {picking && color ? (
-        <OklchPicker color={color} onChange={setColor} />
+      {picking && channels ? (
+        <OklchPicker {...channels} onChange={setColor} />
       ) : selected ? (
         <button
           className={styles.specimen}
@@ -213,7 +217,7 @@ export function ColorInspector({
                     style={{ backgroundColor: value }}
                   />
                   {keyName(i)}
-                  {!parseKey(value) ? ' · Invalid' : ''}
+                  {!ramp.colors[i] ? ' · Invalid' : ''}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -237,10 +241,10 @@ export function ColorInspector({
           </SelectContent>
         </Select>
       </div>
-      {format === 'OKLCH' && color ? (
+      {format === 'OKLCH' && channels ? (
         <ChannelFields
           key={index ?? 'generated'}
-          color={color}
+          {...channels}
           onChange={setColor}
           readOnly={index === null}
         />

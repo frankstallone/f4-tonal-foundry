@@ -3,6 +3,7 @@ import { toColor, weights } from '@/src/engine'
 import { seedPalette } from './palettes'
 import {
   chromaOf,
+  createRampReader,
   normalizeKeys,
   oklch,
   previewRamp,
@@ -11,6 +12,21 @@ import {
 } from './inspector'
 
 describe('palette inspector', () => {
+  it('reuses unchanged editor keys and revalidates edits and output space changes', () => {
+    const read = createRampReader('srgb')
+    const keys = ['color(display-p3 1 0 0)', 'oklch(']
+    const initial = read(keys)
+    expect(initial.colors[1]).toBeNull()
+    expect(read(keys)).toBe(initial)
+    const repaired = read([keys[0], '#fff'])
+    expect(repaired.colors.every(Boolean)).toBe(true)
+    expect(selectionAt(repaired, 0)).toEqual({ key: 1 })
+    expect(read(keys)).toBe(initial)
+    const wide = createRampReader('p3')(keys)
+    expect(wide.swatches).toEqual(previewRamp(keys, 'p3').swatches)
+    expect(wide.swatches).not.toEqual(initial.swatches)
+  })
+
   it('uses the engine’s Prism values and weight order in the grid and chart', () => {
     const ramp = previewRamp(seedPalette.seed[0].keys!, 'auto')
     const anchor = selectedSwatch(ramp, { key: 0 })!

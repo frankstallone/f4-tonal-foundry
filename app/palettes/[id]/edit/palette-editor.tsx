@@ -23,8 +23,7 @@ import {
 } from '@/src/lib/palettes'
 import {
   middleIndex,
-  parseKey,
-  previewRamp,
+  createRampReader,
   selectedSwatch,
   type Selection,
 } from '@/src/lib/inspector'
@@ -189,22 +188,23 @@ function ReadyPaletteEditor({
   const preview = usePreviewSettings()
   const active = scales[activeId] ?? scales[order[0]]
   const keys = active?.keys
-  const ramp = useMemo(
-    () => (keys ? previewRamp(keys, space) : null),
-    [keys, space],
+  const readRamp = useMemo(() => createRampReader(space), [space])
+  const ramps = useMemo(
+    () =>
+      Object.fromEntries(order.map((id) => [id, readRamp(scales[id].keys)])),
+    [scales, order, readRamp],
   )
+  const ramp = active && ramps[active.id]
   const target =
     !keys?.length && 'key' in selection ? { index: middleIndex } : selection
   const selected = ramp && selectedSwatch(ramp, target)
-  const invalidId = order.find((id) =>
-    scales[id].keys.some((key) => !parseKey(key)),
-  )
+  const invalidId = order.find((id) => ramps[id].colors.includes(null))
 
   const editingInvalidKey =
     invalidId !== undefined &&
     active.id === invalidId &&
     'key' in target &&
-    !parseKey(active.keys[target.key])
+    !ramp.colors[target.key]
   const select = (id: number, next: Selection = { key: 0 }) => {
     setActiveId(id)
     setSelection(next)
@@ -269,7 +269,7 @@ function ReadyPaletteEditor({
             className="underline"
             onClick={() => {
               select(invalidId, {
-                key: scales[invalidId].keys.findIndex((key) => !parseKey(key)),
+                key: ramps[invalidId].colors.indexOf(null),
               })
               openInspector()
             }}
@@ -291,7 +291,7 @@ function ReadyPaletteEditor({
               active={active}
               reveal={reveal}
               onRevealEnd={() => setReveal(null)}
-              ramp={ramp}
+              ramps={ramps}
               selected={selected}
               analysis={analysis}
               preview={preview}

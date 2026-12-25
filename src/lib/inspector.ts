@@ -20,8 +20,9 @@ export function parseKey(value: string) {
 export const normalizeKeys = (keys: string[]) =>
   keys.map((key) => key.trim()).filter((key) => parseKey(key))
 
-export function previewRamp(keys: string[], space: OutputSpace) {
-  const valid = keys.flatMap((key, index) => (parseKey(key) ? [index] : []))
+export function previewRamp(keys: readonly string[], space: OutputSpace) {
+  const colors = keys.map(parseKey)
+  const valid = colors.flatMap((color, index) => (color ? [index] : []))
   const { swatches } = buildScaleRamp(
     valid.map((index) => keys[index].trim()),
     {
@@ -33,10 +34,23 @@ export function previewRamp(keys: string[], space: OutputSpace) {
   const keyIndices = swatches.map(({ priority }) =>
     priority ? valid[valid.length - priority] : undefined,
   )
-  return { swatches, keyIndices }
+  return { swatches, keyIndices, colors }
 }
 
 export type Ramp = ReturnType<typeof previewRamp>
+
+// Editor key arrays are replaced on every key edit. Scope reuse to one
+// mounted editor and output space. Old key arrays can be collected.
+export function createRampReader(space: OutputSpace) {
+  const byKeys = new WeakMap<readonly string[], Ramp>()
+  return (keys: readonly string[]) => {
+    const ramp = byKeys.get(keys)
+    if (ramp) return ramp
+    const next = previewRamp(keys, space)
+    byKeys.set(keys, next)
+    return next
+  }
+}
 
 export function selectionAt(ramp: Ramp, index: number): Selection {
   const key = ramp.keyIndices[index]
