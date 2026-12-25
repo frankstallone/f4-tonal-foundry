@@ -135,10 +135,21 @@ function decode() {
 }
 // Clang can lower pow(2,x) to exp2. The other imports are Math intrinsics.
 const env = Object.assign(Object.create(Math), { exp2: Math.pow.bind(null, 2) })
-export const wasm = new WebAssembly.Instance(new WebAssembly.Module(decode()), {
-  env,
-}).exports as Exports
-wasm.__wasm_call_ctors()
+function initialize() {
+  try {
+    const compiled = new WebAssembly.Module(decode())
+    const engine = new WebAssembly.Instance(compiled, { env })
+      .exports as Exports
+    engine.__wasm_call_ctors()
+    return engine
+  } catch (cause) {
+    throw new Error(
+      'The experimental Blood engine requires working WebAssembly. Use the standard TypeScript build if WebAssembly is unavailable.',
+      { cause },
+    )
+  }
+}
+export const wasm = initialize()
 
 // Synchronous, scoped ownership. Allocation and the call itself can grow
 // linear memory. Never retain a typed array across a call into the engine.
