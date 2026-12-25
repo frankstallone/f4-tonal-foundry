@@ -40,11 +40,11 @@ priv fn carry(color: Color, dst: u32) -> Tokens {
     }
     if s >= LUV && s <= HPLUV && dst >= LUV && dst <= HPLUV {
         let l = if s >= HSLUV { color.c.z } else { color.c.x }
-        let light = if !(l >= 0.00000001 && l <= 99.9999999) { 0 }
+        let light = if l < 0.00000001 || l > 99.9999999 || (l.is_nan() && color.c.invalid == 0) { 0 }
             else if s >= HSLUV { t.z } else { t.x }
         let hue = if s >= HSLUV {
-            if color.c.x.is_nan() { 0 } else { t.x }
-        } else if s == LCHUV && !color.c.z.is_nan() { t.z } else { 0 }
+            if color.c.x.is_nan() && color.c.invalid & 1 == 0 { 0 } else { t.x }
+        } else if s == LCHUV && (!color.c.z.is_nan() || color.c.invalid & 4 != 0) { t.z } else { 0 }
         if dst >= HSLUV { return Tokens { x: hue, z: light } }
         if dst == LCHUV { return Tokens { x: light, z: hue } }
         return Tokens { x: light }

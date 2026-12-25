@@ -31,6 +31,54 @@ pub fn opacity(n: f64) -> f64 {
 
 @export("in_gamut")
 pub fn contains(src: [f64], space: u32, epsilon: f64) -> u32 needs { Math } {
-    if src.len() != 6 || space > JZCZHZ { return 0 }
+    if src.len() != KEY || space > JZCZHZ { return 0 }
     if in_gamut(read_color(src, 0), space, epsilon) { 1 } else { 0 }
+}
+
+// In a few grammar-free color() formats the parser can retain a raw
+// string such as "1e-1". JS + concatenates the next term before coercing
+// to a number. Supply the terms to the lexical adapter. The numerical
+// conversion then uses that value only at the affected addition.
+@export("token_suffix")
+pub fn token_suffix(space: u32, n: f64, tail: u32) -> f64 {
+    match space {
+        XYZ => if tail == 0 { 15.0 * n } else { 3.0 * n },
+        REC2020 => REC_ALPHA,
+        JZCZHZ => D0,
+        _ => 16.0,
+    }
+}
+
+priv fn rec_string(x: f64, sum: f64, raw: u32) -> f64 needs { Math } {
+    if raw == 0 || x < REC_BETA * 4.5 { return decode_channel(REC2020, x) }
+    Math.pow((sum - 1.0) / REC_ALPHA, 1.0 / 0.45)
+}
+
+priv fn from_string_tokens(color: Color, dst: u32) -> Option<Triple> needs { Math } {
+    let s = color.space
+    let raw = color.strings
+    let sum = color.joined
+    let c = components(color)
+    if s == REC2020 {
+        let linear = vec(
+            rec_string(c.x, sum.x, raw & 1),
+            rec_string(c.y, sum.y, raw & 2),
+            rec_string(c.z, sum.z, raw & 4),
+        )
+        return .Some(path(linear, REC_LINEAR, dst))
+    }
+    if raw & 1 == 0 { return .None }
+    if s == XYZ && dst >= LUV && dst <= HPLUV {
+        let v = skip_missing(c)
+        let p = (4.0 * v.x / sum.x, 9.0 * v.y / sum.x)
+        return .Some(path(luv_from_uv(v, p), LUV, dst))
+    }
+    if s == LAB65 || ((s == LAB || s == LCH) && dst != LAB && dst != LCH) {
+        let v = if s == LCH { cartesian(c, false) } else { c }
+        return .Some(path(lab_from_sum(v, s == LAB65, sum.x), if s == LAB65 { XYZ } else { XYZ50 }, dst))
+    }
+    if s == JZCZHZ && dst != JZAZBZ {
+        return .Some(path(jz_from_sum(up(c, JZCZHZ), sum.x), ABS_XYZ, dst))
+    }
+    .None
 }

@@ -36,9 +36,9 @@ priv fn lightness(color: Color) -> f64 needs { Math } {
 
 @export("contrast")
 pub fn contrast(src: [f64], method: u32) -> f64 needs { Math } {
-    if src.len() != 12 { return std.f64.NAN }
+    if src.len() != 2 * KEY { return std.f64.NAN }
     let bg = read_color(src, 0)
-    let fg = read_color(src, 6)
+    let fg = read_color(src, KEY)
     if method == 1 { return apca(screen(coords(bg, SRGB)), screen(coords(fg, SRGB))) }
     wcag(coords(bg, XYZ).y, coords(fg, XYZ).y)
 }

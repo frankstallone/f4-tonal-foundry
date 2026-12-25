@@ -41,9 +41,9 @@ priv fn shadow_step(a: Color, b: Color, target: f64) -> Option<Triple> needs { M
 
 @export("shadow")
 pub fn shadow(src: [f64], mut out: [f64], target: f64) -> u32 needs { Math } {
-    if src.len() != 12 || out.len() != 3 { return 0 }
+    if src.len() != 2 * KEY || out.len() != 3 { return 0 }
     let a = read_color(src, 0)
-    let b = read_color(src, 6)
+    let b = read_color(src, KEY)
     let .Some(value) = shadow_step(a, b, target) else { return 1 }
     write_triple(mut out, 0, value)
     if a.space == SRGB && b.space == SRGB { 2 } else { 3 }

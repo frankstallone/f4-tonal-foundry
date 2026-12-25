@@ -51,9 +51,14 @@ priv fn inverse_lab(t: f64) -> f64 needs { Math } {
 }
 
 priv fn lab_xyz(c: Triple, is_d65: bool) -> Triple needs { Math } {
+    lab_from_sum(c, is_d65, c.x + 16.0)
+}
+
+priv fn lab_from_sum(c: Triple, is_d65: bool, sum: f64) -> Triple needs { Math } {
     let white = reference(is_d65)
-    let y = (c.x + 16.0) / 116.0
-    vec(inverse_lab(c.y / 500.0 + y) * white.x, relative_y(c.x), inverse_lab(y - c.z / 200.0) * white.z)
+    let y = sum / 116.0
+    let light = if c.x > 8.0 { Math.pow(y, 3.0) } else { c.x / KAPPA }
+    vec(inverse_lab(c.y / 500.0 + y) * white.x, light, inverse_lab(y - c.z / 200.0) * white.z)
 }
 
 priv fn oklab(c: Triple) -> Triple needs { Math } {

@@ -22,3 +22,24 @@ test "byte rounding handles signed zero and ties toward positive infinity" {
     assert byte(-0.5 / 255.0) == 0.0
     assert 1.0f64.copysign(byte(-0.5 / 255.0)) == -1.0
 }
+
+test "grammar-free exponent tokens preserve the text of a JS addition" {
+    // In color(lab 1e-3 .4 .5), the first token + 16 reads as "1e-316".
+    let key: [f64; 9] = [2.0, 0.001, 0.4, 0.5, 1.0, 71.0, 1e-316, 0.0, 0.0]
+    let c = read_color(key, 0)
+    provide { Math } {
+        assert c.c.x == 0.001
+        assert coords(c, XYZ50).x < -0.01
+        assert coords(c, LCH).x == 0.001
+    }
+}
+
+test "Luv skips missing coordinates and propagates malformed tokens" {
+    let missing = vec(std.f64.NAN, 0.4, 0.5)
+    let invalid = Triple { invalid: 1, ..missing }
+    provide { Math } {
+        assert luv_xyz(missing).y == 0.0
+        assert luv_xyz(invalid).y.is_nan()
+        assert hsluv(polar(invalid, 0.02), false).y.is_nan()
+    }
+}

@@ -63,7 +63,11 @@ priv fn jzazbz(xyz: Triple) -> Triple needs { Math } {
 }
 
 priv fn jzazbz_xyz(c: Triple) -> Triple needs { Math } {
-    let iab = vec((c.x + D0) / (1.0 - 0.56 + 0.56 * (c.x + D0)), c.y, c.z)
+    jz_from_sum(c, c.x + D0)
+}
+
+priv fn jz_from_sum(c: Triple, sum: f64) -> Triple needs { Math } {
+    let iab = vec(sum / (1.0 - 0.56 + 0.56 * sum), c.y, c.z)
     iab.explicit_none = c.explicit_none && (c.y.is_nan() || c.z.is_nan())
     let lms = vec(
         pq_decode(dot(iab, 1.0, 0.1386050432715393, 0.05804731615611886), true),

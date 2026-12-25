@@ -1,7 +1,6 @@
 namespace tonal
 
 priv const AUTO: u32 = 34
-priv const KEY: u64 = 6
 
 priv fn endpoint(value: f64, dst: u32) -> Swatch needs { Math } {
     let s = normalize(Color { space: SRGB, c: vec(value, value, value) }, dst)

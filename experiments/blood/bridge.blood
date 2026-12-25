@@ -1,13 +1,22 @@
 namespace tonal
 
-// One key occupies six doubles: space, x, y, z, alpha, boxed-token mask.
+// One key contains space, x, y, z, alpha, three masks and three optional
+// lexical values. Mask bits 0..2 are tokens, 3..5 malformed numeric tokens,
+// 6..8 raw strings. Normal CSS numbers and editor DTOs need no extra work.
+priv const KEY: u64 = 9
+
 // JS owns both spans. Nothing borrows their storage after a call returns.
 priv fn read_color(data: [f64], i: u64) -> Color {
+    let mask = data[i + 5].to_u32()
+    let c = vec(data[i + 1], data[i + 2], data[i + 3])
+    c.invalid = (mask >> 3) & 7
     Color {
         space: data[i].to_u32(),
-        c: vec(data[i + 1], data[i + 2], data[i + 3]),
+        c,
+        strings: mask >> 6,
+        joined: vec(data[i + 6], data[i + 7], data[i + 8]),
         alpha: data[i + 4],
-        tokens: input_tokens((i / KEY).to_u32(), data[i + 5].to_u32()),
+        tokens: input_tokens((i / KEY).to_u32(), mask),
     }
 }
 
@@ -19,10 +28,12 @@ priv fn write_triple(mut out: [f64], i: u64, c: Triple) {
 
 @export("convert")
 pub fn convert(src: [f64], mut out: [f64], dst: u32) -> u32 needs { Math } {
-    if src.len() != 6 || out.len() < 10 || dst > JZCZHZ { return 0 }
+    if src.len() != KEY || out.len() < 11 || dst > JZCZHZ { return 0 }
     let c = to(read_color(src, 0), dst)
     write_triple(mut out, 0, c.c)
-    write_triple(mut out, 3, css(c, 5))
+    let formatted = css(c, 5)
+    write_triple(mut out, 3, formatted)
+    out[10] = formatted.invalid.to_f64()
     out[6] = precision(c.alpha, 5)
     write_tokens(mut out, 7, c.tokens)
     1

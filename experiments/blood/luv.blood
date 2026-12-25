@@ -6,8 +6,17 @@ priv fn uv(xyz: Triple) -> (f64, f64) {
 }
 
 priv fn luv(xyz: Triple) -> Triple needs { Math } {
-    let c = clean(xyz)
-    let p = uv(c)
+    let c = skip_missing(xyz)
+    luv_from_uv(c, uv(c))
+}
+
+priv fn skip_missing(c: Triple) -> Triple {
+    vec(if c.invalid & 1 != 0 { c.x } else { zero(c.x) },
+        if c.invalid & 2 != 0 { c.y } else { zero(c.y) },
+        if c.invalid & 4 != 0 { c.z } else { zero(c.z) })
+}
+
+priv fn luv_from_uv(c: Triple, p: (f64, f64)) -> Triple needs { Math } {
     if !p.0.is_finite() || !p.1.is_finite() { return vec(0.0, 0.0, 0.0) }
     let white = uv(reference(true))
     let l = if c.y <= EPSILON { KAPPA * c.y } else { 116.0 * Math.cbrt(c.y) - 16.0 }
@@ -15,14 +24,15 @@ priv fn luv(xyz: Triple) -> Triple needs { Math } {
 }
 
 priv fn luv_xyz(c: Triple) -> Triple needs { Math } {
-    if zero(c.x) == 0.0 { return vec(0.0, 0.0, 0.0) }
+    if c.invalid & 1 == 0 && zero(c.x) == 0.0 { return vec(0.0, 0.0, 0.0) }
     invert_luv(c)
 }
 
 priv fn invert_luv(c: Triple) -> Triple needs { Math } {
     let white = uv(reference(true))
-    let u = zero(c.y) / (13.0 * c.x) + white.0
-    let v = zero(c.z) / (13.0 * c.x) + white.1
+    let clean = skip_missing(c)
+    let u = clean.y / (13.0 * c.x) + white.0
+    let v = clean.z / (13.0 * c.x) + white.1
     let y = relative_y(c.x)
     vec(y * (9.0 * u / (4.0 * v)), y, y * ((12.0 - 3.0 * u - 20.0 * v) / (4.0 * v)))
 }
@@ -59,17 +69,23 @@ priv fn chroma_limit(l: f64, h: f64, pastel: bool) -> f64 needs { Math } {
 }
 
 priv fn hsluv(c: Triple, pastel: bool) -> Triple needs { Math } {
-    let h = zero(c.z)
-    let l = zero(c.x)
+    let source = skip_missing(c)
+    let h = source.z
+    let l = source.x
     if l > 99.9999999 { return vec(h, 0.0, 100.0) }
     if l < 0.00000001 { return vec(h, 0.0, 0.0) }
-    vec(h, zero(c.y) / chroma_limit(l, h, pastel) * 100.0, l)
+    let result = vec(h, source.y / chroma_limit(l, h, pastel) * 100.0, l)
+    result.invalid = (c.invalid >> 2) | ((c.invalid & 1) << 2)
+    result
 }
 
 priv fn hsluv_lch(c: Triple, pastel: bool) -> Triple needs { Math } {
-    let h = zero(c.x)
-    let l = zero(c.z)
+    let source = skip_missing(c)
+    let h = source.x
+    let l = source.z
     if l > 99.9999999 { return vec(100.0, 0.0, h) }
     if l < 0.00000001 { return vec(0.0, 0.0, h) }
-    vec(l, chroma_limit(l, h, pastel) / 100.0 * zero(c.y), h)
+    let result = vec(l, chroma_limit(l, h, pastel) / 100.0 * source.y, h)
+    result.invalid = (c.invalid >> 2) | ((c.invalid & 1) << 2)
+    result
 }

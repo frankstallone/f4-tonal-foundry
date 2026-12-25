@@ -21,6 +21,9 @@ priv struct Triple {
     // An explicitly missing CSS token is truthy in the reference matrix
     // multiplier. A generated NaN is falsy and contributes zero.
     explicit_none: bool = false
+    // A malformed, boxed number is not the "none" token. The Luv
+    // family skips missing components but propagates malformed values.
+    invalid: u32 = 0
 }
 
 priv fn vec(x: f64, y: f64, z: f64) -> Triple { Triple { x, y, z } }
@@ -48,19 +51,21 @@ priv fn polar(c: Triple, threshold: f64) -> Triple needs { Math } {
     } else {
         constrain(Math.atan2(c.z, c.y) * 180.0 / std.f64.PI)
     }
-    vec(c.x, (c.y * c.y + c.z * c.z).sqrt(), h)
+    let result = vec(c.x, (c.y * c.y + c.z * c.z).sqrt(), h)
+    result.invalid = c.invalid & 1
+    result
 }
 
 priv fn cartesian(c: Triple, ok: bool) -> Triple needs { Math } {
     let missing_lightness = c.explicit_none && c.x.is_nan()
     if ok && c.z.is_nan() {
-        return Triple { x: c.x, y: 0.0, z: 0.0, explicit_none: missing_lightness }
+        return Triple { x: c.x, y: 0.0, z: 0.0, explicit_none: missing_lightness, invalid: c.invalid & 1 }
     }
     let chroma = if !ok && c.y < 0.0 { 0.0 } else { c.y }
     let radians = zero(c.z) * std.f64.PI / 180.0
     Triple {
         x: c.x, y: chroma * Math.cos(radians), z: chroma * Math.sin(radians),
-        explicit_none: missing_lightness,
+        explicit_none: missing_lightness, invalid: c.invalid & 1,
     }
 }
 

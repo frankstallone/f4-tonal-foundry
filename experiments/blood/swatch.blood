@@ -48,7 +48,7 @@ priv fn normalize(input: Color, destination: u32) -> Swatch needs { Math } {
 priv const UNMAPPED_SRGB: u32 = 35
 priv fn output_space(dst: u32) -> u32 { if dst == UNMAPPED_SRGB { SRGB } else { dst } }
 
-priv const ROW: u64 = 29
+priv const ROW: u64 = 30
 
 // Each output row contains the full color, identity and flags, display
 // coordinates for origin and destination, hex and all eight metrics.
@@ -82,6 +82,7 @@ priv fn write_swatch(mut out: [f64], i: u64, s: Swatch, destination: u32, index:
     out[i + 23] = coords(c, OKLAB).x
     out[i + 24] = if c.space == CAM16 { c.c.x } else { cam_lightness(xyz) }
     write_tokens(mut out, i + 26, c.tokens)
+    out[i + 29] = (origin.invalid | (dest.invalid << 3)).to_f64()
     out[i + 25] = if c.space == HCT { c.c.z }
         else if c.space == XYZ { s.light }
         else { lstar(xyz.y) }
@@ -89,7 +90,7 @@ priv fn write_swatch(mut out: [f64], i: u64, s: Swatch, destination: u32, index:
 
 @export("swatch")
 pub fn swatch(src: [f64], mut out: [f64], destination: u32) -> u32 needs { Math } {
-    if src.len() != 6 || out.len() < ROW || (destination > JZCZHZ && destination != UNMAPPED_SRGB) { return 0 }
+    if src.len() != KEY || out.len() < ROW || (destination > JZCZHZ && destination != UNMAPPED_SRGB) { return 0 }
     let s = normalize(read_color(src, 0), destination)
     write_swatch(mut out, 0, s, output_space(destination), nearest(s.light, TARGETS))
     1

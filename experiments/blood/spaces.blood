@@ -38,7 +38,7 @@ priv const ICTCP: u32 = 31
 priv const JZAZBZ: u32 = 32
 priv const JZCZHZ: u32 = 33
 
-@derive(Copy, Show)
+@derive(Show)
 priv struct Color {
     space: u32
     c: Triple
@@ -46,6 +46,8 @@ priv struct Color {
     // Color.js distinguishes boxed CSS tokens from primitive numbers in
     // its missing-component checks and RGB hue selection.
     tokens: Tokens = Tokens {}
+    strings: u32 = 0
+    joined: Triple = Triple { x: 0.0, y: 0.0, z: 0.0 }
 }
 
 priv fn parent(s: u32) -> u32 {
@@ -98,7 +100,9 @@ priv fn up(c: Triple, s: u32) -> Triple needs { Math } {
         JZAZBZ => jzazbz_xyz(c),
         JZCZHZ => {
             let h = c.z * std.f64.PI / 180.0
-            vec(c.x, c.y * Math.cos(h), c.y * Math.sin(h))
+            let result = vec(c.x, c.y * Math.cos(h), c.y * Math.sin(h))
+            result.invalid = c.invalid & 1
+            result
         },
         _ => vec(decode_channel(s, c.x), decode_channel(s, c.y), decode_channel(s, c.z)),
     }
@@ -151,12 +155,16 @@ priv fn components(color: Color) -> Triple {
         if color.tokens.y != 0 { c.y } else { zero(c.y) },
         if color.tokens.z != 0 { c.z } else { zero(c.z) },
     )
+    v.invalid = c.invalid
     v.explicit_none = v.x.is_nan() || v.y.is_nan() || v.z.is_nan()
     v
 }
 
 priv fn coords(color: Color, dst: u32) -> Triple needs { Math } {
     if color.space == dst { return color.c }
+    if color.strings != 0 {
+        if from_string_tokens(color, dst) is .Some(result) { return result }
+    }
     // Strict zero comparisons in the reference inverse functions bypass
     // the black shortcut for a boxed zero (but not for a computed zero).
     if (color.space == LUV || color.space == LCHUV) && (dst < LUV || dst > HPLUV) &&
@@ -176,5 +184,9 @@ priv fn coords(color: Color, dst: u32) -> Triple needs { Math } {
 
 priv fn to(color: Color, dst: u32) -> Color needs { Math } {
     if color.space == dst { return color }
-    Color { space: dst, c: coords(color, dst), alpha: color.alpha, tokens: carry(color, dst) }
+    let c = coords(color, dst)
+    if color.space >= HSL && color.space <= HWB && dst >= HSL && dst <= HWB {
+        c.invalid = color.c.invalid & 1
+    }
+    Color { space: dst, c, alpha: color.alpha, tokens: carry(color, dst) }
 }

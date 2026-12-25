@@ -9,7 +9,7 @@ test "equidistant keys favor the lighter target, even around the shadow steps" {
 }
 
 test "primary swatch quantization and metrics" {
-    let key: [f64; 6] = [8.0, 0.2, 0.4, 1.0, 1.0, 0.0]
+    let key: [f64; 9] = [8.0, 0.2, 0.4, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0]
     let row = Vec.filled<f64>(ROW, 0.0)
     provide { Math } {
         let s = normalize(read_color(key, 0), SRGB)

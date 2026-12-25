@@ -1,7 +1,7 @@
 namespace tonal
 
 test "a sparse mapped blue changes the next candidate at weight 100" {
-    let keys: [f64; 7] = [1.0, 8.0, 0.0, 0.0, 1.0, 1.0, 0.0]
+    let keys: [f64; 10] = [1.0, 8.0, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0]
     let out = Vec.filled<f64>(1 + 25 * ROW, 0.0)
     provide { Math } {
         assert build_palette(keys, TARGETS, mut out, OKLCH, SRGB, 20.0) == 1
@@ -14,10 +14,10 @@ test "a sparse mapped blue changes the next candidate at weight 100" {
 }
 
 test "multi-scale batches preserve collisions, locked endpoints, and key alpha" {
-    let keys: [f64; 14] = [
+    let keys: [f64; 20] = [
         2.0,
-        8.0, 0.2, 0.4, 1.0, 1.0, 0.0,
-        8.0, 0.2, 0.4, 1.0, 0.3, 0.0,
+        8.0, 0.2, 0.4, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0,
+        8.0, 0.2, 0.4, 1.0, 0.3, 0.0, 0.0, 0.0, 0.0,
         0.0,
     ]
     let stride = 1 + 25 * ROW
