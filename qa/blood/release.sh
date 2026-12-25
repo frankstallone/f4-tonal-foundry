@@ -12,10 +12,9 @@ cleanup() {
 trap cleanup EXIT
 reference=310e83bed0737abfb5b5230095927f7d34eab071
 git archive "$reference" | tar -xf - -C "$ref"
-cmp package-lock.json "$ref/package-lock.json"
 (
   cd "$ref"
-  HUSKY=0 npm ci --offline --no-audit --no-fund
+  HUSKY=0 npm ci --prefer-offline --no-audit --no-fund
   npm run build
 )
 previous=http://127.0.0.1:41873

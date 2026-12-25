@@ -212,7 +212,9 @@ async function install(root, dir, usesBlood) {
     'npm',
     [
       'install',
-      '--offline',
+      // npm ci caches the tarball, but a clean runner still needs registry
+      // metadata to resolve the TypeScript package's pinned colorjs.io.
+      usesBlood ? '--offline' : '--prefer-offline',
       '--no-fund',
       '--no-audit',
       '--ignore-scripts',
@@ -220,6 +222,16 @@ async function install(root, dir, usesBlood) {
     ],
     { cwd: dir, stdio: 'pipe' },
   )
+  const dependency = 'node_modules/colorjs.io'
+  const installed = JSON.parse(readFileSync(join(dir, 'package-lock.json')))
+  if (usesBlood) assert.equal(installed.packages[dependency], undefined)
+  else {
+    const locked = JSON.parse(readFileSync(join(root, 'package-lock.json')))
+    assert.equal(
+      installed.packages[dependency].integrity,
+      locked.packages[dependency].integrity,
+    )
+  }
   const load = createRequire(join(dir, 'package.json'))
   const mod = load('tonal-foundry')
   const bin = join(dir, 'node_modules/tonal-foundry/bin/tonal-foundry.mjs')
