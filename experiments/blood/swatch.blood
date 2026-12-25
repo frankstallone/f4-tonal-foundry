@@ -25,21 +25,38 @@ priv fn nearest(light: f64, targets: [f64]) -> u32 {
 priv struct Swatch {
     color: Color
     srgb: Color
+    xyz: Triple
     mapped: bool
     light: f64
     priority: u64 = 0
     locked: bool = false
 }
 
+// The conversion to sRGB already passes through D65 XYZ, except for
+// the sRGB family. An authored XYZ must still apply its missing-channel
+// rules on the first edge. Do not round-trip either through XYZ.
+priv fn swatch_rgb(color: Color, xyz: Triple) -> Color needs { Math } {
+    if color.space == XYZ || (color.space >= LINEAR && color.space <= HWB) {
+        return to(color, SRGB)
+    }
+    Color { space: SRGB, c: path(xyz, XYZ, SRGB), alpha: color.alpha }
+}
+
 priv fn normalize(input: Color, destination: u32) -> Swatch needs { Math, Lexical } {
-    let rgb = to(input, SRGB)
+    let xyz = coords(input, XYZ)
+    let rgb = swatch_rgb(input, xyz)
     let should_map = destination == SRGB && !in_gamut(rgb, SRGB, GAMUT_EPSILON)
     let color = if should_map { to(mapped(input, SRGB), input.space) } else { input }
+    if should_map {
+        xyz = coords(color, XYZ)
+        rgb = swatch_rgb(color, xyz)
+    }
     Swatch {
         color,
-        srgb: if should_map { to(color, SRGB) } else { rgb },
+        srgb: rgb,
+        xyz,
         mapped: should_map,
-        light: lightness(color),
+        light: d65_lightness(color, xyz),
     }
 }
 
@@ -74,7 +91,7 @@ priv fn write_swatch(
     write_triple(mut out, i + 13, dest)
     out[i + 16] = precision(c.alpha, 5)
     out[i + 17] = hex_value(rgb)
-    let xyz = coords(c, XYZ)
+    let xyz = s.xyz
     let bg = screen(s.srgb.c)
     out[i + 18] = wcag(xyz.y, 1.0)
     out[i + 19] = wcag(xyz.y, 0.0)
@@ -86,8 +103,8 @@ priv fn write_swatch(
     write_tokens(mut out, i + 26, c.tokens)
     out[i + 29] = (origin.invalid | (dest.invalid << 3)).to_f64()
     out[i + 25] = if c.space == HCT { c.c.z }
-        else if c.space == XYZ { s.light }
-        else { lstar(xyz.y) }
+        else if c.space == LAB65 { lstar(xyz.y) }
+        else { s.light }
 }
 
 @export("swatch")

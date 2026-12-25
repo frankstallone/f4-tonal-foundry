@@ -22,6 +22,29 @@ test "primary swatch quantization and metrics" {
     }
 }
 
+test "sharing a swatch's XYZ preserves the original conversion path for every space" {
+    provide { Math, Lexical } {
+        let mid = Color { space: XYZ, c: vec(0.19, 0.2, 0.18), alpha: 0.5 }
+        let wide = Color { space: P3, c: vec(1.0, 0.25, 0.0) }
+        for source in [mid, wide] {
+            for i in 0..34 {
+                let s = normalize(to(source, i.to_u32()), SRGB)
+                let rgb = to(s.color, SRGB)
+                let xyz = coords(s.color, XYZ)
+                assert s.srgb.alpha == rgb.alpha
+                assert s.srgb.c.x == rgb.c.x && s.srgb.c.y == rgb.c.y && s.srgb.c.z == rgb.c.z
+                assert s.xyz.x == xyz.x && s.xyz.y == xyz.y && s.xyz.z == xyz.z
+                assert s.light == lightness(s.color)
+            }
+        }
+        let missing = Color { space: XYZ, c: vec(0.1, std.f64.NAN, 0.2) }
+        let s = normalize(missing, P3)
+        assert s.xyz.y.is_nan()
+        assert s.light == 0.0
+        assert s.srgb.c.y == coords(missing, SRGB).y
+    }
+}
+
 test "APCA black clamp, polarity and low-contrast noise gate" {
     provide { Math } {
         let white = screen(vec(1.0, 1.0, 1.0))

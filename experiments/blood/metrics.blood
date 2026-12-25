@@ -42,12 +42,16 @@ priv fn references() -> References needs { Math } {
     }
 }
 
-priv fn lightness(color: Color) -> f64 needs { Math } {
+priv fn d65_lightness(color: Color, xyz: Triple) -> f64 needs { Math } {
     if color.space == LAB65 { return color.c.x }
     // XYZ -> Lab is a conversion. A primitive missing Y becomes zero
     // here even though WCAG reads the unmodified XYZ coordinate.
     if color.space == XYZ { return lstar(components(color).y) }
-    lstar(coords(color, XYZ).y)
+    lstar(xyz.y)
+}
+
+priv fn lightness(color: Color) -> f64 needs { Math } {
+    d65_lightness(color, coords(color, XYZ))
 }
 
 @export("contrast")
