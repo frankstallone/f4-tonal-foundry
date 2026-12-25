@@ -1,0 +1,141 @@
+namespace tonal
+
+@derive(Copy)
+priv struct Range {
+    space: u32
+    a: Triple
+    b: Triple
+}
+
+priv fn shorter(x: f64, y: f64) -> (f64, f64) {
+    let a = constrain(if x.is_nan() { y } else { x })
+    let b = constrain(if y.is_nan() { x } else { y })
+    if b - a > 180.0 { a += 360.0 }
+    else if b - a < -180.0 { b += 360.0 }
+    (a, b)
+}
+
+priv fn color_range(start: Color, stop: Color, space: u32) -> Range needs { Math } {
+    let a = mapped(to(start, space), space).c
+    let b = mapped(to(stop, space), space).c
+    if space == LCH || space == OKLCH || space == LCHUV || space == CAM16 {
+        let h = shorter(a.z, b.z)
+        a.z = h.0
+        b.z = h.1
+    } else if cylindrical(space) || space == HCT {
+        let h = shorter(a.x, b.x)
+        a.x = h.0
+        b.x = h.1
+    }
+    // Color.js adjusts coordinates named "h" only (JzCzHz uses "hz").
+    Range { space, a, b }
+}
+
+priv fn blend(a: f64, b: f64, p: f64) -> f64 {
+    if a.is_nan() { b } else if b.is_nan() { a } else { a + (b - a) * p }
+}
+
+priv fn interpolate(r: Range, p: f64) -> Triple {
+    vec(blend(r.a.x, r.b.x, p), blend(r.a.y, r.b.y, p), blend(r.a.z, r.b.z, p))
+}
+
+@derive(Copy)
+priv struct Candidate {
+    c: Triple
+    light: f64
+}
+
+@derive(Copy)
+priv struct Sample {
+    p: f64
+    value: Candidate
+    lab: Triple
+}
+
+priv fn sample(r: Range, p: f64) -> Sample needs { Math } {
+    let c = interpolate(r, p)
+    let color = Color { space: r.space, c }
+    // Measure D50 Lab for subdivision and D65 L* for selection. Most
+    // interpolation spaces share the same path up to XYZ D65.
+    let xyz = coords(color, XYZ)
+    let distance_lab = if r.space == LAB || r.space == LCH || r.space == XYZ50 ||
+            r.space == PHOTO || r.space == PHOTO_LINEAR {
+        coords(color, LAB)
+    } else { lab(d50(xyz), false) }
+    let light = if r.space == LAB65 { c.x } else { lstar(xyz.y) }
+    Sample { p, value: Candidate { c, light }, lab: distance_lab }
+}
+
+priv fn delta76(a: Triple, b: Triple) -> f64 {
+    let x = zero(a.x - b.x)
+    let y = zero(a.y - b.y)
+    let z = zero(a.z - b.z)
+    (x * x + y * y + z * z).sqrt()
+}
+
+priv const MAX_STEPS: u64 = 1000
+
+priv struct Scratch {
+    current: Vec<Sample>
+    next: Vec<Sample>
+    candidates: Vec<Candidate>
+}
+
+priv fn scratch() -> Scratch {
+    Scratch {
+        current: Vec.with_capacity(MAX_STEPS),
+        next: Vec.with_capacity(MAX_STEPS),
+        candidates: Vec.with_capacity(MAX_STEPS),
+    }
+}
+
+priv fn subdivide(start: Color, stop: Color, tween: u32, delta: f64, mut work: Scratch) needs { Math } {
+    let r = color_range(start, stop, tween)
+    let total = delta76(coords(start, LAB), coords(stop, LAB))
+    let n: u64 = if delta > 0.0 {
+        ((total / delta).ceil() + 1.0).max(2.0).min(MAX_STEPS.to_f64()).to_u64()
+    } else { 2 }
+    let step = 1.0 / (n - 1).to_f64()
+    work.current.clear()
+    let max: f64 = 0.0
+    for i in 0..n {
+        let point = sample(r, i.to_f64() * step)
+        if i > 0 && delta > 0.0 {
+            max = max.maximum(delta76(work.current[i - 1].lab, point.lab))
+        }
+        work.current.push(point)
+    }
+    // Bisect *all* intervals, left to right. When the last pass reaches
+    // the cap mid-segment, keep the unrefined suffix in its original order.
+    while delta > 0.0 && max > delta && work.current.len() < MAX_STEPS {
+        let remaining = MAX_STEPS - work.current.len()
+        work.next.clear()
+        work.next.push(work.current[0])
+        max = 0.0
+        for i in 1..work.current.len() {
+            let a = work.current[i - 1]
+            let b = work.current[i]
+            if i <= remaining {
+                let mid = sample(r, (a.p + b.p) / 2.0)
+                max = max.maximum(delta76(mid.lab, a.lab)).maximum(delta76(mid.lab, b.lab))
+                work.next.push(mid)
+            }
+            work.next.push(b)
+        }
+        std.mem.swap(mut work.current, mut work.next)
+    }
+    for point in work.current { work.candidates.push(point.value) }
+}
+
+priv fn closest(candidates: [Candidate], target: f64) -> u64 {
+    let best: u64 = 0
+    let min = (candidates[0].light - target).abs()
+    for i in 1..candidates.len() {
+        let distance = (candidates[i].light - target).abs()
+        if distance < min {
+            min = distance
+            best = i
+        }
+    }
+    best
+}

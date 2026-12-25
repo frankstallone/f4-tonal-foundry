@@ -1,0 +1,33 @@
+namespace tonal
+
+test "hue follows the short arc and preserves the direction of half turns" {
+    assert shorter(10.0, 350.0).0 == 370.0
+    assert shorter(350.0, 10.0).1 == 370.0
+    assert shorter(0.0, 180.0).0 == 0.0
+    assert shorter(180.0, 0.0).1 == 0.0
+    assert shorter(std.f64.NAN, -30.0).0 == 330.0
+    assert shorter(std.f64.NAN, std.f64.NAN).1.is_nan()
+}
+
+test "sparse ties select the first candidate" {
+    let a = Candidate { c: vec(1.0, 0.0, 0.0), light: 52.0 }
+    let b = Candidate { c: vec(0.0, 0.0, 1.0), light: 48.0 }
+    let values: [Candidate; 2] = [a, b]
+    assert closest(values, 50.0) == 0
+    assert closest(values, 49.75) == 1
+}
+
+test "adaptive samples are ordered, capped, and cover both ends" {
+    provide { Math } {
+        let a = Color { space: SRGB, c: vec(1.0, 1.0, 1.0) }
+        let b = Color { space: SRGB, c: vec(0.0, 0.0, 1.0) }
+        let work = scratch()
+        subdivide(a, b, OKLCH, 0.25, mut work)
+        assert work.candidates.len() == MAX_STEPS
+        assert work.current[0].p == 0.0
+        assert work.current[MAX_STEPS - 1].p == 1.0
+        for i in 1..work.current.len() {
+            assert work.current[i - 1].p < work.current[i].p
+        }
+    }
+}
