@@ -61,6 +61,26 @@ describe('generatePalette', () => {
     ).toBe(hex)
   })
 
+  it('exports the same OKLCH as the dashboard after normalization', () => {
+    const scales = [
+      { name: 'neutral', anchor: 'oklch(50% 0 none)' },
+      { name: 'mapped', anchor: 'oklch(.55 .4 -40deg)' },
+      { name: 'wide', anchor: 'color(display-p3 1 .25 0)' },
+      { name: 'ends', anchor: '#fff', supporting: ['#000'] },
+    ]
+    const generated = generatePalette({ scales })
+    const dashboard = buildPalette(
+      scales.map(({ name, anchor, supporting = [] }, index) => ({
+        index,
+        semantic: name,
+        keys: [anchor, ...supporting],
+      })),
+      { destinationSpace: 'srgb' },
+    )
+    const exported = buildExportPayload(generated.name, dashboard.values)
+    expect(generated.scales).toMatchObject(exported.scales)
+  })
+
   it('does not impose the hosted scale or key limits on local generation', () => {
     const scales = Array.from({ length: 6 }, (_, i) => ({
       name: 'scale-' + i,

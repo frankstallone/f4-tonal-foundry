@@ -138,7 +138,17 @@ export function generatePalette(input: PaletteInput): GeneratedPalette {
     return {
       name: scale.semantic,
       swatches: scale.swatches.map((swatch) => {
-        const result: GeneratedSwatch = exportSwatch(swatch)
+        // These opaque swatches come straight from the engine. For an
+        // OKLCH origin its already formatted CSS is the export value.
+        // Reconstruct other colors through the usual conversion path.
+        const result: GeneratedSwatch =
+          swatch.color.spaceId === 'oklch'
+            ? {
+                weight: swatch.weight,
+                hex: swatch.hex,
+                oklch: swatch.value.origin,
+              }
+            : exportSwatch(swatch)
         if (swatch.isAnchor) result.key = 'anchor'
         if (swatch.isKey) result.key = 'supporting'
         return result

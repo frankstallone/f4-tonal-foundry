@@ -1,6 +1,5 @@
 import { useState, type CSSProperties, type PointerEvent } from 'react'
-import type Color from 'colorjs.io'
-import { oklch } from '@/src/lib/inspector'
+import type { oklch } from '@/src/lib/inspector'
 import styles from '@/components/palette-workspace.module.css'
 
 // Each horizontal slice interpolates chroma at a constant OKLab lightness.
@@ -18,7 +17,8 @@ const spectrum =
   ')'
 
 type Props = {
-  color: Color
+  coords: ReturnType<typeof oklch>
+  alpha: number
   onChange: (value: string) => void
 }
 
@@ -26,8 +26,7 @@ function cssColor({ l, c, h }: ReturnType<typeof oklch>, alpha: number) {
   return `oklch(${+l.toFixed(4)}% ${+c.toFixed(6)} ${+h.toFixed(4)}${alpha < 1 ? ' / ' + alpha : ''})`
 }
 
-export function OklchPicker({ color, onChange }: Props) {
-  const coords = oklch(color)
+export function OklchPicker({ coords, alpha, onChange }: Props) {
   const { l, c, h } = coords
   const maxC = Math.max(0.25, c)
   const pick = (event: PointerEvent<HTMLDivElement>) => {
@@ -40,7 +39,7 @@ export function OklchPicker({ color, onChange }: Props) {
           c: maxC * ratio((event.clientX - rect.left) / rect.width),
           h,
         },
-        color.alpha,
+        alpha,
       ),
     )
   }
@@ -83,9 +82,7 @@ export function OklchPicker({ color, onChange }: Props) {
           } as CSSProperties
         }
         onChange={(e) =>
-          onChange(
-            cssColor({ ...coords, h: e.target.valueAsNumber }, color.alpha),
-          )
+          onChange(cssColor({ ...coords, h: e.target.valueAsNumber }, alpha))
         }
       />
     </div>
@@ -99,11 +96,11 @@ const channels = [
 ] as const
 
 export function ChannelFields({
-  color,
+  coords,
+  alpha,
   onChange,
   readOnly,
 }: Props & { readOnly: boolean }) {
-  const coords = oklch(color)
   const [draft, setDraft] = useState<{ axis: string; text: string } | null>(
     null,
   )
@@ -114,7 +111,7 @@ export function ChannelFields({
           setDraft({ axis, text })
           const n = Number(text.replace(/[%°]$/, ''))
           if (text.trim() && Number.isFinite(n) && n >= 0 && n <= max)
-            onChange(cssColor({ ...coords, [axis]: n }, color.alpha))
+            onChange(cssColor({ ...coords, [axis]: n }, alpha))
         }
         return (
           <label key={axis}>

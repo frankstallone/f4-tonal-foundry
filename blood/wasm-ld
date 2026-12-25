@@ -1,0 +1,8 @@
+#!/bin/sh
+# Apply WASM-only linker flags here. In 0.0.22 a common Link in the
+# manifest would also pass them to Apple Clang during native tests.
+set -eu
+if [ -n "${TONAL_LINK_MAP:-}" ]; then
+  set -- "--Map=$TONAL_LINK_MAP" "$@"
+fi
+exec "${TONAL_WASM_LD:-wasm-ld}" --allow-undefined-file="$(dirname "$0")/host.imports" "$@"

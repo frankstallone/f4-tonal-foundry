@@ -1,0 +1,59 @@
+namespace tonal
+
+// A key contains space, x, y, z, alpha and flags. Bits 0..2 are boxed
+// tokens, 3..5 malformed tokens, 6..8 strings. Higher bits give the
+// first one-based index in the host's temporary CSS text table.
+priv const KEY: u64 = 6
+
+// JS owns both spans. Nothing borrows their storage after a call returns.
+priv fn read_color(data: [f64], i: u64) -> Color needs { Lexical } {
+    let flags = data[i + 5].to_u64()
+    let mask = (flags & 511).to_u32()
+    let c = vec(data[i + 1], data[i + 2], data[i + 3])
+    c.invalid = (mask >> 3) & 7
+    let t = key_tokens((i / KEY).to_u32(), mask, (flags >> 9).to_u32())
+    let color = lexical_color(data[i].to_u32(), c, t)
+    color.alpha = data[i + 4]
+    color
+}
+
+priv fn write_triple(mut out: [f64], i: u64, c: Triple) {
+    out[i] = c.x
+    out[i + 1] = c.y
+    out[i + 2] = c.z
+}
+
+// A direct conversion can receive extra CSS channels. Color.js includes
+// them in the two extrema, but only the first three can select the hue.
+priv fn converted(src: [f64], dst: u32) -> Color needs { Math, Lexical } {
+    let color = read_color(src, 0)
+    if src.len() > KEY && color.space == SRGB && dst >= HSL && dst <= HWB {
+        let c = components(color)
+        let lo = c.x.minimum(c.y).minimum(c.z)
+        let hi = c.x.maximum(c.y).maximum(c.z)
+        for i in KEY..src.len() {
+            lo = lo.minimum(src[i])
+            hi = hi.maximum(src[i])
+        }
+        let hsl = rgb_hsl_bounds(c, color.tokens, lo, hi)
+        return Color { space: dst, c: path(hsl, HSL, dst), alpha: color.alpha }
+    }
+    to(color, dst)
+}
+
+@export("convert")
+pub fn convert(src: [f64], mut out: [f64], dst: u32) -> u32 needs { Math, Lexical } {
+    if src.len() < KEY || out.len() < 11 || dst > JZCZHZ { return 0 }
+    let c = converted(src, dst)
+    if src.len() > KEY && src[0] == SRGB.to_f64() && dst == LINEAR {
+        if out.len() - 11 < src.len() - KEY { return 0 }
+        for i in KEY..src.len() { out[11 + i - KEY] = linearize(src[i]) }
+    }
+    write_triple(mut out, 0, c.c)
+    let formatted = css(c, 5)
+    write_triple(mut out, 3, formatted)
+    out[10] = formatted.invalid.to_f64()
+    out[6] = precision(c.alpha, 5)
+    write_tokens(mut out, 7, c.tokens)
+    1
+}

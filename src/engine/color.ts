@@ -1,4 +1,5 @@
-import Color from 'colorjs.io'
+import Color from './input'
+import { gamutMap } from './conversion'
 import type { ColorDTO, ColorInput } from './types'
 import { percentToEightBit, rgbObject, rgbToHex, toCoords } from './utils'
 
@@ -19,9 +20,7 @@ export const toColorDTO = (color: Color): ColorDTO => {
   }
 }
 
-export const gamutMap = (color: Color, space: string) => {
-  return color.to(space).toString()
-}
+export { gamutMap }
 
 export const srgbCssToHex = (value: string) =>
   rgbToHex(percentToEightBit(toCoords(value)))

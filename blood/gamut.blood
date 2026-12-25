@@ -1,0 +1,101 @@
+namespace tonal
+
+priv const GAMUT_EPSILON: f64 = 0.000075
+
+priv fn bounded(s: u32) -> bool { (s >= LINEAR && s <= ACESCC) || s == HSLUV || s == HPLUV }
+
+priv fn cylindrical(s: u32) -> bool {
+    s == HSL || s == HSV || s == HWB || s == HSLUV || s == HPLUV
+}
+
+priv fn limits(s: u32) -> (f64, f64) {
+    if s == ACESCG { return (0.0, 65504.0) }
+    if s == ACESCC { return (-0.35828683, ACES_MAX) }
+    if cylindrical(s) { return (0.0, 100.0) }
+    (0.0, 1.0)
+}
+
+priv fn inside(x: f64, lo: f64, hi: f64, boxed: bool) -> bool {
+    (!boxed && x.is_nan()) || (x >= lo && x <= hi)
+}
+
+priv fn in_gamut(color: Color, space: u32, eps: f64) -> bool needs { Math } {
+    if !bounded(space) { return true }
+    let dst = to(color, space)
+    // HSL, HSV, HWB and HSLuv are checked through their gamut spaces.
+    if cylindrical(space) && space != HPLUV {
+        let base = if space == HSLUV { SRGB } else { parent(space) }
+        return in_gamut(dst, base, eps)
+    }
+    let bounds = limits(space)
+    let lo = bounds.0 - eps
+    let hi = bounds.1 + eps
+    (space == HPLUV || inside(dst.c.x, lo, hi, dst.tokens.x != 0)) &&
+        inside(dst.c.y, lo, hi, dst.tokens.y != 0) &&
+        inside(dst.c.z, lo, hi, dst.tokens.z != 0)
+}
+
+priv fn clip(color: Color, space: u32) -> Color needs { Math } {
+    let dst = to(color, space)
+    let c = dst.c
+    let bounds = limits(space)
+    let x = if cylindrical(space) { c.x } else { c.x.minimum(bounds.1).maximum(bounds.0) }
+    Color {
+        space,
+        c: vec(x, c.y.minimum(bounds.1).maximum(bounds.0), c.z.minimum(bounds.1).maximum(bounds.0)),
+        alpha: dst.alpha,
+    }
+}
+
+priv fn delta_ok(a: Color, b: Color) -> f64 needs { Math } {
+    norm(coords(a, OKLAB), coords(b, OKLAB))
+}
+
+// CSS Color 4 local MINDE as used by Color.js 0.5.2. Return in the
+// requested gamut. The caller decides whether to round-trip to the origin.
+priv fn mapped(color: Color, space: u32) -> Color needs { Math, Lexical } {
+    if in_gamut(color, space, 0.0) { return to(color, space) }
+    let current = to(color, OKLCH)
+    if current.c.x >= 1.0 || current.c.x <= 0.0 {
+        let l: f64 = if current.c.x >= 1.0 { 1.0 } else { 0.0 }
+        return to(Color { space: OKLAB, c: vec(l, 0.0, 0.0), alpha: color.alpha }, space)
+    }
+    if in_gamut(current, space, 0.0) { return to(current, space) }
+    let clipped = clip(current, space)
+    if delta_ok(clipped, current) < 0.02 { return clipped }
+    let lo: f64 = 0.0
+    let hi = current.c.y
+    let hi_token = current.tokens.y
+    let minimum_in_gamut = true
+    while hi - lo > 0.0001 {
+        let sum = lo + hi
+        if std.os.target() is .Wasm {
+            // The upper bound can still be a string in color(oklch ...).
+            if hi_token & TEXT != 0 { sum = Lexical.prefix(lo, hi_token) }
+        }
+        let mid = sum / 2.0
+        // Extreme CSS inputs can exceed the resolution of a double.
+        if mid == lo || mid == hi || (!mid.is_finite() && !mid.is_nan()) { break }
+        current.tokens.y = 0
+        current.c.y = mid
+        if minimum_in_gamut && in_gamut(current, space, 0.0) {
+            lo = mid
+        } else {
+            clipped = clip(current, space)
+            let delta = delta_ok(clipped, current)
+            if delta < 0.02 {
+                if 0.02 - delta < 0.0001 { break }
+                minimum_in_gamut = false
+                lo = mid
+            } else {
+                hi = mid
+                hi_token = 0
+            }
+        }
+    }
+    clipped
+}
+
+priv fn display(color: Color) -> Color needs { Math, Lexical } {
+    if in_gamut(color, color.space, GAMUT_EPSILON) { color } else { mapped(color, color.space) }
+}

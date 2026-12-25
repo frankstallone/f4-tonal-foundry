@@ -1,0 +1,80 @@
+namespace tonal
+
+// CSS syntax is observable: unchanged channels can still be boxed Number
+// tokens (raw text, unit, explicit none). Zero denotes a computed value.
+// Boxed numbers use one-based indices into each scale's input coordinates.
+// The high bit marks an index into the batch's temporary string table.
+@derive(Copy, Show)
+priv struct Tokens {
+    x: u32 = 0
+    y: u32 = 0
+    z: u32 = 0
+}
+
+priv fn input_tokens(key: u32, mask: u32) -> Tokens {
+    let offset = key * 3
+    Tokens {
+        x: if mask & 1 == 0 { 0 } else { offset + 1 },
+        y: if mask & 2 == 0 { 0 } else { offset + 2 },
+        z: if mask & 4 == 0 { 0 } else { offset + 3 },
+    }
+}
+
+priv const TEXT: u32 = 0x80000000
+
+priv fn key_tokens(key: u32, mask: u32, first: u32) -> Tokens {
+    let t = input_tokens(key, mask)
+    if first == 0 { return t }
+    let id = (first - 1) | TEXT
+    if mask & 64 != 0 {
+        t.x = id
+        id += 1
+    }
+    if mask & 128 != 0 {
+        t.y = id
+        id += 1
+    }
+    if mask & 256 != 0 { t.z = id }
+    t
+}
+
+priv fn has_text(t: Tokens) -> bool { (t.x | t.y | t.z) & TEXT != 0 }
+
+priv fn write_tokens(mut out: [f64], i: u64, t: Tokens) {
+    out[i] = t.x.to_f64()
+    out[i + 1] = t.y.to_f64()
+    out[i + 2] = t.z.to_f64()
+}
+
+priv fn has_tokens(t: Tokens) -> bool { t.x != 0 || t.y != 0 || t.z != 0 }
+
+priv fn carry(color: Color, dst: u32) -> Tokens {
+    let s = color.space
+    let t = color.tokens
+    if !has_tokens(t) || s == dst { return t }
+    if (s == OKLCH && dst == OKLAB) || (s == OKLAB && dst == OKLCH) ||
+        (s == LCH && dst == LAB) || (s == LAB && dst == LCH) ||
+        (s == JZCZHZ && dst == JZAZBZ) || (s == JZAZBZ && dst == JZCZHZ) ||
+        (s >= HSL && s <= HWB && dst >= HSL && dst <= HWB) ||
+        (s == LUV && dst == LCHUV) || (s == LCHUV && dst == LUV) {
+        return Tokens { x: t.x }
+    }
+    if s >= LUV && s <= HPLUV && dst >= LUV && dst <= HPLUV {
+        let l = if s >= HSLUV { color.c.z } else { color.c.x }
+        let light = if l < 0.00000001 || l > 99.9999999 || (l.is_nan() && color.c.invalid == 0) { 0 }
+            else if s >= HSLUV { t.z } else { t.x }
+        let hue = if s >= HSLUV {
+            if color.c.x.is_nan() && color.c.invalid & 1 == 0 { 0 } else { t.x }
+        } else if s == LCHUV && (!color.c.z.is_nan() || color.c.invalid & 4 != 0) { t.z } else { 0 }
+        if dst >= HSLUV { return Tokens { x: hue, z: light } }
+        if dst == LCHUV { return Tokens { x: light, z: hue } }
+        return Tokens { x: light }
+    }
+    Tokens {}
+}
+
+// If one end is missing, interpolation copies the other value verbatim.
+// Hue adjustment already produced primitive numbers for adjusted angles.
+priv fn forwarded(a: f64, b: f64, left: u32, right: u32) -> u32 {
+    if a.is_nan() { right } else if b.is_nan() { left } else { 0 }
+}

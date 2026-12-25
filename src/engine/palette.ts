@@ -1,25 +1,20 @@
 import type { BuildScaleOptions, Palette, PaletteSeed } from './types'
-import { buildScale } from './scale'
+import { ramps } from './scale'
 
-export const buildPalette = (
+export function buildPalette(
   seed: PaletteSeed[],
   options: BuildScaleOptions = {},
-): Palette => {
-  if (!Array.isArray(seed)) {
-    return { values: [] }
+): Palette {
+  if (!Array.isArray(seed)) return { values: [] }
+  const result = ramps(
+    seed.map((entry) => (Array.isArray(entry.keys) ? entry.keys : [])),
+    options,
+  )
+  return {
+    values: seed.map(({ index, semantic }, i) => ({
+      id: index ?? i,
+      semantic,
+      ...result[i],
+    })),
   }
-
-  const values = seed.map((entry, index) => {
-    const keys = Array.isArray(entry.keys) ? entry.keys : []
-    return buildScale(
-      {
-        id: entry.index ?? index,
-        semantic: entry.semantic,
-        keys,
-      },
-      options,
-    )
-  })
-
-  return { values }
 }

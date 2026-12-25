@@ -1,0 +1,148 @@
+namespace tonal
+
+// D65 white, average surround and partial adaptation. Evaluate the
+// viewing conditions with the same math provider as the color itself.
+// Even a single-ulp difference in nbb can change the HCT inverse.
+priv struct Viewing {
+    fl: f64
+    root: f64
+    n: f64
+    z: f64
+    nbb: f64
+    d: Triple
+    aw: f64
+}
+
+priv fn cat16(xyz: Triple) -> Triple {
+    let c = times(xyz, 100.0)
+    vec(
+        dot(c, 0.401288, 0.650173, -0.051461),
+        dot(c, -0.250268, 1.204414, 0.045854),
+        dot(c, -0.002079, 0.048952, 0.953127),
+    )
+}
+
+priv fn viewing(hct: bool) -> Viewing needs { Math } {
+    // LLVM otherwise constant-folds pow with build-host libm. Keep this
+    // first input opaque so the target's Math provider evaluates it.
+    let background = if hct { relative_y(50.0f64.black_box()) } else { 0.2f64.black_box() }
+    let la = (if hct { 200.0 } else { 64.0 }) / std.f64.PI * background
+    let k = 1.0 / (5.0 * la + 1.0)
+    let k4 = Math.pow(k, 4.0)
+    let fl = k4 * la + 0.1 * (1.0 - k4) * (1.0 - k4) * Math.cbrt(5.0 * la)
+    let n = background * 100.0 / 100.0
+    let nbb = 0.725 * Math.pow(n, -0.2)
+    let degree = 1.0 - 1.0 / 3.6 * Math.exp((-la - 42.0) / 92.0)
+    let w = cat16(reference(true))
+    let d = vec(
+        1.0 + (100.0 / w.x - 1.0) * degree,
+        1.0 + (100.0 / w.y - 1.0) * degree,
+        1.0 + (100.0 / w.z - 1.0) * degree,
+    )
+    let white = adapted_cones(w, d, fl)
+    Viewing {
+        fl, root: Math.pow(fl, 0.25), n, z: 1.48 + n.sqrt(), nbb, d,
+        aw: nbb * (2.0 * white.x + white.y + 0.05 * white.z),
+    }
+}
+
+priv fn response(x: f64, fl: f64) -> f64 needs { Math } {
+    let v = Math.pow(fl * x.abs() * 0.01, 0.42)
+    400.0 * v.copysign(x) / (v + 27.13)
+}
+
+priv fn adapted_cones(c: Triple, d: Triple, fl: f64) -> Triple needs { Math } {
+    vec(response(c.x * d.x, fl), response(c.y * d.y, fl), response(c.z * d.z, fl))
+}
+
+priv fn cones(xyz: Triple, env: Viewing) -> Triple needs { Math } {
+    adapted_cones(cat16(xyz), env.d, env.fl)
+}
+
+priv fn cam_root(rgb: Triple, env: Viewing) -> f64 needs { Math } {
+    let a = env.nbb * (2.0 * rgb.x + rgb.y + 0.05 * rgb.z)
+    signed_pow(a / env.aw, 0.5 * 0.69 * env.z)
+}
+
+// Match the JS signed square even when only one caller inlines signed_pow.
+// libm pow(x, 2) can round differently from LLVM's inlined x * x.
+priv fn cam_j(root: f64) -> f64 {
+    100.0 * (root * root).copysign(root)
+}
+
+priv fn cam_lightness(xyz: Triple, env: Viewing) -> f64 needs { Math } {
+    cam_j(cam_root(cones(xyz, env), env))
+}
+
+priv fn divide(a: f64, b: f64) -> f64 { if b == 0.0 { 0.0 } else { a / b } }
+
+priv fn appearance(xyz: Triple, hct: bool) -> Triple needs { Math } {
+    let tone = lstar(xyz.y)
+    if hct && tone == 0.0 { return vec(0.0, 0.0, 0.0) }
+    let env = viewing(hct)
+    let rgb = cones(xyz, env)
+    let a = rgb.x + (-12.0 * rgb.y + rgb.z) / 11.0
+    let b = (rgb.x + rgb.y - 2.0 * rgb.z) / 9.0
+    let rad = (Math.atan2(b, a) % std.f64.TAU + std.f64.TAU) % std.f64.TAU
+    let et = 0.25 * (Math.cos(rad + 2.0) + 3.8)
+    let t = 50000.0 / 13.0 * env.nbb * divide(
+        et * (a * a + b * b).sqrt(), rgb.x + rgb.y + 1.05 * rgb.z + 0.305,
+    )
+    let root = cam_root(rgb, env)
+    let chroma = signed_pow(t, 0.9) * Math.pow(1.64 - Math.pow(0.29, env.n), 0.73) * root
+    let h = constrain(rad * (180.0 / std.f64.PI))
+    if hct { vec(constrain(h), chroma, tone) }
+    else { vec(cam_j(root), chroma * env.root, h) }
+}
+
+priv fn unadapt(x: f64, scale: f64) -> f64 needs { Math } {
+    (scale * signed_pow(x.abs() / (400.0 - x.abs()), 1.0 / 0.42)).copysign(x)
+}
+
+priv fn cam_xyz(j: f64, c: f64, h: f64, env: Viewing) -> Triple needs { Math } {
+    if j == 0.0 { return vec(0.0, 0.0, 0.0) }
+    let rad = constrain(h) * (std.f64.PI / 180.0)
+    let cos = Math.cos(rad)
+    let sin = Math.sin(rad)
+    let root = signed_pow(j, 0.5) * 0.1
+    let t = signed_pow(c / root * Math.pow(1.64 - Math.pow(0.29, env.n), -0.73), 10.0 / 9.0)
+    let et = 0.25 * (Math.cos(rad + 2.0) + 3.8)
+    let p1 = 50000.0 / 13.0 * env.nbb * et
+    let p2 = env.aw * signed_pow(root, 2.0 / 0.69 / env.z) / env.nbb
+    let r = 23.0 * (p2 + 0.305) * divide(t, 23.0 * p1 + t * (11.0 * cos + 108.0 * sin))
+    let ab = vec(p2, r * cos, r * sin)
+    let scale = 100.0 / env.fl * Math.pow(27.13, 1.0 / 0.42)
+    let rgb = vec(
+        unadapt(dot(ab, 460.0, 451.0, 288.0) / 1403.0, scale) * (1.0 / env.d.x),
+        unadapt(dot(ab, 460.0, -891.0, -261.0) / 1403.0, scale) * (1.0 / env.d.y),
+        unadapt(dot(ab, 460.0, -220.0, -6300.0) / 1403.0, scale) * (1.0 / env.d.z),
+    )
+    vec(
+        dot(rgb, 1.8620678550872327, -1.0112546305316843, 0.14918677544445175) / 100.0,
+        dot(rgb, 0.38752654323613717, 0.6214474419314753, -0.008973985167612518) / 100.0,
+        dot(rgb, -0.015841498849333856, -0.03412293802851557, 1.0499644368778496) / 100.0,
+    )
+}
+
+priv fn hct_xyz(c: Triple) -> Triple needs { Math } {
+    if c.z == 0.0 { return vec(0.0, 0.0, 0.0) }
+    invert_hct(c)
+}
+
+priv fn invert_hct(c: Triple) -> Triple needs { Math } {
+    let t = c.z
+    let env = viewing(true)
+    let y = relative_y(t)
+    let j = if t > 0.0 {
+        0.00379058511492914 * (t * t) + 0.608983189401032 * t + 0.9155088574762233
+    } else {
+        9.514440756550361e-6 * (t * t) + 0.08693057439788597 * t - 21.928975842194614
+    }
+    // Match the reference's inclusive 15th Newton iteration and last J.
+    for _ in 0..16 {
+        let xyz = cam_xyz(j, c.y, c.x, env)
+        if (xyz.y - y).abs() <= 2e-12 { return xyz }
+        j -= (xyz.y - y) * j / (2.0 * xyz.y)
+    }
+    cam_xyz(j, c.y, c.x, env)
+}

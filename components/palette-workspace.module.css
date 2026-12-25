@@ -188,6 +188,43 @@
   font-weight: 600;
   padding-inline: 18px;
 }
+.actions button,
+.surface button[aria-busy] {
+  touch-action: manipulation;
+  transition-property: background-color, color, border-color;
+}
+.actions button:active:not(:disabled),
+.surface button[aria-busy='true'] {
+  opacity: 0.76;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .actions button:active:not(:disabled, :focus-visible) {
+    transform: scale(0.97);
+  }
+}
+.surface button[aria-busy='true'] {
+  position: relative;
+}
+.surface button[aria-busy='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 4px;
+  margin: auto;
+  width: 24px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.8;
+  transition: opacity 60ms ease-out 100ms;
+  @starting-style {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .surface button[aria-busy='true']::after {
+    transition-duration: 0s;
+  }
+}
 .summary,
 .inspectorTitle .back {
   display: none;

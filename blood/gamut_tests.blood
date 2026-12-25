@@ -1,0 +1,26 @@
+namespace tonal
+
+test "CSS maps P3 red with the local perceptual threshold" {
+    provide { Math, Lexical } {
+        let c = Color { space: P3, c: vec(1.0, 0.0, 0.0), alpha: 0.4 }
+        assert !in_gamut(c, SRGB, GAMUT_EPSILON)
+        let result = mapped(c, SRGB)
+        assert result.c.x == 1.0
+        assert result.c.y > 0.04 && result.c.y < 0.046
+        assert result.c.z > 0.045 && result.c.z < 0.05
+        assert result.alpha == 0.4
+    }
+}
+
+test "mapping is bounded and idempotent at display precision" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let c = Color {
+        space: OKLCH,
+        c: vec(t.pick(1001).to_f64() / 1000.0, t.pick(400).to_f64() / 1000.0, t.pick(360).to_f64()),
+    }
+    provide { Math, Lexical } {
+        let rgb = mapped(c, SRGB)
+        assert in_gamut(rgb, SRGB, GAMUT_EPSILON)
+        assert norm(display(rgb).c, rgb.c) == 0.0
+    }
+}

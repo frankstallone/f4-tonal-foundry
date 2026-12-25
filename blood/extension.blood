@@ -1,0 +1,50 @@
+namespace tonal
+
+// Migration interpolates between serialized CSS literals, measuring the
+// reparsed result at 8-bit RGB or eight-digit OKLCH precision.
+priv fn shadow_step(a: Color, b: Color, target: f64) -> Option<Triple> needs { Math, Lexical } {
+    let top = lightness(a)
+    let bottom = lightness(b)
+    if !(top > target && target > bottom) { return .None }
+    let hex = a.space == SRGB && b.space == SRGB
+    let r = color_range(a, b, OKLCH)
+    let error = std.f64.INFINITY
+    let result: Option<Triple> = .None
+    for i in 1..96 {
+        let c = Color { space: OKLCH, c: interpolate(r, i.to_f64() / 96.0) }
+        let serialized = c.c
+        let measured = c
+        if hex {
+            let rgb = display(mapped(to(c, SRGB), SRGB)).c
+            serialized = vec(byte(rgb.x), byte(rgb.y), byte(rgb.z))
+            measured = Color {
+                space: SRGB,
+                c: vec(serialized.x / 255.0, serialized.y / 255.0, serialized.z / 255.0),
+            }
+        } else {
+            serialized = css(c, 8)
+            measured = Color {
+                space: OKLCH,
+                c: vec(serialized.x / 100.0, serialized.y, serialized.z),
+                tokens: if serialized.z.is_nan() { Tokens { z: 3 } } else { Tokens {} },
+            }
+        }
+        let light = lightness(measured)
+        let distance = (light - target).abs()
+        if light < top && light > bottom && distance < error {
+            result = .Some(serialized)
+            error = distance
+        }
+    }
+    if error <= 0.3 { result } else { .None }
+}
+
+@export("shadow")
+pub fn shadow(src: [f64], mut out: [f64], target: f64) -> u32 needs { Math, Lexical } {
+    if src.len() != 2 * KEY || out.len() != 3 { return 0 }
+    let a = read_color(src, 0)
+    let b = read_color(src, KEY)
+    let .Some(value) = shadow_step(a, b, target) else { return 1 }
+    write_triple(mut out, 0, value)
+    if a.space == SRGB && b.space == SRGB { 2 } else { 3 }
+}

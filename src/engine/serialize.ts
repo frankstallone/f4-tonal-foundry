@@ -1,4 +1,4 @@
-import { toColor } from './color'
+import { gamutMap, toColor } from './color'
 import type { PaletteSeed, Scale, Swatch } from './types'
 
 export type OutputSpace = 'auto' | 'srgb' | 'oklch' | 'p3'
@@ -18,5 +18,5 @@ export const buildShareUrl = (origin: string, payload: SharePayload) => {
 export const exportSwatch = (swatch: Swatch) => ({
   weight: swatch.weight,
   hex: swatch.hex ?? swatch.value.hex,
-  oklch: toColor(swatch.color).to('oklch').toString(),
+  oklch: gamutMap(toColor(swatch.color), 'oklch'),
 })

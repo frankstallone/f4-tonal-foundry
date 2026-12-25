@@ -1,0 +1,71 @@
+namespace tonal
+
+// Color.js precision counts digits to the left of the point only once
+// there is a nonzero integer part. For fractional values it is a fixed
+// number of decimal places. Rounding ties go toward positive infinity.
+priv fn precision(x: f64, places: u32) -> f64 needs { Math } {
+    if x == 0.0 || !x.is_finite() { return x }
+    let n = x.trunc().abs()
+    if n >= 2147483648.0 {
+        n = n % 4294967296.0
+        if n >= 2147483648.0 { n = 4294967296.0 - n }
+    }
+    let digits: f64 = 0.0
+    while n >= 1.0 {
+        n /= 10.0
+        digits += 1.0
+    }
+    let m: f64 = if digits == 0.0 && places == 5 { 100000.0 }
+        else { Math.pow(10.0, places.to_f64() - digits) }
+    (x * m + 0.5).floor() / m
+}
+
+priv fn css(color: Color, places: u32) -> Triple needs { Math, Lexical } {
+    let c = display(color).c
+    let s = color.space
+    let values = if s == SRGB {
+        times(c, 100.0)
+    } else if s == OKLAB || s == OKLCH {
+        vec(c.x * 100.0, c.y, c.z)
+    } else if cylindrical(s) || s == HCT {
+        vec(c.x, c.y / (if s == HCT { 145.0 } else { 100.0 }) * 100.0, c.z / 100.0 * 100.0)
+    } else { c }
+    let result = vec(precision(values.x, places), precision(values.y, places), precision(values.z, places))
+    // Unit conversion unboxes the component even if it was malformed.
+    result.invalid = if s == SRGB { 0 }
+        else if s == OKLAB || s == OKLCH { c.invalid & 6 }
+        else if cylindrical(s) || s == HCT { c.invalid & 1 }
+        else { c.invalid }
+    result
+}
+
+// Tonal Foundry quantizes the serialized sRGB percentages, not the raw
+// channels. The leading 1 preserves zero padding for hexadecimal output.
+priv fn eight_bit(percent: f64) -> f64 { byte(percent / 100.0) }
+
+priv fn byte(x: f64) -> f64 { round_integer(x * 255.0) }
+
+// Math.round preserves negative zero, unlike floor(x + 0.5), and the
+// predecessor of a positive half-integer must not round up on addition.
+priv fn round_integer(value: f64) -> f64 {
+    let lower = value.floor()
+    if value - lower < 0.5 { lower } else { (lower + 1.0).copysign(value) }
+}
+
+priv fn hex_value(percent: Triple) -> f64 {
+    16777216.0 + zero(eight_bit(percent.x)) * 65536.0 + zero(eight_bit(percent.y)) * 256.0 + eight_bit(percent.z)
+}
+
+@export("decimal")
+pub fn decimal(x: f64) -> f64 { x / 255.0 }
+
+@export("channel")
+pub fn channel(x: f64) -> f64 { x * 255.0 }
+
+@export("percent")
+pub fn percent(x: f64) -> f64 { eight_bit(x) }
+
+@export("pack")
+pub fn pack(r: i32, g: i32, b: f64) -> f64 {
+    16777216.0 + (r << 16).to_f64() + (g << 8).to_f64() + b
+}

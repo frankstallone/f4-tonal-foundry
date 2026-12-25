@@ -1,0 +1,11 @@
+namespace tonal
+
+test "shadow insertion includes 8-bit quantization and rejects a reversed interval" {
+    let a = Color { space: SRGB, c: vec(0.0, 29.0 / 255.0, 57.0 / 255.0) }
+    let b = Color { space: SRGB, c: vec(0.0, 18.0 / 255.0, 38.0 / 255.0) }
+    provide { Math, Lexical } {
+        let result = shadow_step(a, b, 7.5) ?? vec(-1.0, -1.0, -1.0)
+        assert result.x == 0.0 && result.y == 23.0 && result.z == 47.0
+        assert shadow_step(b, a, 7.5).is_none()
+    }
+}

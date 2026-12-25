@@ -1,0 +1,117 @@
+namespace tonal
+
+test "hue follows the short arc and preserves the direction of half turns" {
+    assert shorter(10.0, 350.0).0 == 370.0
+    assert shorter(350.0, 10.0).1 == 370.0
+    assert shorter(0.0, 180.0).0 == 0.0
+    assert shorter(180.0, 0.0).1 == 0.0
+    assert shorter(std.f64.NAN, -30.0).0 == 330.0
+    assert shorter(std.f64.NAN, std.f64.NAN).1.is_nan()
+}
+
+test "sparse ties select the first candidate" {
+    let a = Candidate { c: vec(1.0, 0.0, 0.0), light: 52.0 }
+    let b = Candidate { c: vec(0.0, 0.0, 1.0), light: 48.0 }
+    let values: [Candidate; 2] = [a, b]
+    assert closest(values, 50.0) == 0
+    assert closest(values, 49.75) == 1
+}
+
+test "adaptive samples are ordered, capped, and cover both ends" {
+    provide { Math, Lexical } {
+        let a = Color { space: SRGB, c: vec(1.0, 1.0, 1.0) }
+        let b = Color { space: SRGB, c: vec(0.0, 0.0, 1.0) }
+        let work = scratch()
+        subdivide(a, b, OKLCH, 0.25, mut work)
+        assert work.candidates.len() == MAX_STEPS
+        assert work.current[0].p == 0.0
+        assert work.current[MAX_STEPS - 1].p == 1.0
+        for i in 1..work.current.len() {
+            assert work.current[i - 1].p < work.current[i].p
+        }
+    }
+}
+
+test "a terminal pass still computes all D65 candidates in order" {
+    provide { Math, Lexical } {
+        let a = Color { space: SRGB, c: vec(1.0, 1.0, 1.0) }
+        let b = Color { space: P3, c: vec(1.0, 0.25, 0.0) }
+        let work = scratch()
+        for space in [OKLCH, LAB, P3] {
+            let r = color_range(a, b, space)
+            work.candidates.clear()
+            subdivide(a, b, space, 0.001, mut work)
+            assert work.candidates.len() == MAX_STEPS
+            let step = 1.0 / (MAX_STEPS - 1).to_f64()
+            for i in 0..MAX_STEPS {
+                let full = sample(r, i.to_f64() * step, true)
+                assert work.candidates[i].light == full.light
+                assert norm(work.candidates[i].c, full.c) == 0.0
+            }
+        }
+    }
+}
+
+test "JzCzHz forwards an authored hue when the opposite endpoint has none" {
+    let a = Color { space: JZCZHZ, c: vec(0.0, 0.0, std.f64.NAN) }
+    let b = Color { space: JZCZHZ, c: vec(0.15, 0.1, 160.0), tokens: input_tokens(1, 7) }
+    provide { Math, Lexical } {
+        let r = color_range(a, b, JZCZHZ)
+        assert r.tokens.x == 0 && r.tokens.y == 0 && r.tokens.z == 6
+        assert interpolate(r, 0.25).z == 160.0
+    }
+}
+
+test "constant hue refinement equals the full OKLCH conversion path" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let hue = t.pick(720).to_f64() - 360.0
+    let chroma = t.pick(500).to_f64() / 1000.0
+    let a = Color { space: OKLCH, c: vec(1.0, 0.0, std.f64.NAN) }
+    let b = Color { space: OKLCH, c: vec(0.25, chroma, hue) }
+    let p = t.pick(1001).to_f64() / 1000.0
+    provide { Math, Lexical } {
+        let r = color_range(a, b, OKLCH)
+        assert r.fixed_hue
+        let point = sample(r, p, true)
+        let terminal = sample(r, p, false)
+        assert terminal.light == point.light
+        assert norm(terminal.c, point.c) == 0.0
+        let c = Color { space: OKLCH, c: point.c }
+        let expected = coords(c, LAB)
+        assert point.light == coords(c, LAB65).x
+        assert point.lab.x == expected.x
+        assert point.lab.y == expected.y
+        assert point.lab.z == expected.z
+    }
+}
+
+test "ordered lookup preserves the first exact and rounded tie" (seed: u64) {
+    let tape = std.tape.fresh(seed)
+    let n = tape.pick(1024) + 1
+    let points: Vec<Candidate> = Vec.with_capacity(n)
+    let value = 110.0
+    for _ in 0..n {
+        value -= tape.pick(4).to_f64() / 8.0
+        points.push(Candidate { c: vec(0.0, 0.0, 0.0), light: value })
+    }
+    assert descending(points)
+    let exact = points[tape.pick(n)].light
+    for target in [exact, exact + 0.0625, exact - 0.0625, -1.0e20, 1.0e20, 49.75] {
+        assert closest_ordered(points, target) == closest(points, target)
+    }
+}
+
+test "a gamut adjustment can invalidate the ordered search" {
+    let a = Candidate { c: vec(0.0, 0.0, 0.0), light: 55.0 }
+    let b = Candidate { light: 50.0, ..a }
+    let c = Candidate { light: 45.0, ..a }
+    let points: [Candidate; 3] = [a, b, c]
+    assert descending(points)
+    points[1].light = 56.0
+    assert !ordered_at(points, 1)
+    assert !descending(points)
+    points[1].light = 44.0
+    assert !ordered_at(points, 1)
+    points[1].light = std.f64.NAN
+    assert !descending(points)
+}

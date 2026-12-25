@@ -1,5 +1,11 @@
 'use client'
-import { useEffect, useState, useMemo } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useMemo,
+  useTransition,
+} from 'react'
 import { WorkspaceLoading } from '@/components/brand'
 import { Recovery } from '@/components/recovery'
 import { useRouter } from 'next/navigation'
@@ -17,8 +23,7 @@ import {
 } from '@/src/lib/palettes'
 import {
   middleIndex,
-  parseKey,
-  previewRamp,
+  createRampReader,
   selectedSwatch,
   type Selection,
 } from '@/src/lib/inspector'
@@ -60,7 +65,13 @@ export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
     state.paletteId === paletteId ? state.status : 'idle',
   )
 
-  useEffect(() => {
+  const [fromDashboard] = useState(status === 'staged')
+  const [leaving, startTransition] = useTransition()
+  const [exit, setExit] = useState<'save' | 'cancel'>()
+  // Recheck the route against storage before painting any editor controls.
+  // The dashboard preview is deliberately never a source of saved data.
+  useLayoutEffect(() => {
+    if (leaving) return
     const state = usePaletteEditorStore.getState()
     const { palettes, instanceOf } = loadPaletteLibrary()
     const instance = instanceOf(paletteId)
@@ -97,7 +108,19 @@ export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
 
     state.initializePalette(paletteId, record, instance)
     if (instance !== null && sessionDraft) clearPaletteDraft(paletteId)
-  }, [paletteId, router])
+  }, [paletteId, router, leaving])
+
+  const leave = (savedId?: PaletteId) => {
+    if (leaving) return
+    setExit(savedId === undefined ? 'cancel' : 'save')
+    usePaletteEditorStore.getState().closeEditor()
+    clearPaletteDraft(paletteId)
+    startTransition(() =>
+      router.push(
+        savedId === undefined ? '/dashboard' : `/dashboard?selected=${savedId}`,
+      ),
+    )
+  }
 
   if (status === 'unavailable') {
     return (
@@ -107,8 +130,16 @@ export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
       </Recovery>
     )
   }
-  if (status !== 'ready') return <WorkspaceLoading />
-  return <ReadyPaletteEditor key={paletteId} paletteId={paletteId} />
+  if (status !== 'ready' && !leaving) return <WorkspaceLoading />
+  return (
+    <ReadyPaletteEditor
+      key={paletteId}
+      paletteId={paletteId}
+      fromDashboard={fromDashboard}
+      leaving={leaving ? exit : undefined}
+      onLeave={leave}
+    />
+  )
 }
 
 function DraftRecoveryNotice({ paletteId }: { paletteId: PaletteId }) {
@@ -136,7 +167,17 @@ function DraftRecoveryNotice({ paletteId }: { paletteId: PaletteId }) {
   ) : null
 }
 
-function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
+function ReadyPaletteEditor({
+  fromDashboard,
+  paletteId,
+  leaving,
+  onLeave,
+}: {
+  paletteId: PaletteId
+  fromDashboard: boolean
+  leaving?: 'save' | 'cancel'
+  onLeave: (savedId?: PaletteId) => void
+}) {
   const isDraft = usePaletteEditorStore(
     (state) => state.instanceAtOpen === null,
   )
@@ -151,22 +192,23 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
   const preview = usePreviewSettings()
   const active = scales[activeId] ?? scales[order[0]]
   const keys = active?.keys
-  const ramp = useMemo(
-    () => (keys ? previewRamp(keys, space) : null),
-    [keys, space],
+  const readRamp = useMemo(() => createRampReader(space), [space])
+  const ramps = useMemo(
+    () =>
+      Object.fromEntries(order.map((id) => [id, readRamp(scales[id].keys)])),
+    [scales, order, readRamp],
   )
+  const ramp = active && ramps[active.id]
   const target =
     !keys?.length && 'key' in selection ? { index: middleIndex } : selection
   const selected = ramp && selectedSwatch(ramp, target)
-  const invalidId = order.find((id) =>
-    scales[id].keys.some((key) => !parseKey(key)),
-  )
+  const invalidId = order.find((id) => ramps[id].colors.includes(null))
 
   const editingInvalidKey =
     invalidId !== undefined &&
     active.id === invalidId &&
     'key' in target &&
-    !parseKey(active.keys[target.key])
+    !ramp.colors[target.key]
   const select = (id: number, next: Selection = { key: 0 }) => {
     setActiveId(id)
     setSelection(next)
@@ -208,6 +250,8 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
     >
       <EditorToolbar
         paletteId={paletteId}
+        leaving={leaving}
+        onLeave={onLeave}
         hasInvalidKeys={invalidId !== undefined}
         preview={preview}
         analysis={analysis}
@@ -229,7 +273,7 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
             className="underline"
             onClick={() => {
               select(invalidId, {
-                key: scales[invalidId].keys.findIndex((key) => !parseKey(key)),
+                key: ramps[invalidId].colors.indexOf(null),
               })
               openInspector()
             }}
@@ -238,15 +282,21 @@ function ReadyPaletteEditor({ paletteId }: { paletteId: PaletteId }) {
           </button>
         </div>
       )}
-      <main id="main" tabIndex={-1} className={styles.workspace}>
+      <main
+        id="main"
+        tabIndex={-1}
+        className={styles.workspace}
+        inert={!!leaving}
+      >
         <h1 className="sr-only">Edit palette</h1>
         {active && ramp ? (
           <>
             <PaletteGrid
+              fromDashboard={fromDashboard}
               active={active}
               reveal={reveal}
               onRevealEnd={() => setReveal(null)}
-              ramp={ramp}
+              ramps={ramps}
               selected={selected}
               analysis={analysis}
               preview={preview}

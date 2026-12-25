@@ -1,0 +1,75 @@
+namespace tonal
+
+// The host tokenizes CSS and supplies the grammar ranges of the pinned
+// registry. Do all unit scaling and coordinate normalization in binary64.
+priv fn unit_value(n: f64, unit: u32) -> f64 {
+    match unit {
+        1 => n / 100.0,
+        2 => n * 0.9,
+        3 => n * (180.0 / std.f64.PI),
+        4 => n * 360.0,
+        _ => n,
+    }
+}
+
+@export("unit")
+pub fn unit(n: f64, kind: u32) -> f64 { unit_value(n, kind) }
+
+priv fn scale_value(n: f64, lo: f64, hi: f64, min: f64, max: f64) -> f64 {
+    min + (max - min) * ((n - lo) / (hi - lo))
+}
+
+@export("scale_value")
+pub fn remap(n: f64, lo: f64, hi: f64, min: f64, max: f64) -> f64 {
+    scale_value(n, lo, hi, min, max)
+}
+
+@export("opacity")
+pub fn opacity(n: f64) -> f64 {
+    if n > 1.0 { 1.0 } else if n < 0.0 { 0.0 } else { n }
+}
+
+@export("in_gamut")
+pub fn contains(src: [f64], space: u32, epsilon: f64) -> u32 needs { Math, Lexical } {
+    if src.len() < KEY || space > JZCZHZ { return 0 }
+    if !in_gamut(converted(src, space), space, epsilon) { return 0 }
+    // A same-space bounds check reaches the missing metadata for the
+    // fourth channel only if none of the first three failed the check.
+    if src.len() > KEY && (src[0] == space.to_f64() || (src[0] == SRGB.to_f64() && space == LINEAR)) && bounded(space) &&
+            (!cylindrical(space) || space == HPLUV) { return 2 }
+    1
+}
+
+priv fn rec_string(x: f64, sum: f64, raw: u32) -> f64 needs { Math } {
+    if raw == 0 || x < REC_BETA * 4.5 { return decode_channel(REC2020, x) }
+    Math.pow((sum - 1.0) / REC_ALPHA, 1.0 / 0.45)
+}
+
+priv fn from_string_tokens(color: Color, dst: u32) -> Option<Triple> needs { Math } {
+    let s = color.space
+    let raw = color.strings
+    let sum = color.joined
+    let c = components(color)
+    if s == REC2020 {
+        let linear = vec(
+            rec_string(c.x, sum.x, raw & 1),
+            rec_string(c.y, sum.y, raw & 2),
+            rec_string(c.z, sum.z, raw & 4),
+        )
+        return .Some(path(linear, REC_LINEAR, dst))
+    }
+    if raw & 1 == 0 { return .None }
+    if s == XYZ && dst >= LUV && dst <= HPLUV {
+        let v = skip_missing(c)
+        let p = (4.0 * v.x / sum.x, 9.0 * v.y / sum.x)
+        return .Some(path(luv_from_uv(v, p), LUV, dst))
+    }
+    if s == LAB65 || ((s == LAB || s == LCH) && dst != LAB && dst != LCH) {
+        let v = if s == LCH { cartesian(c, false) } else { c }
+        return .Some(path(lab_from_sum(v, s == LAB65, sum.x), if s == LAB65 { XYZ } else { XYZ50 }, dst))
+    }
+    if s == JZCZHZ && dst != JZAZBZ {
+        return .Some(path(jz_from_sum(up(c, JZCZHZ), sum.x), ABS_XYZ, dst))
+    }
+    .None
+}

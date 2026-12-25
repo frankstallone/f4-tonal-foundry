@@ -1,0 +1,125 @@
+namespace tonal
+
+// sRGB and Display P3 reflect their transfer functions through zero.
+// Preserve excursions here. Only gamut mapping may clip channels.
+priv fn linearize(x: f64) -> f64 needs { Math } {
+    if x.abs() <= 0.04045 { x / 12.92 }
+    else { Math.pow((x.abs() + 0.055) / 1.055, 2.4).copysign(x) }
+}
+
+priv fn encode(x: f64) -> f64 needs { Math } {
+    if x.abs() > 0.0031308 {
+        (1.055 * Math.pow(x.abs(), 1.0 / 2.4) - 0.055).copysign(x)
+    } else { 12.92 * x }
+}
+
+priv const REC_ALPHA: f64 = 1.09929682680944
+priv const REC_BETA: f64 = 0.018053968510807
+priv const ACES_MAX: f64 = 1.4679963120447153
+priv const ACES_EPS: f64 = 1.0 / 65536.0
+
+priv fn decode_channel(s: u32, x: f64) -> f64 needs { Math } {
+    match s {
+        SRGB | P3 => linearize(x),
+        A98 => signed_pow(x, 563.0 / 256.0),
+        PHOTO => if x < 16.0 / 512.0 { x / 16.0 } else { Math.pow(x, 1.8) },
+        REC2020 => if x < REC_BETA * 4.5 { x / 4.5 }
+            else { Math.pow((x + REC_ALPHA - 1.0) / REC_ALPHA, 1.0 / 0.45) },
+        HLG => if x <= 0.5 { x * x / 3.0 * 3.7743 }
+            else { (Math.exp((x - 0.55991073) / 0.17883277) + 0.28466892) / 12.0 * 3.7743 },
+        PQ => pq_decode(x, false) / 203.0,
+        ACESCC => {
+            if x <= (9.72 - 15.0) / 17.52 {
+                (Math.pow(2.0, x * 17.52 - 9.72) - ACES_EPS) * 2.0
+            } else if x < ACES_MAX {
+                Math.pow(2.0, x * 17.52 - 9.72)
+            } else { 65504.0 }
+        },
+        _ => x,
+    }
+}
+
+priv fn encode_channel(s: u32, x: f64) -> f64 needs { Math } {
+    match s {
+        SRGB | P3 => encode(x),
+        A98 => signed_pow(x, 256.0 / 563.0),
+        PHOTO => if x >= 1.0 / 512.0 { Math.pow(x, 1.0 / 1.8) } else { 16.0 * x },
+        REC2020 => if x >= REC_BETA { REC_ALPHA * Math.pow(x, 0.45) - (REC_ALPHA - 1.0) }
+            else { 4.5 * x },
+        HLG => {
+            let v = x / 3.7743
+            if v <= 1.0 / 12.0 { (3.0 * v).sqrt() }
+            else { 0.17883277 * Math.log(12.0 * v - 0.28466892) + 0.55991073 }
+        },
+        PQ => pq_encode((x * 203.0).maximum(0.0), false),
+        ACESCC => {
+            let v = if x <= 0.0 { ACES_EPS } else if x < ACES_EPS { ACES_EPS + x * 0.5 } else { x }
+            (Math.log2(v) + 9.72) / 17.52
+        },
+        _ => x,
+    }
+}
+
+priv fn rgb_hsl(c: Triple) -> Triple { rgb_hsl_tokens(c, Tokens {}) }
+
+// The reference switches on Math.max using strict equality. An authored
+// color(srgb ...) channel is boxed and cannot win a strict numeric match.
+priv fn rgb_hsl_tokens(c: Triple, tokens: Tokens) -> Triple {
+    rgb_hsl_bounds(c, tokens, c.x.minimum(c.y).minimum(c.z), c.x.maximum(c.y).maximum(c.z))
+}
+
+priv fn rgb_hsl_bounds(c: Triple, tokens: Tokens, lo: f64, hi: f64) -> Triple {
+    let l = (lo + hi) / 2.0
+    let d = hi - lo
+    if d == 0.0 { return vec(std.f64.NAN, 0.0, l * 100.0) }
+    let s = if l == 0.0 || l == 1.0 { 0.0 } else { (hi - l) / l.min(1.0 - l) }
+    let h = if hi == c.x && tokens.x == 0 {
+        (c.y - c.z) / d + (if c.y < c.z { 6.0 } else { 0.0 })
+    } else if hi == c.y && tokens.y == 0 {
+        (c.z - c.x) / d + 2.0
+    } else if hi == c.z && tokens.z == 0 { (c.x - c.y) / d + 4.0 }
+    else { std.f64.NAN }
+    h *= 60.0
+    // A rounded midpoint can equal hi while d is nonzero. Keep the
+    // resulting signed zero. Only a strictly negative saturation rotates.
+    if s < 0.0 {
+        h += 180.0
+        s = -s
+    }
+    if h >= 360.0 { h -= 360.0 }
+    vec(h, s * 100.0, l * 100.0)
+}
+
+priv fn hsl_channel(h: f64, a: f64, l: f64, n: f64) -> f64 {
+    let k = (n + h / 30.0) % 12.0
+    l - a * (k - 3.0).minimum(9.0 - k).minimum(1.0).maximum(-1.0)
+}
+
+priv fn hsl_rgb(c: Triple) -> Triple {
+    let h = c.x % 360.0
+    if h < 0.0 { h += 360.0 }
+    let l = c.z / 100.0
+    let a = c.y / 100.0 * l.minimum(1.0 - l)
+    vec(hsl_channel(h, a, l, 0.0), hsl_channel(h, a, l, 8.0), hsl_channel(h, a, l, 4.0))
+}
+
+priv fn hsv_hsl(c: Triple) -> Triple {
+    let v = c.z / 100.0
+    let l = v * (1.0 - c.y / 100.0 / 2.0)
+    let s = if l == 0.0 || l == 1.0 { 0.0 } else { (v - l) / l.minimum(1.0 - l) * 100.0 }
+    vec(c.x, s, l * 100.0)
+}
+
+priv fn hsl_hsv(c: Triple) -> Triple {
+    let l = c.z / 100.0
+    let v = l + c.y / 100.0 * l.minimum(1.0 - l)
+    vec(c.x, if v == 0.0 { 0.0 } else { 200.0 * (1.0 - l / v) }, 100.0 * v)
+}
+
+priv fn hwb_hsv(c: Triple) -> Triple {
+    let w = c.y / 100.0
+    let b = c.z / 100.0
+    if w + b >= 1.0 { return vec(c.x, 0.0, w / (w + b) * 100.0) }
+    let v = 1.0 - b
+    vec(c.x, if v == 0.0 { 0.0 } else { (1.0 - w / v) * 100.0 }, v * 100.0)
+}

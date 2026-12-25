@@ -1,5 +1,5 @@
 import { targets, weights } from '@/src/engine/constants'
-import { toColor } from '@/src/engine/color'
+import { gamutMap, toColor } from '@/src/engine/color'
 import {
   generatePalette,
   PaletteInputError,
@@ -126,7 +126,7 @@ function readSnapshot(scale: Record<string, unknown>): Scales[number] {
 function markedInput(scales: Scales) {
   // A byte-exact hex key can be recovered when both representations agree.
   const keyColor = (s: GeneratedSwatch) =>
-    toColor(s.hex).to('oklch').toString() === s.oklch ? s.hex : s.oklch
+    gamutMap(toColor(s.hex), 'oklch') === s.oklch ? s.hex : s.oklch
   return scales.map(({ name, swatches }) => {
     const anchors = swatches.filter((s) => s.key === 'anchor')
     if (anchors.length !== 1) throw new MissingSourceKeysError()
@@ -267,7 +267,7 @@ function sameColor(a: GeneratedSwatch, b: GeneratedSwatch) {
   if (a.hex.toLowerCase() !== b.hex.toLowerCase()) return false
   return (
     a.oklch === b.oklch ||
-    toColor(a.oklch).toString() === toColor(b.oklch).toString()
+    gamutMap(toColor(a.oklch), 'oklch') === gamutMap(toColor(b.oklch), 'oklch')
   )
 }
 

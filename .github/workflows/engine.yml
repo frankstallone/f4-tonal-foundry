@@ -1,0 +1,78 @@
+name: Color engine
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  HUSKY: '0'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  image:
+    name: Rebuild Blood 0.0.22
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --no-audit --no-fund
+      - name: Verify official compiler and linker archives
+        run: |
+          test "$(uname -m)" = x86_64
+          archive="$RUNNER_TEMP/blood.tar.gz"
+          curl --proto '=https' --fail --location --retry 3 --silent --show-error \
+            https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-linux-x86_64.tar.gz \
+            -o "$archive"
+          echo "f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b  $archive" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/blood"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/blood"
+          echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
+          echo "BLOOD=$RUNNER_TEMP/blood/blood" >> "$GITHUB_ENV"
+          ./blood/prepare-wasi.sh
+      - name: Check the Blood sources and numerical properties
+        working-directory: blood
+        run: |
+          blood --version
+          blood check
+          blood lint --dead
+          blood test --release
+          blood test --release --guard
+          blood test --release --seeds 2048
+      - name: Compare rebuilt WASM and CSS registry byte for byte
+        run: npm run blood:check
+
+  release:
+    name: Linux build and public contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:parity
+      - run: node --import tsx --test qa/blood/release.test.mjs
+      - run: npm run build
+      - run: node_modules/.bin/tsc --noEmit
+      - run: node --test qa/cli.mjs
+      - name: Compare production servers and installed packages with the TypeScript release
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save --no-audit --no-fund playwright-core@1.65.1
+          export PLAYWRIGHT_CORE="$RUNNER_TEMP/browser/node_modules/playwright-core/index.mjs"
+          ./qa/blood/release.sh

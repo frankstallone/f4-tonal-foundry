@@ -20,7 +20,6 @@ import { weights, type Swatch } from '@/src/engine'
 import {
   chromaOf,
   middleIndex,
-  previewRamp,
   selectionAt,
   type Ramp,
   type Selection,
@@ -59,7 +58,7 @@ import styles from '@/components/palette-workspace.module.css'
 
 type GridProps = {
   active: ScaleState
-  ramp: Ramp
+  ramps: Record<number, Ramp>
   selected?: Swatch | null
   analysis: boolean
   preview: ReturnType<typeof usePreviewSettings>
@@ -70,10 +69,11 @@ type GridProps = {
 }
 
 export function PaletteGrid({
+  fromDashboard,
   active,
   reveal,
   onRevealEnd,
-  ramp,
+  ramps,
   selected,
   analysis,
   preview,
@@ -82,9 +82,14 @@ export function PaletteGrid({
   onDuplicate,
   onDelete,
 }: GridProps & {
+  fromDashboard: boolean
   reveal: number | 'chroma' | null
   onRevealEnd: () => void
 }) {
+  // On a direct load let the inspector paint first. From the dashboard
+  // the complete grid is already visible, so keep every row in the handoff.
+  const showAllRows = useDeferredValue(true, fromDashboard)
+  const ramp = ramps[active.id]
   const order = usePaletteEditorStore((state) => state.scaleOrder)
   const [deleting, setDeleting] = useState<number | null>(null)
   const scroll = useRef<HTMLDivElement>(null)
@@ -117,7 +122,8 @@ export function PaletteGrid({
             onRevealEnd={reveal === id ? onRevealEnd : undefined}
             position={position}
             last={position === order.length - 1}
-            ramp={active.id === id ? ramp : undefined}
+            ramp={showAllRows || active.id === id ? ramps[id] : undefined}
+            isActive={active.id === id}
             selected={active.id === id ? selected : undefined}
             preview={preview}
             analysis={analysis}
@@ -160,11 +166,12 @@ export function PaletteGrid({
   )
 }
 
-type ScaleRowProps = Omit<GridProps, 'active' | 'ramp'> & {
+type ScaleRowProps = Omit<GridProps, 'active' | 'ramps'> & {
   id: number
   onRevealEnd?: () => void
   position: number
   last: boolean
+  isActive: boolean
   ramp?: Ramp
 }
 
@@ -174,6 +181,7 @@ const ScaleRow = memo(function ScaleRow({
   position,
   last,
   ramp,
+  isActive,
   selected,
   preview,
   analysis,
@@ -183,17 +191,9 @@ const ScaleRow = memo(function ScaleRow({
   onDelete,
 }: ScaleRowProps) {
   const scale = usePaletteEditorStore((state) => state.scales[id])
-  const space = usePaletteEditorStore((state) => state.outputSpace)
   const rename = usePaletteEditorStore((state) => state.updateScaleName)
   const move = usePaletteEditorStore((state) => state.moveScale)
-  // Defer the other scales until the inspector has painted.
-  const keys = useDeferredValue(scale?.keys, null)
-  const visible = useMemo(
-    () => ramp ?? (keys ? previewRamp(keys, space) : null),
-    [ramp, keys, space],
-  )
   const name = scale?.name || 'Scale ' + (position + 1)
-  const isActive = Boolean(ramp)
   const [over, setOver] = useState(false)
 
   if (!scale) return null
@@ -300,14 +300,14 @@ const ScaleRow = memo(function ScaleRow({
           }}
         />
       </div>
-      {visible && (
+      {ramp && (
         <SwatchGrid
           name={name}
-          swatches={visible.swatches}
+          swatches={ramp.swatches}
           preview={preview}
           selected={selected}
           analysis={analysis}
-          onPick={(i) => onSelect(id, selectionAt(visible, i))}
+          onPick={(i) => onSelect(id, selectionAt(ramp, i))}
         />
       )}
     </div>

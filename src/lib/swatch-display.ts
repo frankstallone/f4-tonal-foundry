@@ -1,4 +1,9 @@
-import Color from 'colorjs.io'
+import {
+  grayLuminance,
+  lightnessPercent,
+  preferWhite,
+} from '@/src/engine/conversion'
+import Color from '@/src/engine/input'
 import type { Swatch } from '@/src/engine'
 
 export const contrastOptions = [
@@ -39,9 +44,7 @@ export function swatchBackground(swatch: Swatch, grayscale: boolean) {
 
   // Invert the measured D65 L* to luminance Y. Equal linear sRGB channels
   // at Y give a neutral with the same lightness, including near black.
-  const lightness = swatch.lab_d65_l
-  const y =
-    lightness > 8 ? ((lightness + 16) / 116) ** 3 : lightness * (3 / 29) ** 3
+  const y = grayLuminance(swatch.lab_d65_l)
   const alpha = destination.includes('/') ? new Color(destination).alpha : 1
   return `color(srgb-linear ${y} ${y} ${y} / ${alpha})`
 }
@@ -54,7 +57,7 @@ export const resolveSwatchDisplay = (
   contrast: ContrastMetric,
 ): { foreground: Foreground; label: string } => {
   if (contrast === 'WCAG21') {
-    const useWhite = swatch.wcag_white > swatch.wcag_black
+    const useWhite = preferWhite(swatch.wcag_white, swatch.wcag_black, false)
     const ratio = useWhite ? swatch.wcag_white : swatch.wcag_black
     return {
       foreground: useWhite ? '#ffffff' : '#000000',
@@ -62,7 +65,7 @@ export const resolveSwatchDisplay = (
     }
   }
 
-  const useWhite = Math.abs(swatch.apca_white) > Math.abs(swatch.apca_black)
+  const useWhite = preferWhite(swatch.apca_white, swatch.apca_black, true)
   const foreground = useWhite ? '#ffffff' : '#000000'
 
   if (contrast === 'APCA') {
@@ -73,7 +76,10 @@ export const resolveSwatchDisplay = (
     return { foreground, label: `L* ${swatch.lab_d65_l.toFixed(2)}` }
   }
   if (contrast === 'Ok L*') {
-    return { foreground, label: `L* ${(swatch.oklab_l * 100).toFixed(2)}` }
+    return {
+      foreground,
+      label: `L* ${lightnessPercent(swatch.oklab_l).toFixed(2)}`,
+    }
   }
   if (contrast === 'CAM16') {
     return { foreground, label: `J ${swatch.cam16_j.toFixed(2)}` }

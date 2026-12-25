@@ -1,0 +1,99 @@
+namespace tonal
+
+priv fn wcag(y: f64, other: f64) -> f64 {
+    let a = y.maximum(0.0)
+    let b = other.maximum(0.0)
+    (a.maximum(b) + 0.05) / (a.minimum(b) + 0.05)
+}
+
+// APCA 0.0.98G, as in Color.js. The swatch is the background. This
+// deliberately uses the unclipped sRGB coordinates, including negatives.
+priv fn screen(rgb: Triple) -> f64 needs { Math } {
+    let y = signed_pow(rgb.x, 2.4) * 0.2126729 +
+        signed_pow(rgb.y, 2.4) * 0.7151522 + signed_pow(rgb.z, 2.4) * 0.0721750
+    if y >= 0.022 { y } else { y + Math.pow(0.022 - y, 1.414) }
+}
+
+priv fn apca(bg: f64, text: f64) -> f64 needs { Math } {
+    if (bg - text).abs() < 0.0005 { return 0.0 }
+    let d = if bg > text {
+        Math.pow(bg, 0.56) - Math.pow(text, 0.57)
+    } else {
+        Math.pow(bg, 0.65) - Math.pow(text, 0.62)
+    }
+    let contrast = d * 1.14
+    if contrast.abs() < 0.1 { return 0.0 }
+    if contrast > 0.0 { (contrast - 0.027) * 100.0 } else { (contrast + 0.027) * 100.0 }
+}
+
+// All swatches in a batch use the same CAM16 viewing conditions and
+// APCA foregrounds. Evaluate these once with the active math provider.
+priv struct References {
+    cam: Viewing
+    white: f64
+    black: f64
+}
+
+priv fn references() -> References needs { Math } {
+    References {
+        cam: viewing(false),
+        white: screen(vec(1.0, 1.0, 1.0)),
+        black: screen(vec(0.0, 0.0, 0.0)),
+    }
+}
+
+priv fn d65_lightness(color: Color, xyz: Triple) -> f64 needs { Math } {
+    if color.space == LAB65 { return color.c.x }
+    // XYZ -> Lab is a conversion. A primitive missing Y becomes zero
+    // here even though WCAG reads the unmodified XYZ coordinate.
+    if color.space == XYZ { return lstar(components(color).y) }
+    lstar(xyz.y)
+}
+
+priv fn lightness(color: Color) -> f64 needs { Math } {
+    d65_lightness(color, coords(color, XYZ))
+}
+
+@export("contrast")
+pub fn contrast(src: [f64], method: u32) -> f64 needs { Math, Lexical } {
+    if src.len() != 2 * KEY { return std.f64.NAN }
+    let bg = read_color(src, 0)
+    let fg = read_color(src, KEY)
+    if method == 1 { return apca(screen(coords(bg, SRGB)), screen(coords(fg, SRGB))) }
+    wcag(coords(bg, XYZ).y, coords(fg, XYZ).y)
+}
+
+@export("dps")
+pub fn dps(a: f64, b: f64) -> f64 needs { Math } {
+    Math.pow((Math.pow(a, 1.618) - Math.pow(b, 1.618)).abs(), 0.618) * 1.414 - 40.0
+}
+
+@export("gray")
+pub fn gray(l: f64) -> f64 needs { Math } {
+    if l > 8.0 { relative_y(l) } else { l * Math.pow(3.0 / 29.0, 3.0) }
+}
+
+@export("lightness_percent")
+pub fn lightness_percent(l: f64) -> f64 { l * 100.0 }
+
+@export("clamp_lightness")
+pub fn clamp_lightness(l: f64) -> f64 { l.maximum(0.0).minimum(1.0) }
+
+// Preserve the spotlight's arithmetic and operation order. Both WCAG
+// ratios against black have the same denominator, which cancels.
+priv fn ratio_from_black(a: f64, b: f64) -> f64 {
+    let relative = a / b
+    relative.maximum(1.0 / relative)
+}
+
+@export("contrast_from_black")
+pub fn contrast_from_black(a: f64, b: f64) -> f64 { ratio_from_black(a, b) }
+
+priv fn prefers_white(white: f64, black: f64, signed: bool) -> bool {
+    if signed { white.abs() > black.abs() } else { white > black }
+}
+
+@export("prefer_white")
+pub fn prefer_white(white: f64, black: f64, signed: u32) -> u32 {
+    if prefers_white(white, black, signed != 0) { 1 } else { 0 }
+}

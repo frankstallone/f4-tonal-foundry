@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
-import Color from 'colorjs.io'
+import { pairContrast } from '@/src/engine/conversion'
+import Color from '@/src/engine/input'
 import { buildPalette } from '@/src/engine'
 import { seedPalette } from '@/src/lib/palettes'
 import { Comparison } from './comparison'
@@ -19,7 +20,7 @@ export default function ShadowStepsPage() {
         // Scope controls to their parent. Test the actual fill before choosing its edge.
         const fill = colors[index - 1]
         let border = index - 2
-        while (border > 0 && fill.contrast(colors[border], 'WCAG21') < 3)
+        while (border > 0 && pairContrast(fill, colors[border], 'WCAG21') < 3)
           border--
         return [
           weight,

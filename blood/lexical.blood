@@ -1,0 +1,60 @@
+namespace tonal
+
+// Color.js may keep "1e-1" as a string in grammar-free color() syntax.
+// In a same-space interpolation, start + (end - start) * p then *joins*
+// the formatted offset. Only the host knows the exact JS spelling.
+// Numeric interpolation, missing-component rules and all coefficients
+// stay in Blood. This service is unreachable for ordinary numeric keys.
+priv extern service Lexical {
+    fn append(id: u32, n: f64) -> u32 = "append_number"
+    fn prefix(n: f64, id: u32) -> f64 = "prefix_number"
+    fn parse(id: u32) -> f64 = "parse_number"
+}
+
+priv fn blend_text(id: u32, a: f64, b: f64, p: f64, fallback: u32) -> u32 needs { Lexical } {
+    if std.os.target() is .Wasm {
+        if id & TEXT != 0 && !a.is_nan() && !b.is_nan() {
+            return Lexical.append(id, (b - a) * p)
+        }
+    }
+    fallback
+}
+
+// Authored and interpolated tokens obey the same coercion rules. When
+// an inverse conversion adds to a string, compute the joined value once
+// here so numerical functions need no access to the lexical host.
+priv fn lexical_color(space: u32, c: Triple, t: Tokens) -> Color needs { Lexical } {
+    let color = Color { space, c, tokens: t }
+    if std.os.target() is .Wasm {
+        if !has_text(t) { return color }
+        if t.x & TEXT != 0 {
+            color.strings |= 1
+            color.c.x = Lexical.parse(t.x)
+            if color.c.x.is_nan() { color.c.invalid |= 1 }
+        }
+        if t.y & TEXT != 0 {
+            color.strings |= 2
+            color.c.y = Lexical.parse(t.y)
+            if color.c.y.is_nan() { color.c.invalid |= 2 }
+        }
+        if t.z & TEXT != 0 {
+            color.strings |= 4
+            color.c.z = Lexical.parse(t.z)
+            if color.c.z.is_nan() { color.c.invalid |= 4 }
+        }
+        if space == REC2020 {
+            if color.strings & 1 != 0 { color.joined.x = Lexical.parse(Lexical.append(t.x, REC_ALPHA)) }
+            if color.strings & 2 != 0 { color.joined.y = Lexical.parse(Lexical.append(t.y, REC_ALPHA)) }
+            if color.strings & 4 != 0 { color.joined.z = Lexical.parse(Lexical.append(t.z, REC_ALPHA)) }
+        } else if color.strings & 1 != 0 {
+            if space == XYZ {
+                let v = skip_missing(color.c)
+                let part = Lexical.append(t.x, 15.0 * v.y)
+                color.joined.x = Lexical.parse(Lexical.append(part, 3.0 * v.z))
+            } else if space == LAB || space == LAB65 || space == LCH || space == JZCZHZ {
+                color.joined.x = Lexical.parse(Lexical.append(t.x, if space == JZCZHZ { D0 } else { 16.0 }))
+            }
+        }
+    }
+    color
+}

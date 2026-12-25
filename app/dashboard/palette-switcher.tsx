@@ -20,11 +20,13 @@ export function PaletteSwitcher({
   current,
   palettes,
   shared,
+  inert,
   onSelect,
 }: {
   current: PaletteRecord
   palettes: PaletteRecord[]
   shared?: PaletteRecord
+  inert: boolean
   onSelect: (id: PaletteId) => void
 }) {
   const groups: Group[] = shared
@@ -37,7 +39,7 @@ export function PaletteSwitcher({
       ]
     : [{ label: 'On this device', items: palettes }]
   return (
-    <div className={styles.switcher}>
+    <div className={styles.switcher} inert={inert}>
       <Combobox<PaletteRecord>
         items={groups}
         value={current}

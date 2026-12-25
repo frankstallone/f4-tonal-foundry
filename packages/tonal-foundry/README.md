@@ -5,6 +5,10 @@ and public HTTP API accept the same palette input. They return the same hex
 and OKLCH values and a link to review the palette in
 [Tonal Foundry](https://tonal.frankstall.one).
 
+This build embeds its color engine as WebAssembly. Node must allow
+synchronous WebAssembly compilation. No compiler or additional download
+is needed at runtime.
+
 ## Generate from the command line
 
 With Node.js 20 or newer and tonal-foundry 1.1.0 or newer, pipe a palette

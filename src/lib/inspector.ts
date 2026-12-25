@@ -1,4 +1,5 @@
-import Color from 'colorjs.io'
+import { colorCoords, lightnessPercent } from '@/src/engine/conversion'
+import Color from '@/src/engine/input'
 import { buildScaleRamp, toColor, weights, type Swatch } from '@/src/engine'
 import type { OutputSpace } from './palettes'
 
@@ -19,8 +20,9 @@ export function parseKey(value: string) {
 export const normalizeKeys = (keys: string[]) =>
   keys.map((key) => key.trim()).filter((key) => parseKey(key))
 
-export function previewRamp(keys: string[], space: OutputSpace) {
-  const valid = keys.flatMap((key, index) => (parseKey(key) ? [index] : []))
+function inspectRamp(keys: readonly string[], space: OutputSpace) {
+  const colors = keys.map(parseKey)
+  const valid = colors.flatMap((color, index) => (color ? [index] : []))
   const { swatches } = buildScaleRamp(
     valid.map((index) => keys[index].trim()),
     {
@@ -32,10 +34,29 @@ export function previewRamp(keys: string[], space: OutputSpace) {
   const keyIndices = swatches.map(({ priority }) =>
     priority ? valid[valid.length - priority] : undefined,
   )
+  return { swatches, keyIndices, colors }
+}
+
+export function previewRamp(keys: readonly string[], space: OutputSpace) {
+  const { swatches, keyIndices } = inspectRamp(keys, space)
   return { swatches, keyIndices }
 }
 
 export type Ramp = ReturnType<typeof previewRamp>
+export type EditorRamp = ReturnType<typeof inspectRamp>
+
+// Editor key arrays are replaced on every key edit. Scope reuse to one
+// mounted editor and output space. Old key arrays can be collected.
+export function createRampReader(space: OutputSpace) {
+  const byKeys = new WeakMap<readonly string[], EditorRamp>()
+  return (keys: readonly string[]) => {
+    const ramp = byKeys.get(keys)
+    if (ramp) return ramp
+    const next = inspectRamp(keys, space)
+    byKeys.set(keys, next)
+    return next
+  }
+}
 
 export function selectionAt(ramp: Ramp, index: number): Selection {
   const key = ramp.keyIndices[index]
@@ -52,9 +73,9 @@ export function selectedSwatch(
 }
 
 export function oklch(color: Color) {
-  const [lightness, chroma, hue] = color.to('oklch').coords.map(Number)
+  const [lightness, chroma, hue] = colorCoords(color, 'oklch').map(Number)
   return {
-    l: lightness * 100,
+    l: lightnessPercent(lightness),
     c: chroma || 0,
     h: Number.isFinite(hue) ? hue : 0,
   }

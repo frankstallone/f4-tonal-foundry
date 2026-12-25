@@ -1,0 +1,22 @@
+namespace tonal
+
+test "CIE L* reference whites and toe" {
+    provide { Math } {
+        assert lstar(1.0) == 100.0
+        assert lstar(0.0) == 0.0
+        assert (lstar(EPSILON) - 8.0).abs() < 1e-12
+        assert (lstar(relative_y(2.5)) - 2.5).abs() < 1e-12
+        assert norm(d50(reference(true)), reference(false)) < 1e-6
+        assert norm(d65(reference(false)), reference(true)) < 1e-6
+    }
+}
+
+test "Lab and Oklab round trip extended XYZ" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    provide { Math } {
+        let c = vec(t.pick(1400).to_f64() / 1000.0 - 0.2, t.pick(1200).to_f64() / 1000.0, t.pick(1300).to_f64() / 1000.0)
+        assert norm(lab_xyz(lab(c, false), false), c) < 1e-12
+        assert norm(lab_xyz(lab(c, true), true), c) < 1e-12
+        assert norm(oklab_xyz(oklab(c)), c) < 1e-12
+    }
+}

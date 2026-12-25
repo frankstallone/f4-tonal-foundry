@@ -10,7 +10,8 @@ before running checks from the repository root.
   `/palettes/[id]/edit` and the migration tool at `/migrate`.
 - `components/` contains shared UI built with Tailwind CSS v4, Base UI,
   and React Aria Components. Static assets live in `public/`.
-- `src/engine/` generates palettes and uses Color.js to parse colors.
+- [Blood](../blood/README.md) computes color values and generates palettes.
+  `src/engine/` loads the committed WASM image, parses CSS and formats results.
   The CLI, library, and API route share [generate.ts](../src/engine/generate.ts).
 - `src/lib/` contains browser storage and export helpers. `src/store/`
   holds the Zustand stores.
@@ -23,8 +24,10 @@ with Prettier. Run `npm run build` before `npm start` to test a production build
 
 Run `node --test qa/cli.mjs` to pack the npm package, install it in a clean
 project, and compare CLI output with the installed library. Run
-`npm pack ./packages/tonal-foundry` to produce a release tarball. Keep
-the package’s `colorjs.io` version in sync with the app lockfile.
+`npm pack ./packages/tonal-foundry` to produce a release tarball. Run
+`npm run test:parity` against the TypeScript reference. Color.js provides
+CSS metadata and reference conversions during development. See the
+[release checks](../qa/blood/REPRODUCE.md) before changing the engine.
 
 ## Palette storage
 
