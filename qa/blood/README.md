@@ -122,10 +122,12 @@ builds at optimization level 3 produced the same WASM digest.
   if WASM is unavailable.
 - **Native parity failed.** The optional C replay found 208 unequal fields
   out of 8,261, all coordinates or metrics, with maximum absolute error
-  8.53 × 10⁻¹³. Display values, weights, hex and flags matched. The
-  differences are consistent with system libm and JS Math rounding
-  differently. No tolerance was applied.
-  Native timings are in the raw data only and exclude the public adapters.
+  8.53 × 10⁻¹³. Display values, weights, hex and flags matched. In a
+  [separate control](REPRODUCE.md#isolate-the-native-rounding-differences),
+  changing only the WASM math imports from JS Math to macOS libm reproduced
+  all 8,261 native values exactly. The app retains JS Math for parity with
+  TypeScript. Native timings exclude the public adapters and appear only
+  in the raw data.
 
 Keep this build opt-in. A rollout would need a supported policy for hosts
 that block WASM, a bundle budget decision, and repeatable parity on target

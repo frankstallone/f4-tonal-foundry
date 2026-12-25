@@ -220,6 +220,27 @@ const series = (entries) =>
       .map(([k, x]) => [k, [median(x), p95(x)]]),
   )
 const boundary = { init: series(bridge.initialization), bytes: bridge.bytes }
+const native = { slots: 0, differences: 0, maxAbsoluteDifference: 0 }
+if (checks) native.libmDifferences = 0
+for (const key of engines) {
+  const { kernelMs, ...replay } = bridge.native[key]
+  assert.equal(kernelMs.length, 45)
+  native.slots += replay.slots
+  native.differences += Object.values(replay.differences).reduce(
+    (sum, n) => sum + n,
+    0,
+  )
+  native.maxAbsoluteDifference = Math.max(
+    native.maxAbsoluteDifference,
+    replay.maxAbsoluteDifference,
+  )
+  if (checks) {
+    const { libm, ...control } = checks.nativeControl[key]
+    assert.deepEqual(control, replay)
+    native.libmDifferences += libm.differences
+  }
+}
+native.maxAbsoluteDifference = native.maxAbsoluteDifference.toExponential(4)
 for (const k of engines)
   boundary[k] = {
     wireBytes: bridge.results[k].wireBytes,
@@ -227,7 +248,7 @@ for (const k of engines)
   }
 console.log(
   JSON.stringify(
-    { environment, rows, building, browser, sizes, boundary },
+    { environment, rows, building, browser, sizes, boundary, native },
     (k, v) => (typeof v === 'number' ? +v.toFixed(5) : v),
     2,
   ),

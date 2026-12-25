@@ -72,6 +72,7 @@ WebAssembly.Instance = new Proxy(Instance, {
     const instance = Reflect.construct(target, args)
     const e = instance.exports
     if (!e.palette) return instance
+    const image = args[0]
     return {
       exports: {
         ...e,
@@ -81,7 +82,7 @@ WebAssembly.Instance = new Proxy(Instance, {
           const start = performance.now()
           const status = e.palette(...args)
           inner = performance.now() - start
-          if (replay) replay(e.memory.buffer, args)
+          if (replay) replay(image, e.memory.buffer, args)
           return status
         },
       },
@@ -139,8 +140,13 @@ const native = process.argv[2]
 if (native) {
   output.native = {}
   const { rowSize } = require('./src/engine/bridge.ts')
+  const compareMath =
+    process.argv[3] === '--libm'
+      ? (await import('./libm.mjs')).compareMath
+      : null
   for (const name of names) {
     replay = (
+      image,
       memory,
       [src, n, targets, slots, out, len, tween, dst, delta],
     ) => {
@@ -177,6 +183,16 @@ if (native) {
         exact: Object.values(diff).every((v) => v === 0),
         kernelMs: [...values.slice(0, samples)],
       }
+      if (compareMath)
+        output.native[name].libm = compareMath(
+          image,
+          new Float64Array(memory, src, n),
+          new Float64Array(memory, targets, slots),
+          values.subarray(samples),
+          tween,
+          dst,
+          delta,
+        )
     }
     workloads[name]()
     assert.ok(output.native[name])

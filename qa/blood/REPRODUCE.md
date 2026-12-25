@@ -133,6 +133,28 @@ chromaticities have finite precision. The APCA examples compare against
 decimal constants. The application differential checks use no tolerance,
 including for the native diagnostic's mismatch count.
 
+## Isolate the native rounding differences
+
+After staging and packing, use the following optional diagnostic on
+macOS with Node 26.13.1. Only the untimed control uses Node's experimental
+`node:ffi` to call the system math library. Neither app loads it.
+
+```sh
+(cd experiments/blood && blood build tonal --release --opt 3 --emit staticlib --emit-header ../../build/tonal.h -o ../../build/libtonal.a)
+clang -std=c17 -O3 -Wall -Wextra -Werror -I build qa/blood/native.c build/libtonal.a -lm -o build/tonal-native
+(cd build/blood && node --import tsx ../../qa/blood/bridge.mjs ../tonal-native --libm > ../native-control.json)
+```
+
+For each workload, `native.*.differences` compares native Blood with the
+app's WASM batch. The [control](libm.mjs) creates a second instance of
+the same compiled module, passes identical buffers and swaps in macOS
+math functions. No text callbacks run. `libm.differences` compares this
+result with the same native output. It fell to zero in all four workloads.
+`libm.hostDifferences` counts calls where JS and system math gave unequal
+answers for identical operands on this second pass. These involved
+`cbrt`, `atan2`, `sin` and `cos`. The [saved checks](results/checks.ndjson)
+include both sets of field counts under `nativeControl`.
+
 ## Exercise the public adapters and editor
 
 Keep the shell variables from above. The reference must be built before
