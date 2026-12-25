@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "blood:build": "node scripts/build-blood.mjs",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
