@@ -101,6 +101,10 @@ type Exports = WebAssembly.Exports & {
   contrast(src: number, len: number, method: number): number
   nearest(lightness: number, targets: number, len: number): number
   gray(lightness: number): number
+  lightness_percent(l: number): number
+  clamp_lightness(l: number): number
+  contrast_from_black(a: number, b: number): number
+  prefer_white(white: number, black: number, apca: number): number
   dps(a: number, b: number): number
   unit(x: number, kind: number): number
   scale_value(

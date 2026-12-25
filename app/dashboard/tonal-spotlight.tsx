@@ -3,6 +3,7 @@ import { useTheme } from 'next-themes'
 import { ArrowUpRight, Files, Moon, RotateCcw, Sun, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { weights, type Scale, type WeightValue } from '@/src/engine'
+import { contrastFromBlack } from '@/src/engine/conversion'
 import { swatchBackground } from '@/src/lib/swatch-display'
 import { tonalCategories } from '@/src/lib/tonal-categories'
 import styles from './tonal-spotlight.module.css'
@@ -283,9 +284,10 @@ export function TonalSpotlight({
         aria-label="Highlighted colors"
       >
         {matches.map(({ label, swatch, name, against }) => {
-          // WCAG ratios against black share a denominator, so it cancels for this pair.
-          const relative = swatch.wcag_black / role(against).swatch.wcag_black
-          const contrast = Math.max(relative, 1 / relative).toFixed(2)
+          const contrast = contrastFromBlack(
+            swatch.wcag_black,
+            role(against).swatch.wcag_black,
+          ).toFixed(2)
           return (
             <button
               key={label}

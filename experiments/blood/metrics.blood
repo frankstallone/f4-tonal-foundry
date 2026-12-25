@@ -52,3 +52,28 @@ pub fn dps(a: f64, b: f64) -> f64 needs { Math } {
 pub fn gray(l: f64) -> f64 needs { Math } {
     if l > 8.0 { relative_y(l) } else { l * Math.pow(3.0 / 29.0, 3.0) }
 }
+
+@export("lightness_percent")
+pub fn lightness_percent(l: f64) -> f64 { l * 100.0 }
+
+@export("clamp_lightness")
+pub fn clamp_lightness(l: f64) -> f64 { l.maximum(0.0).minimum(1.0) }
+
+// Preserve the spotlight's arithmetic and operation order. Both WCAG
+// ratios against black have the same denominator, which cancels.
+priv fn ratio_from_black(a: f64, b: f64) -> f64 {
+    let relative = a / b
+    relative.maximum(1.0 / relative)
+}
+
+@export("contrast_from_black")
+pub fn contrast_from_black(a: f64, b: f64) -> f64 { ratio_from_black(a, b) }
+
+priv fn prefers_white(white: f64, black: f64, signed: bool) -> bool {
+    if signed { white.abs() > black.abs() } else { white > black }
+}
+
+@export("prefer_white")
+pub fn prefer_white(white: f64, black: f64, signed: u32) -> u32 {
+    if prefers_white(white, black, signed != 0) { 1 } else { 0 }
+}

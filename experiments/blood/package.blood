@@ -6,6 +6,7 @@ Package {
             "pow", "cbrt", "atan2", "sin", "cos", "exp", "log", "log2"
             "palette", "swatch", "convert", "contrast", "dps", "gray", "decimal", "channel", "percent", "pack", "nearest", "shadow"
             "unit", "scale_value", "opacity", "in_gamut", "token_suffix"
+            "lightness_percent", "clamp_lightness", "contrast_from_black", "prefer_white"
         ]
     }
 }

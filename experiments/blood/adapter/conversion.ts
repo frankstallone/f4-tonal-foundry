@@ -47,6 +47,11 @@ export const describeColor = (color: Color, space: string) =>
   })
 
 export const grayLuminance = (lightness: number) => wasm.gray(lightness)
+export const lightnessPercent = wasm.lightness_percent
+export const clampLightness = wasm.clamp_lightness
+export const contrastFromBlack = wasm.contrast_from_black
+export const preferWhite = (white: number, black: number, apca: boolean) =>
+  !!wasm.prefer_white(white, black, Number(apca))
 
 function pair(ptr: number, a: Color, b: Color) {
   const data = span(ptr, 2 * keySize)

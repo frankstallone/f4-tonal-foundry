@@ -1,4 +1,4 @@
-import { colorCoords } from '@/src/engine/conversion'
+import { colorCoords, lightnessPercent } from '@/src/engine/conversion'
 import Color from '@/src/engine/input'
 import { buildScaleRamp, toColor, weights, type Swatch } from '@/src/engine'
 import type { OutputSpace } from './palettes'
@@ -55,7 +55,7 @@ export function selectedSwatch(
 export function oklch(color: Color) {
   const [lightness, chroma, hue] = colorCoords(color, 'oklch').map(Number)
   return {
-    l: lightness * 100,
+    l: lightnessPercent(lightness),
     c: chroma || 0,
     h: Number.isFinite(hue) ? hue : 0,
   }

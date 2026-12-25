@@ -1,6 +1,6 @@
 import type { Scale } from '@/src/engine'
 import { isPaletteSeed, type PaletteRecord } from '@/src/lib/palettes'
-import { describeColor } from '@/src/engine/conversion'
+import { clampLightness, describeColor } from '@/src/engine/conversion'
 import { gamutMap, toColor } from '@/src/engine/color'
 import { exportSwatch, type SharePayload } from '@/src/engine/serialize'
 import type Color from '@/src/engine/input'
@@ -125,7 +125,7 @@ export const buildDtcgTokens = (name: string, scales: Scale[]): DtcgTokens => {
         $value: {
           colorSpace: 'oklch',
           components: [
-            toDtcgComponent(Math.min(1, Math.max(0, lightness))),
+            toDtcgComponent(clampLightness(lightness)),
             toDtcgComponent(chroma),
             toDtcgComponent(hue),
           ],

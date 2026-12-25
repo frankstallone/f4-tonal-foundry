@@ -60,3 +60,12 @@ test "mapped swatches use no heap and choose a nearest canonical weight" (seed: 
         assert distance <= (target - light).abs()
     }
 }
+
+test "spotlight contrast cancels black reference and foreground ties choose black" {
+    assert ratio_from_black(1.0, 21.0) == 21.0
+    assert ratio_from_black(21.0, 1.0) == 21.0
+    assert ratio_from_black(4.5, 4.5) == 1.0
+    assert prefers_white(-67.0, 54.0, true)
+    assert !prefers_white(-54.0, 54.0, true)
+    assert !prefers_white(4.5, 4.5, false)
+}
