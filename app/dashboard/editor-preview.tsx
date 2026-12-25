@@ -118,7 +118,12 @@ export function EditorPreview({
       </aside>
       <div className={workspace.summary}>
         {sample}
-        <span className="mr-auto">Opening editor…</span>
+        <span className="mr-auto min-w-0 text-left">
+          <strong className="block truncate capitalize">
+            {first?.semantic ?? record.name} {selected?.weight}
+          </strong>
+          <span className="text-sm text-muted-foreground">Opening editor…</span>
+        </span>
         {cancel}
       </div>
     </main>

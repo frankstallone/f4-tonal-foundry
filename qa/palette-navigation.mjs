@@ -2,10 +2,10 @@
 // pending state and change the library before the editor is allowed to mount.
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
-const { chromium } = await import(
-  process.env.PLAYWRIGHT_CORE || 'playwright-core'
-)
-const [origin = 'http://127.0.0.1:41874'] = process.argv.slice(2)
+const drivers = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core')
+const [origin = 'http://127.0.0.1:41874', engine = 'chromium'] =
+  process.argv.slice(2)
+assert.ok(['chromium', 'firefox', 'webkit'].includes(engine))
 const library = 'tonalfoundry:library:v1'
 const saved = ['Ocean', 'Orchid', 'Clay'].map((name, i) => ({
   record: {
@@ -36,7 +36,9 @@ const colors = (p) =>
     .evaluateAll((cells) => cells.map((c) => c.style.backgroundColor))
 let browser
 before(async () => {
-  browser = await chromium.launch({ channel: 'chrome' })
+  browser = await drivers[engine].launch(
+    engine === 'chromium' ? { channel: 'chrome' } : {},
+  )
 })
 after(() => browser.close())
 
@@ -77,7 +79,9 @@ async function hold(
     },
     [library, records],
   )
-  await page.route('**/palettes/*/edit**', async (route) => {
+  const leaving = url.startsWith('/palettes/')
+  const destination = leaving ? '**/dashboard**' : '**/palettes/*/edit**'
+  await page.route(destination, async (route) => {
     const req = route.request()
     if (req.headers().rsc === '1') {
       requests.push(new URL(req.url()).pathname)
@@ -87,7 +91,8 @@ async function hold(
     await route.continue()
   })
   await page.goto(origin + url)
-  await page.locator('[data-current-palette]').waitFor()
+  if (leaving) await nameField(page).waitFor()
+  else await page.locator('[data-current-palette]').waitFor()
   return { page, requests, release }
 }
 
@@ -283,6 +288,54 @@ test('an invalid key remains repairable from the alternate edit action', async (
   assert.equal(await nameField(page).inputValue(), 'Orchid')
   assert.equal(await button(page, 'Save palette').isDisabled(), true)
 })
+
+for (const action of ['Save palette', 'Cancel']) {
+  test(
+    action + ' holds a stable, inert editor until the dashboard arrives',
+    async (t) => {
+      const { page, release } = await hold(t, { url: '/palettes/2/edit' })
+      const name = nameField(page)
+      const expected = await colors(page)
+      const trigger = button(page, action)
+      const box = await trigger.boundingBox()
+      await name.fill('Renamed orchid')
+      await trigger.press('Enter')
+      await page.locator('#main[inert]').waitFor()
+      await page
+        .getByRole('status')
+        .filter({ hasText: 'Returning to dashboard' })
+        .waitFor()
+      assert.equal(await trigger.getAttribute('aria-busy'), 'true')
+      assert.deepEqual(await trigger.boundingBox(), box)
+      assert.deepEqual(await colors(page), expected)
+      assert.equal(
+        await page
+          .locator('[aria-label="Palette name"]')
+          .evaluate((el) => !!el.closest('[inert]')),
+        true,
+      )
+      await page.keyboard.press('Enter')
+      const after = await page.evaluate(
+        (k) => JSON.parse(localStorage.getItem(k)),
+        library,
+      )
+      assert.equal(after.length, saved.length)
+      const expectedName = action === 'Cancel' ? 'Orchid' : 'Renamed orchid'
+      assert.equal(after[1].record.name, expectedName)
+      release()
+      await button(page, 'Edit palette').waitFor()
+      assert.deepEqual(
+        await page.evaluate(
+          (k) => JSON.parse(localStorage.getItem(k)),
+          library,
+        ),
+        after,
+      )
+      await page.goBack()
+      assert.equal(await name.inputValue(), expectedName)
+    },
+  )
+}
 
 test('the read-only preview hands all 200 swatches to the editor without a blank frame or grid shift', async (t) => {
   const { page, release } = await hold(t, { records: null, url: '/dashboard' })
