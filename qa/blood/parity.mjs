@@ -27,7 +27,8 @@ const Color = ref('colorjs.io').default
 assert.deepEqual([...spaces].sort(), Color.Space.all.map((s) => s.id).sort())
 assert.deepEqual(Object.keys(after).sort(), Object.keys(before).sort())
 const { targets } = before
-const seed = 0x310e83b
+const seed = Number(process.env.PARITY_SEED ?? 0x310e83b)
+assert.ok(Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff)
 const { random, pick } = generator(seed)
 const count = Number(process.env.CASES || 128)
 const edgeCount = Number(process.env.EDGES || 512)
@@ -647,6 +648,8 @@ for (const tweenSpace of ['p3', 'srgb', 'xyz-d65', 'oklch']) {
     () => run(after),
   )
 }
+// A one-ulp spread around an out-of-gamut neutral can produce -0 saturation.
+checkConversion('color(lab-d65 360 0 0)', 'hsl', 'signedZero')
 for (const input of systematic(spaceNames)) {
   if (!parsePair(input, 'systematicParse')) continue
   for (const dst of spaces) checkConversion(input, dst, 'systematicConversion')

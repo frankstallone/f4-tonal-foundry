@@ -80,9 +80,14 @@ priv fn rgb_hsl_bounds(c: Triple, tokens: Tokens, lo: f64, hi: f64) -> Triple {
     } else if hi == c.z && tokens.z == 0 { (c.x - c.y) / d + 4.0 }
     else { std.f64.NAN }
     h *= 60.0
-    if s < 0.0 { h += 180.0 }
+    // A rounded midpoint can equal hi while d is nonzero. Keep the
+    // resulting signed zero. Only a strictly negative saturation rotates.
+    if s < 0.0 {
+        h += 180.0
+        s = -s
+    }
     if h >= 360.0 { h -= 360.0 }
-    vec(h, s.abs() * 100.0, l * 100.0)
+    vec(h, s * 100.0, l * 100.0)
 }
 
 priv fn hsl_channel(h: f64, a: f64, l: f64, n: f64) -> f64 {

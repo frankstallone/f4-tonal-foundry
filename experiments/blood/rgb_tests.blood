@@ -23,6 +23,14 @@ test "sRGB and Display P3 primaries differ" {
     assert rgb_hsl(vec(0.5, 0.5, 0.5)).x.is_nan()
 }
 
+test "HSL preserves negative zero when the midpoint rounds up outside sRGB" {
+    let hi = 4.533437064590901
+    let result = rgb_hsl(vec(hi, 4.5334370645909, hi))
+    let unit: f64 = 1.0
+    assert result.x == 300.0
+    assert result.y == 0.0 && unit.copysign(result.y) == -unit
+}
+
 test "a boxed sRGB maximum has no strictly matching hue channel" {
     provide { Math } {
         let c = vec(-0.000076, 0.04046, 1.000076)
