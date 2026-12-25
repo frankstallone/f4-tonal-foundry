@@ -48,6 +48,12 @@ export function EditorPreview({
     <main
       id="main"
       tabIndex={-1}
+      ref={(main) => {
+        // Review key colors and Add a scale live inside the replaced panel.
+        // Keep Escape and Tab working if their button was just unmounted.
+        if (document.activeElement === document.body)
+          main?.focus({ preventScroll: true })
+      }}
       className={workspace.workspace}
       data-editor-preview=""
     >

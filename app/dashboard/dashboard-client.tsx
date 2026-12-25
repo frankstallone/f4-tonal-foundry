@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useSyncExternalStore,
   useRef,
   useState,
@@ -160,7 +161,7 @@ function Dashboard() {
   const [slow, setSlow] = useState(false)
   const trigger = useRef<HTMLElement | null>(null)
   const editButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!pending) {
       // A superseding navigation can leave this dashboard mounted. Drop
       // only our own staging record, never an initialized editor.
@@ -227,9 +228,12 @@ function Dashboard() {
   const waiting = pending && slow && opening
   const interrupt = () => {
     if (!opening || !discardOpening(opening)) return
-    router.replace(window.location.pathname + window.location.search, {
-      scroll: false,
-    })
+    router.replace(
+      window.location.pathname + window.location.search + window.location.hash,
+      {
+        scroll: false,
+      },
+    )
   }
   return (
     <div
