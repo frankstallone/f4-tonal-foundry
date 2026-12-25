@@ -33,3 +33,30 @@ test "APCA black clamp, polarity and low-contrast noise gate" {
         assert apca(0.5, 0.51) == 0.0
     }
 }
+
+@budget(max_heap_allocs: 0, max_buffer_copies: 0)
+priv fn check_swatch(c: Color, mut out: [f64]) needs { Math } {
+    let s = normalize(c, SRGB)
+    write_swatch(mut out, 0, s, SRGB, nearest(s.light, TARGETS))
+}
+
+test "mapped swatches use no heap and choose a nearest canonical weight" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let c = Color {
+        space: P3,
+        c: vec(t.pick(256).to_f64() / 255.0, t.pick(256).to_f64() / 255.0, t.pick(256).to_f64() / 255.0),
+        alpha: 0.375,
+    }
+    let out = Vec.filled<f64>(ROW, 0.0)
+    provide { Math } {
+        check_swatch(c, mut out)
+    }
+    assert out[4] == c.alpha
+    assert out[17] >= 16777216.0 && out[17] < 33554432.0
+    assert out[18] >= 1.0 && out[19] >= 1.0
+    let light = out[22]
+    let distance = (TARGETS[out[5].to_u64()] - light).abs()
+    for target in TARGETS {
+        assert distance <= (target - light).abs()
+    }
+}

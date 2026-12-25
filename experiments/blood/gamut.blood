@@ -30,9 +30,9 @@ priv fn in_gamut(color: Color, space: u32, eps: f64) -> bool needs { Math } {
     let bounds = limits(space)
     let lo = bounds.0 - eps
     let hi = bounds.1 + eps
-    (space == HPLUV || inside(dst.c.x, lo, hi, dst.boxed & 1 != 0)) &&
-        inside(dst.c.y, lo, hi, dst.boxed & 2 != 0) &&
-        inside(dst.c.z, lo, hi, dst.boxed & 4 != 0)
+    (space == HPLUV || inside(dst.c.x, lo, hi, dst.tokens.x != 0)) &&
+        inside(dst.c.y, lo, hi, dst.tokens.y != 0) &&
+        inside(dst.c.z, lo, hi, dst.tokens.z != 0)
 }
 
 priv fn clip(color: Color, space: u32) -> Color needs { Math } {

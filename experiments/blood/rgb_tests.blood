@@ -22,3 +22,13 @@ test "sRGB and Display P3 primaries differ" {
     assert norm(hsl_rgb(vec(-120.0, 100.0, 50.0)), vec(0.0, 0.0, 1.0)) < 1e-12
     assert rgb_hsl(vec(0.5, 0.5, 0.5)).x.is_nan()
 }
+
+test "a boxed sRGB maximum has no strictly matching hue channel" {
+    provide { Math } {
+        let c = vec(-0.000076, 0.04046, 1.000076)
+        let key = Color { space: SRGB, c, tokens: input_tokens(0, 7) }
+        assert coords(key, HSL).x.is_nan()
+        assert coords(key, HSV).x.is_nan()
+        assert coords(Color { space: SRGB, c }, HSL).x > 230.0
+    }
+}

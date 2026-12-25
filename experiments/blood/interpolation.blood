@@ -5,6 +5,7 @@ priv struct Range {
     space: u32
     a: Triple
     b: Triple
+    tokens: Tokens = Tokens {}
 }
 
 priv fn shorter(x: f64, y: f64) -> (f64, f64) {
@@ -16,19 +17,28 @@ priv fn shorter(x: f64, y: f64) -> (f64, f64) {
 }
 
 priv fn color_range(start: Color, stop: Color, space: u32) -> Range needs { Math } {
-    let a = mapped(to(start, space), space).c
-    let b = mapped(to(stop, space), space).c
+    let left = mapped(to(start, space), space)
+    let right = mapped(to(stop, space), space)
+    let a = left.c
+    let b = right.c
+    let tokens = Tokens {
+        x: forwarded(a.x, b.x, left.tokens.x, right.tokens.x),
+        y: forwarded(a.y, b.y, left.tokens.y, right.tokens.y),
+        z: forwarded(a.z, b.z, left.tokens.z, right.tokens.z),
+    }
     if space == LCH || space == OKLCH || space == LCHUV || space == CAM16 {
         let h = shorter(a.z, b.z)
+        tokens.z = 0
         a.z = h.0
         b.z = h.1
     } else if cylindrical(space) || space == HCT {
         let h = shorter(a.x, b.x)
+        tokens.x = 0
         a.x = h.0
         b.x = h.1
     }
     // Color.js adjusts coordinates named "h" only (JzCzHz uses "hz").
-    Range { space, a, b }
+    Range { space, a, b, tokens }
 }
 
 priv fn blend(a: f64, b: f64, p: f64) -> f64 {
@@ -43,18 +53,20 @@ priv fn interpolate(r: Range, p: f64) -> Triple {
 priv struct Candidate {
     c: Triple
     light: f64
+    tokens: Tokens = Tokens {}
 }
 
 @derive(Copy)
 priv struct Sample {
     p: f64
-    value: Candidate
+    c: Triple
+    light: f64
     lab: Triple
 }
 
 priv fn sample(r: Range, p: f64) -> Sample needs { Math } {
     let c = interpolate(r, p)
-    let color = Color { space: r.space, c }
+    let color = Color { space: r.space, c, tokens: r.tokens }
     // Measure D50 Lab for subdivision and D65 L* for selection. Most
     // interpolation spaces share the same path up to XYZ D65.
     let xyz = coords(color, XYZ)
@@ -63,7 +75,7 @@ priv fn sample(r: Range, p: f64) -> Sample needs { Math } {
         coords(color, LAB)
     } else { lab(d50(xyz), false) }
     let light = if r.space == LAB65 { c.x } else { lstar(xyz.y) }
-    Sample { p, value: Candidate { c, light }, lab: distance_lab }
+    Sample { p, c, light, lab: distance_lab }
 }
 
 priv fn delta76(a: Triple, b: Triple) -> f64 {
@@ -124,7 +136,9 @@ priv fn subdivide(start: Color, stop: Color, tween: u32, delta: f64, mut work: S
         }
         std.mem.swap(mut work.current, mut work.next)
     }
-    for point in work.current { work.candidates.push(point.value) }
+    for point in work.current {
+        work.candidates.push(Candidate { c: point.c, light: point.light, tokens: r.tokens })
+    }
 }
 
 priv fn closest(candidates: [Candidate], target: f64) -> u64 {

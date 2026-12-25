@@ -31,3 +31,13 @@ test "adaptive samples are ordered, capped, and cover both ends" {
         }
     }
 }
+
+test "JzCzHz forwards an authored hue when the opposite endpoint has none" {
+    let a = Color { space: JZCZHZ, c: vec(0.0, 0.0, std.f64.NAN) }
+    let b = Color { space: JZCZHZ, c: vec(0.15, 0.1, 160.0), tokens: input_tokens(1, 7) }
+    provide { Math } {
+        let r = color_range(a, b, JZCZHZ)
+        assert r.tokens.x == 0 && r.tokens.y == 0 && r.tokens.z == 6
+        assert interpolate(r, 0.25).z == 160.0
+    }
+}

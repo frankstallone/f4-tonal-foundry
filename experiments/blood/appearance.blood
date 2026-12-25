@@ -1,9 +1,8 @@
 namespace tonal
 
-// CAM16 uses a fixed D65 white, average surround and partial adaptation.
-// These are the two viewing conditions from Color.js 0.5.2, evaluated
-// once at full double precision. HCT uses a different background.
-@derive(Copy)
+// D65 white, average surround and partial adaptation. Evaluate the
+// viewing conditions with the same math provider as the color itself.
+// Even a single-ulp difference in nbb can change the HCT inverse.
 priv struct Viewing {
     fl: f64
     root: f64
@@ -14,23 +13,36 @@ priv struct Viewing {
     aw: f64
 }
 
-priv fn viewing(hct: bool) -> Viewing {
-    if hct {
-        // Yb = Y(L*=50) * 100, La = 200 / pi * Y(L*=50).
-        Viewing {
-            fl: 0.3884814537800353, root: 0.7894826179304937,
-            n: 0.18418651851244416, z: 1.909169568483652, nbb: 1.0169191804458755,
-            d: vec(1.0211931250282207, 0.98629630699647, 0.9338046211456175),
-            aw: 29.980990887425254,
-        }
-    } else {
-        // Yb = 20, La = 64 / pi * 0.2.
-        Viewing {
-            fl: 0.2731305366732074, root: 0.7229238694926879,
-            n: 0.2, z: 1.9272135954999579, nbb: 1.0003040045593807,
-            d: vec(1.0208562217209207, 0.9865141521462044, 0.9348569172102289),
-            aw: 25.518496218771627,
-        }
+priv fn cat16(xyz: Triple) -> Triple {
+    let c = times(xyz, 100.0)
+    vec(
+        dot(c, 0.401288, 0.650173, -0.051461),
+        dot(c, -0.250268, 1.204414, 0.045854),
+        dot(c, -0.002079, 0.048952, 0.953127),
+    )
+}
+
+priv fn viewing(hct: bool) -> Viewing needs { Math } {
+    // LLVM otherwise constant-folds pow with build-host libm. Keep this
+    // first input opaque so the target's Math provider evaluates it.
+    let background = if hct { relative_y(50.0f64.black_box()) } else { 0.2f64.black_box() }
+    let la = (if hct { 200.0 } else { 64.0 }) / std.f64.PI * background
+    let k = 1.0 / (5.0 * la + 1.0)
+    let k4 = Math.pow(k, 4.0)
+    let fl = k4 * la + 0.1 * (1.0 - k4) * (1.0 - k4) * Math.cbrt(5.0 * la)
+    let n = background * 100.0 / 100.0
+    let nbb = 0.725 * Math.pow(n, -0.2)
+    let degree = 1.0 - 1.0 / 3.6 * Math.exp((-la - 42.0) / 92.0)
+    let w = cat16(reference(true))
+    let d = vec(
+        1.0 + (100.0 / w.x - 1.0) * degree,
+        1.0 + (100.0 / w.y - 1.0) * degree,
+        1.0 + (100.0 / w.z - 1.0) * degree,
+    )
+    let white = adapted_cones(w, d, fl)
+    Viewing {
+        fl, root: Math.pow(fl, 0.25), n, z: 1.48 + n.sqrt(), nbb, d,
+        aw: nbb * (2.0 * white.x + white.y + 0.05 * white.z),
     }
 }
 
@@ -39,13 +51,12 @@ priv fn response(x: f64, fl: f64) -> f64 needs { Math } {
     400.0 * v.copysign(x) / (v + 27.13)
 }
 
+priv fn adapted_cones(c: Triple, d: Triple, fl: f64) -> Triple needs { Math } {
+    vec(response(c.x * d.x, fl), response(c.y * d.y, fl), response(c.z * d.z, fl))
+}
+
 priv fn cones(xyz: Triple, env: Viewing) -> Triple needs { Math } {
-    let c = times(xyz, 100.0)
-    vec(
-        response(dot(c, 0.401288, 0.650173, -0.051461) * env.d.x, env.fl),
-        response(dot(c, -0.250268, 1.204414, 0.045854) * env.d.y, env.fl),
-        response(dot(c, -0.002079, 0.048952, 0.953127) * env.d.z, env.fl),
-    )
+    adapted_cones(cat16(xyz), env.d, env.fl)
 }
 
 priv fn cam_root(rgb: Triple, env: Viewing) -> f64 needs { Math } {

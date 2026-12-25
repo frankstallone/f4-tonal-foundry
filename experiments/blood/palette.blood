@@ -11,11 +11,12 @@ priv fn endpoint(value: f64, dst: u32) -> Swatch needs { Math } {
 priv fn generate(mut work: Scratch, target: f64, tween: u32, dst: u32) -> Swatch needs { Math } {
     // The middle swatch has historically been selected against 49.75.
     let i = closest(work.candidates, if target == 50.0 { 49.75 } else { target })
-    let c = Color { space: tween, c: work.candidates[i].c }
+    let point = work.candidates[i]
+    let c = Color { space: tween, c: point.c, tokens: point.tokens }
     let s = normalize(c, dst)
     // The original gamut operation mutates a candidate in place. A
     // later target must compare against the new lightness and coordinates.
-    work.candidates[i] = Candidate { c: s.color.c, light: s.light }
+    work.candidates[i] = Candidate { c: s.color.c, light: s.light, tokens: s.color.tokens }
     s
 }
 
@@ -48,7 +49,7 @@ priv fn ramp(
             previous = .Some(s.color)
         }
     }
-    out[0] = dst.to_f64()
+    out[0] = output_space(dst).to_f64()
     for i in 0..targets.len() {
         let s = match slots[i] {
             .Some(value) => value,
@@ -58,7 +59,7 @@ priv fn ramp(
         let index = if s.locked && i == 0 { 0 }
             else if s.locked { 24 }
             else { nearest(targets[i], TARGETS) }
-        write_swatch(mut out, 1 + ROW * i, s, dst, index)
+        write_swatch(mut out, 1 + ROW * i, s, output_space(dst), index)
     }
 }
 
@@ -67,7 +68,7 @@ priv fn ramp(
 priv fn build_palette(
     src: [f64], targets: [f64], mut out: [f64], tween: u32, dst: u32, delta: f64,
 ) -> u32 needs { Math } {
-    if targets.len() == 0 || tween > JZCZHZ || dst > AUTO { return 0 }
+    if targets.len() == 0 || tween > JZCZHZ || dst > UNMAPPED_SRGB { return 0 }
     let stride = 1 + ROW * targets.len()
     let work = scratch()
     let i: u64 = 0

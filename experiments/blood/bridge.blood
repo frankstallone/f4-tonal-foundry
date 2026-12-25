@@ -1,13 +1,13 @@
 namespace tonal
 
-// One key occupies six doubles: space, x, y, z, alpha, boxed-none mask.
+// One key occupies six doubles: space, x, y, z, alpha, boxed-token mask.
 // JS owns both spans. Nothing borrows their storage after a call returns.
 priv fn read_color(data: [f64], i: u64) -> Color {
     Color {
         space: data[i].to_u32(),
         c: vec(data[i + 1], data[i + 2], data[i + 3]),
         alpha: data[i + 4],
-        boxed: data[i + 5].to_u32(),
+        tokens: input_tokens((i / KEY).to_u32(), data[i + 5].to_u32()),
     }
 }
 
@@ -19,9 +19,11 @@ priv fn write_triple(mut out: [f64], i: u64, c: Triple) {
 
 @export("convert")
 pub fn convert(src: [f64], mut out: [f64], dst: u32) -> u32 needs { Math } {
-    if src.len() != 6 || out.len() < 6 || dst > JZCZHZ { return 0 }
+    if src.len() != 6 || out.len() < 10 || dst > JZCZHZ { return 0 }
     let c = to(read_color(src, 0), dst)
     write_triple(mut out, 0, c.c)
-    write_triple(mut out, 3, display(c).c)
+    write_triple(mut out, 3, css(c, 5))
+    out[6] = precision(c.alpha, 5)
+    write_tokens(mut out, 7, c.tokens)
     1
 }

@@ -60,18 +60,23 @@ priv fn encode_channel(s: u32, x: f64) -> f64 needs { Math } {
     }
 }
 
-priv fn rgb_hsl(c: Triple) -> Triple {
+priv fn rgb_hsl(c: Triple) -> Triple { rgb_hsl_tokens(c, Tokens {}) }
+
+// The reference switches on Math.max using strict equality. An authored
+// color(srgb ...) channel is boxed and cannot win a strict numeric match.
+priv fn rgb_hsl_tokens(c: Triple, tokens: Tokens) -> Triple {
     let hi = c.x.maximum(c.y).maximum(c.z)
     let lo = c.x.minimum(c.y).minimum(c.z)
     let l = (lo + hi) / 2.0
     let d = hi - lo
     if d == 0.0 { return vec(std.f64.NAN, 0.0, l * 100.0) }
     let s = if l == 0.0 || l == 1.0 { 0.0 } else { (hi - l) / l.min(1.0 - l) }
-    let h = if hi == c.x {
+    let h = if hi == c.x && tokens.x == 0 {
         (c.y - c.z) / d + (if c.y < c.z { 6.0 } else { 0.0 })
-    } else if hi == c.y {
+    } else if hi == c.y && tokens.y == 0 {
         (c.z - c.x) / d + 2.0
-    } else { (c.x - c.y) / d + 4.0 }
+    } else if hi == c.z && tokens.z == 0 { (c.x - c.y) / d + 4.0 }
+    else { std.f64.NAN }
     h *= 60.0
     if s < 0.0 { h += 180.0 }
     if h >= 360.0 { h -= 360.0 }

@@ -43,9 +43,9 @@ priv struct Color {
     space: u32
     c: Triple
     alpha: f64 = 1.0
-    // Color.js distinguishes explicit CSS none (a boxed NaN) from
-    // undefined components produced by a conversion (primitive NaN).
-    boxed: u32 = 0
+    // Color.js distinguishes boxed CSS tokens from primitive numbers in
+    // its missing-component checks and RGB hue selection.
+    tokens: Tokens = Tokens {}
 }
 
 priv fn parent(s: u32) -> u32 {
@@ -88,7 +88,10 @@ priv fn up(c: Triple, s: u32) -> Triple needs { Math } {
         ACESCG => from_aces_white(acescg_xyz(c)),
         LUV => luv_xyz(c),
         HSLUV | HPLUV => hsluv_lch(c, s == HPLUV),
-        CAM16 => cam_xyz(c.x, c.y / viewing(false).root, c.z, viewing(false)),
+        CAM16 => {
+            let env = viewing(false)
+            cam_xyz(c.x, c.y / env.root, c.z, env)
+        },
         HCT => hct_xyz(c),
         ABS_XYZ => vec((c.x / 203.0).maximum(0.0), (c.y / 203.0).maximum(0.0), (c.z / 203.0).maximum(0.0)),
         ICTCP => ictcp_xyz(c),
@@ -142,20 +145,23 @@ priv fn path(c: Triple, src: u32, dst: u32) -> Triple needs { Math } {
 
 priv fn components(color: Color) -> Triple {
     let c = color.c
-    if color.boxed == 0 { return clean(c) }
+    if !has_tokens(color.tokens) { return clean(c) }
     vec(
-        if color.boxed & 1 != 0 { c.x } else { zero(c.x) },
-        if color.boxed & 2 != 0 { c.y } else { zero(c.y) },
-        if color.boxed & 4 != 0 { c.z } else { zero(c.z) },
+        if color.tokens.x != 0 { c.x } else { zero(c.x) },
+        if color.tokens.y != 0 { c.y } else { zero(c.y) },
+        if color.tokens.z != 0 { c.z } else { zero(c.z) },
     )
 }
 
 priv fn coords(color: Color, dst: u32) -> Triple needs { Math } {
     if color.space == dst { return color.c }
+    if color.space == SRGB && has_tokens(color.tokens) && dst >= HSL && dst <= HWB {
+        return path(rgb_hsl_tokens(components(color), color.tokens), HSL, dst)
+    }
     path(components(color), color.space, dst)
 }
 
 priv fn to(color: Color, dst: u32) -> Color needs { Math } {
     if color.space == dst { return color }
-    Color { space: dst, c: coords(color, dst), alpha: color.alpha }
+    Color { space: dst, c: coords(color, dst), alpha: color.alpha, tokens: carry(color, dst) }
 }

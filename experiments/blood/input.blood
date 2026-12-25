@@ -1,0 +1,36 @@
+namespace tonal
+
+// The host tokenizes CSS and supplies the grammar ranges of the pinned
+// registry. Do all unit scaling and coordinate normalization in binary64.
+priv fn unit_value(n: f64, unit: u32) -> f64 {
+    match unit {
+        1 => n / 100.0,
+        2 => n * 0.9,
+        3 => n * (180.0 / std.f64.PI),
+        4 => n * 360.0,
+        _ => n,
+    }
+}
+
+@export("unit")
+pub fn unit(n: f64, kind: u32) -> f64 { unit_value(n, kind) }
+
+priv fn scale_value(n: f64, lo: f64, hi: f64, min: f64, max: f64) -> f64 {
+    min + (max - min) * ((n - lo) / (hi - lo))
+}
+
+@export("scale_value")
+pub fn remap(n: f64, lo: f64, hi: f64, min: f64, max: f64) -> f64 {
+    scale_value(n, lo, hi, min, max)
+}
+
+@export("opacity")
+pub fn opacity(n: f64) -> f64 {
+    if n > 1.0 { 1.0 } else if n < 0.0 { 0.0 } else { n }
+}
+
+@export("in_gamut")
+pub fn contains(src: [f64], space: u32, epsilon: f64) -> u32 needs { Math } {
+    if src.len() != 6 || space > JZCZHZ { return 0 }
+    if in_gamut(read_color(src, 0), space, epsilon) { 1 } else { 0 }
+}
