@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronUp, Copy, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -46,6 +46,15 @@ export function PaletteOverview({
   )
   const selection = panel?.current ?? inspection
   const setSelection = panel?.pick ?? setInspection
+  // Keep unchanged rows out of keyboard and pointer selection updates.
+  const pick = useMemo(
+    () =>
+      Array.from(
+        { length: scales.length },
+        (_, row) => (index: number) => setSelection({ row, index }),
+      ),
+    [scales.length, setSelection],
+  )
   const scale = scales[selection.row]
   const selected = scale?.swatches[selection.index]
   const scroll = useRef<HTMLDivElement>(null)
@@ -102,9 +111,7 @@ export function PaletteOverview({
                 <h2 className={workspace.scaleName} title={semantic}>
                   <button
                     className={styles.scale}
-                    onClick={() =>
-                      setSelection({ row, index: anchor?.index ?? middleIndex })
-                    }
+                    onClick={() => pick[row](anchor?.index ?? middleIndex)}
                     aria-label={'Inspect ' + semantic}
                   >
                     <span className={workspace.mobileName}>{semantic}</span>
@@ -129,7 +136,7 @@ export function PaletteOverview({
                   grayscale={grayscale}
                   preview={preview}
                   selected={active ? selected : undefined}
-                  onPick={(index) => setSelection({ row, index })}
+                  onPick={pick[row]}
                 />
               </section>
             )
