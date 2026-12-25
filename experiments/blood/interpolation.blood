@@ -117,6 +117,7 @@ priv fn delta76(a: Triple, b: Triple) -> f64 {
 priv const MAX_STEPS: u64 = 1000
 
 priv struct Scratch {
+    ordered: bool = false
     current: Vec<Sample>
     next: Vec<Sample>
     candidates: Vec<Candidate>
@@ -181,4 +182,43 @@ priv fn closest(candidates: [Candidate], target: f64) -> u64 {
         }
     }
     best
+}
+
+// The usual ramp runs from light to dark. Some color paths double back,
+// and even matching segment endpoints can differ by an ulp. Verify the
+// actual samples before using their order. Never sort or smooth a ramp.
+priv fn descending(points: [Candidate]) -> bool {
+    let last = std.f64.INFINITY
+    for point in points {
+        if !point.light.is_finite() || point.light > last { return false }
+        last = point.light
+    }
+    true
+}
+
+priv fn ordered_at(points: [Candidate], i: u64) -> bool {
+    let light = points[i].light
+    light.is_finite() && (i == 0 || points[i - 1].light >= light) &&
+        (i + 1 == points.len() || points[i + 1].light <= light)
+}
+
+priv fn closest_ordered(points: [Candidate], target: f64) -> u64 {
+    let lo: u64 = 0
+    let hi = points.len()
+    while lo < hi {
+        let i = (lo + hi) / 2
+        if points[i].light > target { lo = i + 1 }
+        else { hi = i }
+    }
+    // The nearest value is at the crossing or just before it. Walk back
+    // through ties in the rounded distance, not just duplicate samples.
+    let i = if lo == points.len() { lo - 1 } else { lo }
+    let distance = (points[i].light - target).abs()
+    while i > 0 {
+        let previous = (points[i - 1].light - target).abs()
+        if previous > distance { break }
+        distance = previous
+        i -= 1
+    }
+    i
 }
