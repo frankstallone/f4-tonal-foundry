@@ -64,9 +64,15 @@ priv fn cam_root(rgb: Triple, env: Viewing) -> f64 needs { Math } {
     signed_pow(a / env.aw, 0.5 * 0.69 * env.z)
 }
 
+// Match the JS signed square even when only one caller inlines signed_pow.
+// libm pow(x, 2) can round differently from LLVM's inlined x * x.
+priv fn cam_j(root: f64) -> f64 {
+    100.0 * (root * root).copysign(root)
+}
+
 priv fn cam_lightness(xyz: Triple) -> f64 needs { Math } {
     let env = viewing(false)
-    100.0 * signed_pow(cam_root(cones(xyz, env), env), 2.0)
+    cam_j(cam_root(cones(xyz, env), env))
 }
 
 priv fn divide(a: f64, b: f64) -> f64 { if b == 0.0 { 0.0 } else { a / b } }
@@ -87,7 +93,7 @@ priv fn appearance(xyz: Triple, hct: bool) -> Triple needs { Math } {
     let chroma = signed_pow(t, 0.9) * Math.pow(1.64 - Math.pow(0.29, env.n), 0.73) * root
     let h = constrain(rad * (180.0 / std.f64.PI))
     if hct { vec(constrain(h), chroma, tone) }
-    else { vec(100.0 * signed_pow(root, 2.0), chroma * env.root, h) }
+    else { vec(cam_j(root), chroma * env.root, h) }
 }
 
 priv fn unadapt(x: f64, scale: f64) -> f64 needs { Math } {
