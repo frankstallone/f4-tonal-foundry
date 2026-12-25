@@ -20,7 +20,7 @@ priv fn precision(x: f64, places: u32) -> f64 needs { Math } {
     (x * m + 0.5).floor() / m
 }
 
-priv fn css(color: Color, places: u32) -> Triple needs { Math } {
+priv fn css(color: Color, places: u32) -> Triple needs { Math, Lexical } {
     let c = display(color).c
     let s = color.space
     let values = if s == SRGB {

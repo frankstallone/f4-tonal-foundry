@@ -113,6 +113,20 @@ async function compare(browser) {
             stepsDeltaE: 2,
           })
         }
+        for (const [tweenSpace, key] of [
+          ['srgb', 'color(srgb 1e-1 .4 .5)'],
+          ['p3', 'color(display-p3 1e-1 .4 1)'],
+          ['xyz-d65', 'color(xyz 1e-2 .1 .1)'],
+          ['a98rgb', 'color(a98-rgb 1e-2 .3 .4)'],
+          ['oklch', 'color(oklch 1e-1 1e-1 1e-1)'],
+        ]) {
+          for (const destinationSpace of ['p3', 'srgb'])
+            check([key, '#7ac'], {
+              tweenSpace,
+              destinationSpace,
+              stepsDeltaE: 1,
+            })
+        }
         return { ramps, failures, examples }
       },
       { fixtures },

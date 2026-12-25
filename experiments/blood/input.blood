@@ -30,7 +30,7 @@ pub fn opacity(n: f64) -> f64 {
 }
 
 @export("in_gamut")
-pub fn contains(src: [f64], space: u32, epsilon: f64) -> u32 needs { Math } {
+pub fn contains(src: [f64], space: u32, epsilon: f64) -> u32 needs { Math, Lexical } {
     if src.len() < KEY || space > JZCZHZ { return 0 }
     if !in_gamut(converted(src, space), space, epsilon) { return 0 }
     // A same-space bounds check reaches the missing metadata for the
@@ -38,20 +38,6 @@ pub fn contains(src: [f64], space: u32, epsilon: f64) -> u32 needs { Math } {
     if src.len() > KEY && (src[0] == space.to_f64() || (src[0] == SRGB.to_f64() && space == LINEAR)) && bounded(space) &&
             (!cylindrical(space) || space == HPLUV) { return 2 }
     1
-}
-
-// In a few grammar-free color() formats the parser can retain a raw
-// string such as "1e-1". JS + concatenates the next term before coercing
-// to a number. Supply the terms to the lexical adapter. The numerical
-// conversion then uses that value only at the affected addition.
-@export("token_suffix")
-pub fn token_suffix(space: u32, n: f64, tail: u32) -> f64 {
-    match space {
-        XYZ => if tail == 0 { 15.0 * n } else { 3.0 * n },
-        REC2020 => REC_ALPHA,
-        JZCZHZ => D0,
-        _ => 16.0,
-    }
 }
 
 priv fn rec_string(x: f64, sum: f64, raw: u32) -> f64 needs { Math } {

@@ -31,7 +31,7 @@ priv struct Swatch {
     locked: bool = false
 }
 
-priv fn normalize(input: Color, destination: u32) -> Swatch needs { Math } {
+priv fn normalize(input: Color, destination: u32) -> Swatch needs { Math, Lexical } {
     let rgb = to(input, SRGB)
     let should_map = destination == SRGB && !in_gamut(rgb, SRGB, GAMUT_EPSILON)
     let color = if should_map { to(mapped(input, SRGB), input.space) } else { input }
@@ -53,7 +53,7 @@ priv const ROW: u64 = 30
 // Each output row contains the full color, identity and flags, display
 // coordinates for origin and destination, hex and all eight metrics.
 // No numeric conversion or gamut lookup is left to the JS formatter.
-priv fn write_swatch(mut out: [f64], i: u64, s: Swatch, destination: u32, index: u32) needs { Math } {
+priv fn write_swatch(mut out: [f64], i: u64, s: Swatch, destination: u32, index: u32) needs { Math, Lexical } {
     let c = s.color
     let origin = css(c, 5)
     let rgb = if c.space == SRGB { origin } else { css(s.srgb, 5) }
@@ -89,7 +89,7 @@ priv fn write_swatch(mut out: [f64], i: u64, s: Swatch, destination: u32, index:
 }
 
 @export("swatch")
-pub fn swatch(src: [f64], mut out: [f64], destination: u32) -> u32 needs { Math } {
+pub fn swatch(src: [f64], mut out: [f64], destination: u32) -> u32 needs { Math, Lexical } {
     if src.len() != KEY || out.len() < ROW || (destination > JZCZHZ && destination != UNMAPPED_SRGB) { return 0 }
     let s = normalize(read_color(src, 0), destination)
     write_swatch(mut out, 0, s, output_space(destination), nearest(s.light, TARGETS))

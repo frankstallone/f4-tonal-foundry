@@ -7,3 +7,6 @@ exp
 log
 log2
 exp2
+append_number
+parse_number
+prefix_number

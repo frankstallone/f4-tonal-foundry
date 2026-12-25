@@ -40,7 +40,7 @@ export const spaces = [
   'jzazbz',
   'jzczhz',
 ]
-export const keySize = 9
+export const keySize = 6
 export const rowSize = 30
 export function spaceId(name: string) {
   if (typeof name !== 'string')
@@ -112,7 +112,6 @@ type Exports = WebAssembly.Exports & {
     max: number,
   ): number
   opacity(n: number): number
-  token_suffix(space: number, n: number, tail: number): number
   in_gamut(src: number, len: number, space: number, epsilon: number): number
   decimal(x: number): number
   channel(x: number): number
@@ -130,8 +129,21 @@ function decode() {
   for (let i = 0; i < data.length; i++) result[i] = data.charCodeAt(i)
   return result
 }
-// Clang can lower pow(2,x) to exp2. The other imports are Math intrinsics.
-const env = Object.assign(Object.create(Math), { exp2: Math.pow.bind(null, 2) })
+// Raw color() tokens use JS number spelling, even for addition inside
+// interpolation. Keep their text only for the duration of this call.
+const textBit = 0x80000000
+const text: string[] = []
+const env = Object.assign(Object.create(Math), {
+  // Clang can lower pow(2,x) to exp2.
+  exp2: Math.pow.bind(null, 2),
+  append_number: (id: number, value: number) => {
+    const index = text.push(text[id & 0x7fffffff] + String(value)) - 1
+    return textBit + index
+  },
+  prefix_number: (value: number, id: number) =>
+    Number(String(value) + text[id & 0x7fffffff]),
+  parse_number: (id: number) => Number(text[id & 0x7fffffff]),
+})
 function initialize() {
   try {
     const compiled = new WebAssembly.Module(decode())
@@ -156,9 +168,11 @@ export function buffer<T>(size: number, run: (ptr: number) => T): T {
     throw new RangeError('Palette buffer exceeds the WASM address space.')
   const ptr = wasm.blood_alloc(bytes, 16) >>> 0
   if (!ptr) throw new RangeError('Blood could not allocate a palette buffer.')
+  const base = text.length
   try {
     return run(ptr)
   } finally {
+    if (text.length !== base) text.length = base
     wasm.blood_free(ptr, bytes)
   }
 }
@@ -192,29 +206,21 @@ export function putColor(view: Float64Array, start: number, color: Color) {
   const id = spaceId(color.spaceId)
   view[start] = id
   let mask = 0
+  const base = text.length
   for (let i = 0; i < 3; i++) {
     const v = color.coords[i]
     view[start + i + 1] = v
-    view[start + 6 + i] = 0
     if (typeof v === 'number') continue
     mask |= 1 << i
     if (!(v as { none?: boolean })?.none && Number.isNaN(Number(v)))
       mask |= 8 << i
     if (typeof v === 'string') {
       mask |= 64 << i
-      // In grammar-free color() formats an unrecognized token (even
-      // "1e-1") can survive as a string. Preserve JS text concatenation
-      // before coercion. Blood supplies all numerical operands.
-      const n = (x: number) =>
-        (x as { none?: boolean })?.none || Number.isNaN(x) ? 0 : x
-      let text = String(v) + wasm.token_suffix(id, n(color.coords[1]), 0)
-      if (color.spaceId === 'xyz-d65')
-        text += wasm.token_suffix(id, n(color.coords[2]), 1)
-      view[start + 6 + i] = Number(text)
+      text.push(v)
     }
   }
   view[start + 4] = color.alpha
-  view[start + 5] = mask
+  view[start + 5] = mask + (text.length === base ? 0 : (base + 1) * 512)
 }
 
 export function triple(data: Float64Array, i: number): ColorCoords {
@@ -231,8 +237,10 @@ export function restore(
 ): ColorCoords {
   const coords = triple(data, start)
   for (let i = 0; i < 3; i++) {
-    const ref = data[tokens + i] - 1
-    if (ref >= 0) coords[i] = inputs[Math.floor(ref / 3)].coords[ref % 3]
+    const token = data[tokens + i]
+    if (token >= textBit) coords[i] = text[token - textBit] as unknown as number
+    else if (token)
+      coords[i] = inputs[Math.floor((token - 1) / 3)].coords[(token - 1) % 3]
   }
   return coords
 }

@@ -2,16 +2,16 @@ namespace tonal
 
 priv const AUTO: u32 = 34
 
-priv fn endpoint(value: f64, dst: u32) -> Swatch needs { Math } {
+priv fn endpoint(value: f64, dst: u32) -> Swatch needs { Math, Lexical } {
     let s = normalize(Color { space: SRGB, c: vec(value, value, value) }, dst)
     Swatch { locked: true, ..s }
 }
 
-priv fn generate(mut work: Scratch, target: f64, tween: u32, dst: u32) -> Swatch needs { Math } {
+priv fn generate(mut work: Scratch, target: f64, tween: u32, dst: u32) -> Swatch needs { Math, Lexical } {
     // The middle swatch has historically been selected against 49.75.
     let i = closest(work.candidates, if target == 50.0 { 49.75 } else { target })
     let point = work.candidates[i]
-    let c = Color { space: tween, c: point.c, tokens: point.tokens }
+    let c = lexical_color(tween, point.c, point.tokens)
     let s = normalize(c, dst)
     // The original gamut operation mutates a candidate in place. A
     // later target must compare against the new lightness and coordinates.
@@ -22,7 +22,7 @@ priv fn generate(mut work: Scratch, target: f64, tween: u32, dst: u32) -> Swatch
 priv fn ramp(
     keys: [f64], targets: [f64], tween: u32, destination: u32, delta: f64,
     mut work: Scratch, mut out: [f64],
-) needs { Math } {
+) needs { Math, Lexical } {
     let count = keys.len() / KEY
     let dst = if destination != AUTO { destination }
         else if count == 0 { SRGB }
@@ -66,7 +66,7 @@ priv fn ramp(
 // Share the two refinement buffers across segments and across scales.
 priv fn build_palette(
     src: [f64], targets: [f64], mut out: [f64], tween: u32, dst: u32, delta: f64,
-) -> u32 needs { Math } {
+) -> u32 needs { Math, Lexical } {
     if targets.len() == 0 || tween > JZCZHZ || dst > UNMAPPED_SRGB { return 0 }
     let stride = 1 + ROW * targets.len()
     let work = scratch()
@@ -80,6 +80,12 @@ priv fn build_palette(
         }
         let end = i + count.to_u64() * KEY
         if out.len() - offset < stride { return 0 }
+        // The numerical native replay has no JS string table.
+        if !(std.os.target() is .Wasm) {
+            for k in 0..count.to_u64() {
+                if src[i + k * KEY + 5] >= 64.0 { return 0 }
+            }
+        }
         ramp(src[i..end], targets, tween, dst, delta, mut work, mut out[offset..offset + stride])
         offset += stride
         i = end
@@ -90,6 +96,6 @@ priv fn build_palette(
 @export("palette")
 pub fn palette(
     src: [f64], targets: [f64], mut out: [f64], tween: u32, dst: u32, delta: f64,
-) -> u32 needs { Math } {
+) -> u32 needs { Math, Lexical } {
     build_palette(src, targets, mut out, tween, dst, delta)
 }

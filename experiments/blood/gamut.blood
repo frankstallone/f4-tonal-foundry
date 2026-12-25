@@ -53,7 +53,7 @@ priv fn delta_ok(a: Color, b: Color) -> f64 needs { Math } {
 
 // CSS Color 4 local MINDE as used by Color.js 0.5.2. Return in the
 // requested gamut. The caller decides whether to round-trip to the origin.
-priv fn mapped(color: Color, space: u32) -> Color needs { Math } {
+priv fn mapped(color: Color, space: u32) -> Color needs { Math, Lexical } {
     if in_gamut(color, space, 0.0) { return to(color, space) }
     let current = to(color, OKLCH)
     if current.c.x >= 1.0 || current.c.x <= 0.0 {
@@ -65,11 +65,18 @@ priv fn mapped(color: Color, space: u32) -> Color needs { Math } {
     if delta_ok(clipped, current) < 0.02 { return clipped }
     let lo: f64 = 0.0
     let hi = current.c.y
+    let hi_token = current.tokens.y
     let minimum_in_gamut = true
     while hi - lo > 0.0001 {
-        let mid = (lo + hi) / 2.0
+        let sum = lo + hi
+        if std.os.target() is .Wasm {
+            // The upper bound can still be a string in color(oklch ...).
+            if hi_token & TEXT != 0 { sum = Lexical.prefix(lo, hi_token) }
+        }
+        let mid = sum / 2.0
         // Extreme CSS inputs can exceed the resolution of a double.
-        if mid == lo || mid == hi || !mid.is_finite() { break }
+        if mid == lo || mid == hi || (!mid.is_finite() && !mid.is_nan()) { break }
+        current.tokens.y = 0
         current.c.y = mid
         if minimum_in_gamut && in_gamut(current, space, 0.0) {
             lo = mid
@@ -80,12 +87,15 @@ priv fn mapped(color: Color, space: u32) -> Color needs { Math } {
                 if 0.02 - delta < 0.0001 { break }
                 minimum_in_gamut = false
                 lo = mid
-            } else { hi = mid }
+            } else {
+                hi = mid
+                hi_token = 0
+            }
         }
     }
     clipped
 }
 
-priv fn display(color: Color) -> Color needs { Math } {
+priv fn display(color: Color) -> Color needs { Math, Lexical } {
     if in_gamut(color, color.space, GAMUT_EPSILON) { color } else { mapped(color, color.space) }
 }

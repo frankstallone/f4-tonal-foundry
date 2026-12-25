@@ -59,7 +59,7 @@ console.log('Blood build and link (ms)', performance.now() - start)
 const bytes = readFileSync(image)
 const wasm = new WebAssembly.Module(bytes)
 const allowed = new Set(
-  readFileSync(join(source, 'math.imports'), 'utf8').trim().split('\n'),
+  readFileSync(join(source, 'host.imports'), 'utf8').trim().split('\n'),
 )
 for (const item of WebAssembly.Module.imports(wasm)) {
   if (

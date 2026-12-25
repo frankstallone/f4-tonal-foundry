@@ -35,7 +35,7 @@ priv fn lightness(color: Color) -> f64 needs { Math } {
 }
 
 @export("contrast")
-pub fn contrast(src: [f64], method: u32) -> f64 needs { Math } {
+pub fn contrast(src: [f64], method: u32) -> f64 needs { Math, Lexical } {
     if src.len() != 2 * KEY { return std.f64.NAN }
     let bg = read_color(src, 0)
     let fg = read_color(src, KEY)

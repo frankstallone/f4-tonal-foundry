@@ -9,9 +9,9 @@ test "equidistant keys favor the lighter target, even around the shadow steps" {
 }
 
 test "primary swatch quantization and metrics" {
-    let key: [f64; 9] = [8.0, 0.2, 0.4, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0]
+    let key: [f64; 6] = [8.0, 0.2, 0.4, 1.0, 1.0, 0.0]
     let row = Vec.filled<f64>(ROW, 0.0)
-    provide { Math } {
+    provide { Math, Lexical } {
         let s = normalize(read_color(key, 0), SRGB)
         write_swatch(mut row, 0, s, SRGB, nearest(s.light, TARGETS))
         assert row[5] == 12.0
@@ -35,7 +35,7 @@ test "APCA black clamp, polarity and low-contrast noise gate" {
 }
 
 @budget(max_heap_allocs: 0, max_buffer_copies: 0)
-priv fn check_swatch(c: Color, mut out: [f64]) needs { Math } {
+priv fn check_swatch(c: Color, mut out: [f64]) needs { Math, Lexical } {
     let s = normalize(c, SRGB)
     write_swatch(mut out, 0, s, SRGB, nearest(s.light, TARGETS))
 }
@@ -48,7 +48,7 @@ test "mapped swatches use no heap and choose a nearest canonical weight" (seed: 
         alpha: 0.375,
     }
     let out = Vec.filled<f64>(ROW, 0.0)
-    provide { Math } {
+    provide { Math, Lexical } {
         check_swatch(c, mut out)
     }
     assert out[4] == c.alpha

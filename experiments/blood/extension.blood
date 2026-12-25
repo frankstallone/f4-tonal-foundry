@@ -2,7 +2,7 @@ namespace tonal
 
 // Migration interpolates between serialized CSS literals, measuring the
 // reparsed result at 8-bit RGB or eight-digit OKLCH precision.
-priv fn shadow_step(a: Color, b: Color, target: f64) -> Option<Triple> needs { Math } {
+priv fn shadow_step(a: Color, b: Color, target: f64) -> Option<Triple> needs { Math, Lexical } {
     let top = lightness(a)
     let bottom = lightness(b)
     if !(top > target && target > bottom) { return .None }
@@ -40,7 +40,7 @@ priv fn shadow_step(a: Color, b: Color, target: f64) -> Option<Triple> needs { M
 }
 
 @export("shadow")
-pub fn shadow(src: [f64], mut out: [f64], target: f64) -> u32 needs { Math } {
+pub fn shadow(src: [f64], mut out: [f64], target: f64) -> u32 needs { Math, Lexical } {
     if src.len() != 2 * KEY || out.len() != 3 { return 0 }
     let a = read_color(src, 0)
     let b = read_color(src, KEY)

@@ -25,13 +25,22 @@ test "byte rounding handles signed zero and ties toward positive infinity" {
 
 test "grammar-free exponent tokens preserve the text of a JS addition" {
     // In color(lab 1e-3 .4 .5), the first token + 16 reads as "1e-316".
-    let key: [f64; 9] = [2.0, 0.001, 0.4, 0.5, 1.0, 71.0, 1e-316, 0.0, 0.0]
-    let c = read_color(key, 0)
+    let c = Color {
+        space: LAB, c: vec(0.001, 0.4, 0.5), tokens: key_tokens(0, 71, 1),
+        strings: 1, joined: vec(1e-316, 0.0, 0.0),
+    }
     provide { Math } {
         assert c.c.x == 0.001
         assert coords(c, XYZ50).x < -0.01
         assert coords(c, LCH).x == 0.001
     }
+}
+
+test "text IDs advance only for raw string channels" {
+    let t = key_tokens(4, 7 | 64 | 256, 13)
+    assert t.x == TEXT + 12 && t.y == 14 && t.z == TEXT + 13
+    assert has_text(t)
+    assert !has_text(key_tokens(4, 7, 0))
 }
 
 test "Luv skips missing coordinates and propagates malformed tokens" {

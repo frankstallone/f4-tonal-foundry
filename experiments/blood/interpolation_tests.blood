@@ -18,7 +18,7 @@ test "sparse ties select the first candidate" {
 }
 
 test "adaptive samples are ordered, capped, and cover both ends" {
-    provide { Math } {
+    provide { Math, Lexical } {
         let a = Color { space: SRGB, c: vec(1.0, 1.0, 1.0) }
         let b = Color { space: SRGB, c: vec(0.0, 0.0, 1.0) }
         let work = scratch()
@@ -35,7 +35,7 @@ test "adaptive samples are ordered, capped, and cover both ends" {
 test "JzCzHz forwards an authored hue when the opposite endpoint has none" {
     let a = Color { space: JZCZHZ, c: vec(0.0, 0.0, std.f64.NAN) }
     let b = Color { space: JZCZHZ, c: vec(0.15, 0.1, 160.0), tokens: input_tokens(1, 7) }
-    provide { Math } {
+    provide { Math, Lexical } {
         let r = color_range(a, b, JZCZHZ)
         assert r.tokens.x == 0 && r.tokens.y == 0 && r.tokens.z == 6
         assert interpolate(r, 0.25).z == 160.0
@@ -49,7 +49,7 @@ test "constant hue refinement equals the full OKLCH conversion path" (seed: u64)
     let a = Color { space: OKLCH, c: vec(1.0, 0.0, std.f64.NAN) }
     let b = Color { space: OKLCH, c: vec(0.25, chroma, hue) }
     let p = t.pick(1001).to_f64() / 1000.0
-    provide { Math } {
+    provide { Math, Lexical } {
         let r = color_range(a, b, OKLCH)
         assert r.fixed_hue
         let point = sample(r, p)

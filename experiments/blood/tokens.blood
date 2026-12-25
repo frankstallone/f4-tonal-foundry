@@ -2,7 +2,8 @@ namespace tonal
 
 // CSS syntax is observable: unchanged channels can still be boxed Number
 // tokens (raw text, unit, explicit none). Zero denotes a computed value.
-// Other IDs are one-based indices into the flattened input coordinates.
+// Boxed numbers use one-based indices into each scale's input coordinates.
+// The high bit marks an index into the batch's temporary string table.
 @derive(Copy, Show)
 priv struct Tokens {
     x: u32 = 0
@@ -18,6 +19,26 @@ priv fn input_tokens(key: u32, mask: u32) -> Tokens {
         z: if mask & 4 == 0 { 0 } else { offset + 3 },
     }
 }
+
+priv const TEXT: u32 = 0x80000000
+
+priv fn key_tokens(key: u32, mask: u32, first: u32) -> Tokens {
+    let t = input_tokens(key, mask)
+    if first == 0 { return t }
+    let id = (first - 1) | TEXT
+    if mask & 64 != 0 {
+        t.x = id
+        id += 1
+    }
+    if mask & 128 != 0 {
+        t.y = id
+        id += 1
+    }
+    if mask & 256 != 0 { t.z = id }
+    t
+}
+
+priv fn has_text(t: Tokens) -> bool { (t.x | t.y | t.z) & TEXT != 0 }
 
 priv fn write_tokens(mut out: [f64], i: u64, t: Tokens) {
     out[i] = t.x.to_f64()

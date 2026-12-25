@@ -5,4 +5,4 @@ set -eu
 if [ -n "${TONAL_LINK_MAP:-}" ]; then
   set -- "--Map=$TONAL_LINK_MAP" "$@"
 fi
-exec "${TONAL_WASM_LD:-wasm-ld}" --allow-undefined-file="$(dirname "$0")/math.imports" "$@"
+exec "${TONAL_WASM_LD:-wasm-ld}" --allow-undefined-file="$(dirname "$0")/host.imports" "$@"

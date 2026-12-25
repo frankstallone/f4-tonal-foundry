@@ -583,6 +583,70 @@ for (const a of [
   }
 }
 const spaceNames = Color.Space.all.map((space) => space.cssId)
+// Grammar-free color() tokens can reach interpolation as strings, even
+// at positions that force an out-of-gamut OKLCH chroma search. Exercise
+// both the text table and its lifetime across consecutive batches.
+const rawTokens = [
+  '1e-1',
+  '1e-2',
+  '0e0',
+  '-3e-1',
+  '1e0',
+  '1E-4',
+  'none',
+  'bogus',
+]
+for (const space of Color.Space.all) {
+  if (space.getFormat('color').coordGrammar) continue
+  const channels = new Color('#8badc8')
+    .to(space)
+    .coords.map((n) => n.toFixed(5))
+  for (let axis = 0; axis <= 3; axis++) {
+    for (const token of rawTokens) {
+      const parts = channels.map((n, i) =>
+        i === axis || axis === 3 ? token : n,
+      )
+      const input = 'color(' + space.cssId + ' ' + parts.join(' ') + ')'
+      if (!parsePair(input, 'tokenParse')) continue
+      for (const destinationSpace of ['p3', 'srgb']) {
+        const options = {
+          tweenSpace: space.id,
+          destinationSpace,
+          stepsDeltaE: 1.5,
+        }
+        const run = (e) => e.buildScaleRamp([input, '#7ac'], options)
+        compare(
+          'tokenRamp',
+          [input, options],
+          () => run(before),
+          () => run(after),
+        )
+      }
+    }
+  }
+}
+for (const tweenSpace of ['p3', 'srgb', 'xyz-d65', 'oklch']) {
+  const run = (e) =>
+    e.buildPalette(
+      [
+        { semantic: 'blue', keys: ['color(display-p3 1e-1 .4 1)', '#7ac'] },
+        { semantic: 'grey', keys: ['color(srgb 1e-1 .4 .5)'] },
+        { semantic: 'empty', keys: [] },
+        {
+          semantic: 'purple',
+          keys: ['color(xyz 1e-2 .1 .1)', 'color(a98-rgb 1e-2 .3 .4)'],
+        },
+        { semantic: 'black', keys: ['color(oklch 1e-1 1e-1 1e-1)'] },
+      ],
+      { tweenSpace, destinationSpace: 'p3', stepsDeltaE: 1 },
+    )
+  compare(
+    'tokenPalette',
+    tweenSpace,
+    () => run(before),
+    () => run(after),
+  )
+}
 for (const input of systematic(spaceNames)) {
   if (!parsePair(input, 'systematicParse')) continue
   for (const dst of spaces) checkConversion(input, dst, 'systematicConversion')
