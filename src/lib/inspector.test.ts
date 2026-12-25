@@ -23,7 +23,12 @@ describe('palette inspector', () => {
     expect(selectionAt(repaired, 0)).toEqual({ key: 1 })
     expect(read(keys)).toBe(initial)
     const wide = createRampReader('p3')(keys)
-    expect(wide.swatches).toEqual(previewRamp(keys, 'p3').swatches)
+    const preview = previewRamp(keys, 'p3')
+    expect(wide.swatches).toEqual(preview.swatches)
+    expect(preview).toStrictEqual({
+      swatches: wide.swatches,
+      keyIndices: wide.keyIndices,
+    })
     expect(wide.swatches).not.toEqual(initial.swatches)
   })
 

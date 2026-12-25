@@ -14,7 +14,12 @@ import {
   usePaletteEditorStore,
   type ScaleState,
 } from '@/src/store/palette-editor-store'
-import { oklch, type Ramp, type Selection } from '@/src/lib/inspector'
+import {
+  oklch,
+  type EditorRamp,
+  type Ramp,
+  type Selection,
+} from '@/src/lib/inspector'
 import { resolveSwatchDisplay, swatchRole } from '@/src/lib/swatch-display'
 import type { usePreviewSettings } from '@/components/use-preview-settings'
 import type { OutputSpace } from '@/src/lib/palettes'
@@ -54,7 +59,7 @@ const copy = async (value: string) => {
 
 type Props = {
   scale: ScaleState
-  ramp: Ramp
+  ramp: EditorRamp
   selected?: Swatch | null
   selection: Selection
   preview: ReturnType<typeof usePreviewSettings>

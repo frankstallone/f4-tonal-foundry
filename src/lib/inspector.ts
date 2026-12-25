@@ -20,7 +20,7 @@ export function parseKey(value: string) {
 export const normalizeKeys = (keys: string[]) =>
   keys.map((key) => key.trim()).filter((key) => parseKey(key))
 
-export function previewRamp(keys: readonly string[], space: OutputSpace) {
+function inspectRamp(keys: readonly string[], space: OutputSpace) {
   const colors = keys.map(parseKey)
   const valid = colors.flatMap((color, index) => (color ? [index] : []))
   const { swatches } = buildScaleRamp(
@@ -37,16 +37,22 @@ export function previewRamp(keys: readonly string[], space: OutputSpace) {
   return { swatches, keyIndices, colors }
 }
 
+export function previewRamp(keys: readonly string[], space: OutputSpace) {
+  const { swatches, keyIndices } = inspectRamp(keys, space)
+  return { swatches, keyIndices }
+}
+
 export type Ramp = ReturnType<typeof previewRamp>
+export type EditorRamp = ReturnType<typeof inspectRamp>
 
 // Editor key arrays are replaced on every key edit. Scope reuse to one
 // mounted editor and output space. Old key arrays can be collected.
 export function createRampReader(space: OutputSpace) {
-  const byKeys = new WeakMap<readonly string[], Ramp>()
+  const byKeys = new WeakMap<readonly string[], EditorRamp>()
   return (keys: readonly string[]) => {
     const ramp = byKeys.get(keys)
     if (ramp) return ramp
-    const next = previewRamp(keys, space)
+    const next = inspectRamp(keys, space)
     byKeys.set(keys, next)
     return next
   }
