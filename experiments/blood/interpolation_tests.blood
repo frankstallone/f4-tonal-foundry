@@ -32,6 +32,26 @@ test "adaptive samples are ordered, capped, and cover both ends" {
     }
 }
 
+test "a terminal pass still computes all D65 candidates in order" {
+    provide { Math, Lexical } {
+        let a = Color { space: SRGB, c: vec(1.0, 1.0, 1.0) }
+        let b = Color { space: P3, c: vec(1.0, 0.25, 0.0) }
+        let work = scratch()
+        for space in [OKLCH, LAB, P3] {
+            let r = color_range(a, b, space)
+            work.candidates.clear()
+            subdivide(a, b, space, 0.001, mut work)
+            assert work.candidates.len() == MAX_STEPS
+            let step = 1.0 / (MAX_STEPS - 1).to_f64()
+            for i in 0..MAX_STEPS {
+                let full = sample(r, i.to_f64() * step, true)
+                assert work.candidates[i].light == full.light
+                assert norm(work.candidates[i].c, full.c) == 0.0
+            }
+        }
+    }
+}
+
 test "JzCzHz forwards an authored hue when the opposite endpoint has none" {
     let a = Color { space: JZCZHZ, c: vec(0.0, 0.0, std.f64.NAN) }
     let b = Color { space: JZCZHZ, c: vec(0.15, 0.1, 160.0), tokens: input_tokens(1, 7) }
@@ -52,7 +72,10 @@ test "constant hue refinement equals the full OKLCH conversion path" (seed: u64)
     provide { Math, Lexical } {
         let r = color_range(a, b, OKLCH)
         assert r.fixed_hue
-        let point = sample(r, p)
+        let point = sample(r, p, true)
+        let terminal = sample(r, p, false)
+        assert terminal.light == point.light
+        assert norm(terminal.c, point.c) == 0.0
         let c = Color { space: OKLCH, c: point.c }
         let expected = coords(c, LAB)
         assert point.light == coords(c, LAB65).x

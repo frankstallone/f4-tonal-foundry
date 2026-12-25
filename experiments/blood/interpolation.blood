@@ -76,14 +76,15 @@ priv struct Sample {
     tokens: Tokens
 }
 
-priv fn sample(r: Range, p: f64) -> Sample needs { Math, Lexical } {
+priv fn sample(r: Range, p: f64, measure: bool) -> Sample needs { Math, Lexical } {
     let tokens = r.tokens
     let mixed = interpolate(r, p)
     // Achromatic end segments never need token lookup or another
     // decision about the distance space.
     if r.fixed_hue {
         let xyz = oklab_xyz(vec(zero(mixed.x), zero(mixed.y) * r.cos, zero(mixed.y) * r.sin))
-        return Sample { p, c: mixed, light: lstar(xyz.y), lab: lab(d50(xyz), false), tokens }
+        let distance = if measure { lab(d50(xyz), false) } else { vec(0.0, 0.0, 0.0) }
+        return Sample { p, c: mixed, light: lstar(xyz.y), lab: distance, tokens }
     }
     if has_text(r.text) {
         tokens.x = blend_text(r.text.x, r.a.x, r.b.x, p, tokens.x)
@@ -99,7 +100,8 @@ priv fn sample(r: Range, p: f64) -> Sample needs { Math, Lexical } {
     // path. This is the same OKLCH -> OKLab -> XYZ transform as up().
     let xyz = if r.space == OKLCH { oklab_xyz(cartesian(components(color), true)) }
         else if r.space == XYZ { components(color) } else { coords(color, XYZ) }
-    let distance_lab = if r.space == LAB || r.space == LCH || r.space == XYZ50 ||
+    let distance_lab = if !measure { vec(0.0, 0.0, 0.0) }
+        else if r.space == LAB || r.space == LCH || r.space == XYZ50 ||
             r.space == PHOTO || r.space == PHOTO_LINEAR {
         coords(color, LAB)
     } else { lab(d50(xyz), false) }
@@ -133,33 +135,39 @@ priv fn scratch() -> Scratch {
 
 priv fn subdivide(start: Color, stop: Color, tween: u32, delta: f64, mut work: Scratch) needs { Math, Lexical } {
     let r = color_range(start, stop, tween)
-    let total = delta76(coords(start, LAB), coords(stop, LAB))
     let n: u64 = if delta > 0.0 {
+        let total = delta76(coords(start, LAB), coords(stop, LAB))
         ((total / delta).ceil() + 1.0).max(2.0).min(MAX_STEPS.to_f64()).to_u64()
     } else { 2 }
     let step = 1.0 / (n - 1).to_f64()
     work.current.clear()
-    let max: f64 = 0.0
+    let refine = false
+    // D50 Lab only decides whether to bisect again. Once a pass is
+    // guaranteed to reach the cap we still need every D65 candidate.
+    let measure = delta > 0.0 && n < MAX_STEPS
     for i in 0..n {
-        let point = sample(r, i.to_f64() * step)
-        if i > 0 && delta > 0.0 {
-            max = max.maximum(delta76(work.current[i - 1].lab, point.lab))
+        let point = sample(r, i.to_f64() * step, measure)
+        if measure && !refine && i > 0 {
+            refine = delta76(work.current[i - 1].lab, point.lab) > delta
         }
         work.current.push(point)
     }
     // Bisect *all* intervals, left to right. When the last pass reaches
     // the cap mid-segment, keep the unrefined suffix in its original order.
-    while delta > 0.0 && max > delta && work.current.len() < MAX_STEPS {
+    while refine {
         let remaining = MAX_STEPS - work.current.len()
         work.next.clear()
         work.next.push(work.current[0].clone())
-        max = 0.0
+        refine = false
+        measure = remaining > work.current.len() - 1
         for i in 1..work.current.len() {
             let a = work.current[i - 1]
             let b = work.current[i]
             if i <= remaining {
-                let mid = sample(r, (a.p + b.p) / 2.0)
-                max = max.maximum(delta76(mid.lab, a.lab)).maximum(delta76(mid.lab, b.lab))
+                let mid = sample(r, (a.p + b.p) / 2.0, measure)
+                if measure && !refine {
+                    refine = delta76(mid.lab, a.lab) > delta || delta76(mid.lab, b.lab) > delta
+                }
                 work.next.push(mid)
             }
             work.next.push(b.clone())
