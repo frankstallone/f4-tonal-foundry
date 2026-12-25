@@ -1,4 +1,12 @@
-import { memo, useEffect, useId, useMemo, useRef, useState } from 'react'
+import {
+  memo,
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   ArrowDown,
   ArrowUp,
@@ -61,6 +69,7 @@ type GridProps = {
 }
 
 export function PaletteGrid({
+  fromDashboard,
   active,
   reveal,
   onRevealEnd,
@@ -73,9 +82,13 @@ export function PaletteGrid({
   onDuplicate,
   onDelete,
 }: GridProps & {
+  fromDashboard: boolean
   reveal: number | 'chroma' | null
   onRevealEnd: () => void
 }) {
+  // On a direct load let the inspector paint first. From the dashboard
+  // the complete grid is already visible, so keep every row in the handoff.
+  const showAllRows = useDeferredValue(true, fromDashboard)
   const ramp = ramps[active.id]
   const order = usePaletteEditorStore((state) => state.scaleOrder)
   const [deleting, setDeleting] = useState<number | null>(null)
@@ -109,7 +122,7 @@ export function PaletteGrid({
             onRevealEnd={reveal === id ? onRevealEnd : undefined}
             position={position}
             last={position === order.length - 1}
-            ramp={ramps[id]}
+            ramp={showAllRows || active.id === id ? ramps[id] : undefined}
             isActive={active.id === id}
             selected={active.id === id ? selected : undefined}
             preview={preview}
@@ -159,7 +172,7 @@ type ScaleRowProps = Omit<GridProps, 'active' | 'ramps'> & {
   position: number
   last: boolean
   isActive: boolean
-  ramp: Ramp
+  ramp?: Ramp
 }
 
 const ScaleRow = memo(function ScaleRow({
@@ -287,14 +300,16 @@ const ScaleRow = memo(function ScaleRow({
           }}
         />
       </div>
-      <SwatchGrid
-        name={name}
-        swatches={ramp.swatches}
-        preview={preview}
-        selected={selected}
-        analysis={analysis}
-        onPick={(i) => onSelect(id, selectionAt(ramp, i))}
-      />
+      {ramp && (
+        <SwatchGrid
+          name={name}
+          swatches={ramp.swatches}
+          preview={preview}
+          selected={selected}
+          analysis={analysis}
+          onPick={(i) => onSelect(id, selectionAt(ramp, i))}
+        />
+      )}
     </div>
   )
 })

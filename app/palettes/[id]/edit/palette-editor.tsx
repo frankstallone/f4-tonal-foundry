@@ -65,6 +65,7 @@ export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
     state.paletteId === paletteId ? state.status : 'idle',
   )
 
+  const [fromDashboard] = useState(status === 'staged')
   const [leaving, startTransition] = useTransition()
   const [exit, setExit] = useState<'save' | 'cancel'>()
   // Recheck the route against storage before painting any editor controls.
@@ -134,6 +135,7 @@ export default function PaletteEditor({ paletteId }: { paletteId: PaletteId }) {
     <ReadyPaletteEditor
       key={paletteId}
       paletteId={paletteId}
+      fromDashboard={fromDashboard}
       leaving={leaving ? exit : undefined}
       onLeave={leave}
     />
@@ -166,11 +168,13 @@ function DraftRecoveryNotice({ paletteId }: { paletteId: PaletteId }) {
 }
 
 function ReadyPaletteEditor({
+  fromDashboard,
   paletteId,
   leaving,
   onLeave,
 }: {
   paletteId: PaletteId
+  fromDashboard: boolean
   leaving?: 'save' | 'cancel'
   onLeave: (savedId?: PaletteId) => void
 }) {
@@ -288,6 +292,7 @@ function ReadyPaletteEditor({
         {active && ramp ? (
           <>
             <PaletteGrid
+              fromDashboard={fromDashboard}
               active={active}
               reveal={reveal}
               onRevealEnd={() => setReveal(null)}

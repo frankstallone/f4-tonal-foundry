@@ -192,6 +192,12 @@ test('touch Create starts one draft under repeated activation and can be interru
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
   await page.locator('[data-editor-preview]').waitFor()
   assert.equal((await drafts(page)).length, 1)
+  assert.equal(
+    await create.evaluate(
+      (b) => getComputedStyle(b, '::after').transitionDuration,
+    ),
+    '0s',
+  )
   assert.equal((await colors(page)).length, 25)
   assert.ok(
     await page.getByText('New Palette', { exact: true }).first().isVisible(),
