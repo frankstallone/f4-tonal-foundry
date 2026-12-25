@@ -5,6 +5,9 @@ priv struct Range {
     a: Triple
     b: Triple
     tokens: Tokens = Tokens {}
+    fixed_hue: bool = false
+    sin: f64 = 0.0
+    cos: f64 = 1.0
 }
 
 priv fn shorter(x: f64, y: f64) -> (f64, f64) {
@@ -37,6 +40,12 @@ priv fn color_range(start: Color, stop: Color, space: u32) -> Range needs { Math
         b.x = h.1
     }
     // Color.js adjusts coordinates named "h" only (JzCzHz uses "hz").
+    // Achromatic endpoints borrow their neighbor's hue. Entire segments
+    // then share one direction in the OKLab a,b plane.
+    if space == OKLCH && !has_tokens(tokens) && zero(a.z) == zero(b.z) {
+        let rad = zero(a.z) * std.f64.PI / 180.0
+        return Range { space, a, b, tokens, fixed_hue: true, cos: Math.cos(rad), sin: Math.sin(rad) }
+    }
     Range { space, a, b, tokens }
 }
 
@@ -67,7 +76,13 @@ priv fn sample(r: Range, p: f64) -> Sample needs { Math } {
     let color = Color { space: r.space, c, tokens: r.tokens }
     // Measure D50 Lab for subdivision and D65 L* for selection. Most
     // interpolation spaces share the same path up to XYZ D65.
-    let xyz = if r.space == XYZ { components(color) } else { coords(color, XYZ) }
+    // Avoid walking the color-space tree for every sample on the default
+    // path. This is the same OKLCH -> OKLab -> XYZ transform as up().
+    let xyz = if r.fixed_hue {
+            oklab_xyz(vec(zero(c.x), zero(c.y) * r.cos, zero(c.y) * r.sin))
+        }
+        else if r.space == OKLCH { oklab_xyz(cartesian(components(color), true)) }
+        else if r.space == XYZ { components(color) } else { coords(color, XYZ) }
     let distance_lab = if r.space == LAB || r.space == LCH || r.space == XYZ50 ||
             r.space == PHOTO || r.space == PHOTO_LINEAR {
         coords(color, LAB)

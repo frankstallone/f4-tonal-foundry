@@ -41,3 +41,23 @@ test "JzCzHz forwards an authored hue when the opposite endpoint has none" {
         assert interpolate(r, 0.25).z == 160.0
     }
 }
+
+test "constant hue refinement equals the full OKLCH conversion path" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let hue = t.pick(720).to_f64() - 360.0
+    let chroma = t.pick(500).to_f64() / 1000.0
+    let a = Color { space: OKLCH, c: vec(1.0, 0.0, std.f64.NAN) }
+    let b = Color { space: OKLCH, c: vec(0.25, chroma, hue) }
+    let p = t.pick(1001).to_f64() / 1000.0
+    provide { Math } {
+        let r = color_range(a, b, OKLCH)
+        assert r.fixed_hue
+        let point = sample(r, p)
+        let c = Color { space: OKLCH, c: point.c }
+        let expected = coords(c, LAB)
+        assert point.light == coords(c, LAB65).x
+        assert point.lab.x == expected.x
+        assert point.lab.y == expected.y
+        assert point.lab.z == expected.z
+    }
+}
