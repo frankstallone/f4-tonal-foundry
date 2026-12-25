@@ -49,8 +49,26 @@ if (before) {
     )
   }
   assert.deepEqual(checks['contracts.' + environment.node], data.contracts)
+  assert.deepEqual(checks.rollback.contracts, data.contracts)
+  assert.deepEqual(checks.rollback.preview, checks.preview)
+  assert.equal(checks.preview.swatches, 100)
+  assert.deepEqual(checks.rollback.browser.chromium, data.browsers.chromium)
+  assert.deepEqual(checks.nextDev.chromium, data.browsers.chromium)
   assert.ok(checks.blocked.blood.blocked && checks.blocked.blood.diagnostic)
   assert.equal(checks.blocked.reference.library, checks.blocked.blood.library)
+  const repeat = read(saved('repeat'))
+  for (const key of ['sizes', 'crossings', 'contracts', 'browsers'])
+    assert.deepEqual(repeat[key], data[key])
+  for (const version of ['reference', 'blood']) {
+    assert.equal(
+      repeat[version + '.build.1'].pack.integrity,
+      data[version + '.build.1'].pack.integrity,
+    )
+    assert.deepEqual(
+      repeat[version + '.browser'].captures,
+      data[version + '.browser'].captures,
+    )
+  }
 }
 const paired = trials.map((i) => data['paired.' + i])
 for (const trial of paired) check(trial)
