@@ -1,4 +1,5 @@
-import Color from 'colorjs.io'
+import { grayLuminance } from '@/src/engine/conversion'
+import Color from '@/src/engine/input'
 import type { Swatch } from '@/src/engine'
 
 export const contrastOptions = [
@@ -39,9 +40,7 @@ export function swatchBackground(swatch: Swatch, grayscale: boolean) {
 
   // Invert the measured D65 L* to luminance Y. Equal linear sRGB channels
   // at Y give a neutral with the same lightness, including near black.
-  const lightness = swatch.lab_d65_l
-  const y =
-    lightness > 8 ? ((lightness + 16) / 116) ** 3 : lightness * (3 / 29) ** 3
+  const y = grayLuminance(swatch.lab_d65_l)
   const alpha = destination.includes('/') ? new Color(destination).alpha : 1
   return `color(srgb-linear ${y} ${y} ${y} / ${alpha})`
 }

@@ -1,4 +1,5 @@
-import Color from 'colorjs.io'
+import { colorCoords, shadowStep } from '@/src/engine/conversion'
+import Color from '@/src/engine/input'
 import parse from 'postcss/lib/parse'
 import { targets, weights } from '@/src/engine/constants'
 import { maxImportSize } from './migrate'
@@ -63,39 +64,8 @@ function literal(value: string) {
     return
   if (typeof CSS !== 'undefined' && !CSS.supports('color', value)) return
   const color = parseKey(value)
-  if (color?.alpha === 1 && Number.isFinite(lightness(color))) return color
-}
-
-const lightness = (c: Color) => c.getAll('lab-d65')[0]
-
-// Sample the OKLCH path and measure the serialized color against the
-// engine's D65 target so rounding to 8-bit channels is part of the decision.
-function between(a: Color, b: Color, weight: '925' | '975') {
-  const target = targets[weights.indexOf(weight)]
-  const top = lightness(a)
-  const bottom = lightness(b)
-  if (!(top > target && target > bottom)) return
-  const hex = a.spaceId === 'srgb' && b.spaceId === 'srgb'
-  const path = Color.range(a, b, { space: 'oklch' })
-  let best: string | undefined
-  let error = Infinity
-  for (let i = 1; i < 96; i++) {
-    const c = path(i / 96)
-    const value = hex
-      ? c
-          .to('srgb')
-          .toGamut({ space: 'srgb' })
-          .toString({ format: 'hex', collapse: false })
-      : c.toString({ precision: 8 })
-    const l = lightness(new Color(value))
-    const distance = Math.abs(l - target)
-    if (l < top && l > bottom && distance < error) {
-      best = value
-      error = distance
-    }
-  }
-  // Allow up to 0.3 L* for quantization. Don't emit guesses outside the interval.
-  return error <= 0.3 ? best : undefined
+  if (color?.alpha === 1 && Number.isFinite(colorCoords(color, 'lab-d65')[0]))
+    return color
 }
 
 function extendScale(
@@ -136,7 +106,7 @@ function extendScale(
       issues.push(`${weight} needs ${need.join(' and ')}.`)
       continue
     }
-    const color = between(a, b, weight)
+    const color = shadowStep(a, b, targets[weights.indexOf(weight)])
     if (!color) {
       issues.push(
         `Skipped ${weight}. Check that ${from} and ${to} span the target lightness.`,

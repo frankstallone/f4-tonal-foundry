@@ -1,8 +1,9 @@
 import type { Scale } from '@/src/engine'
 import { isPaletteSeed, type PaletteRecord } from '@/src/lib/palettes'
-import { toColor } from '@/src/engine/color'
+import { describeColor } from '@/src/engine/conversion'
+import { gamutMap, toColor } from '@/src/engine/color'
 import { exportSwatch, type SharePayload } from '@/src/engine/serialize'
-import type Color from 'colorjs.io'
+import type Color from '@/src/engine/input'
 
 type DtcgComponent = number | 'none'
 
@@ -117,8 +118,7 @@ export const buildDtcgTokens = (name: string, scales: Scale[]): DtcgTokens => {
     }
     const scaleTokens = palette[scaleKey]
     scale.swatches.forEach((swatch) => {
-      const colorValue = toColor(swatch.color)
-      const oklch = colorValue.to('oklch')
+      const oklch = describeColor(toColor(swatch.color), 'oklch')
       const [lightness, chroma, hue] = oklch.coords
       scaleTokens[swatch.weight] = {
         $type: 'color',
@@ -133,7 +133,7 @@ export const buildDtcgTokens = (name: string, scales: Scale[]): DtcgTokens => {
         },
         $extensions: {
           hex: swatch.hex ?? swatch.value.hex,
-          css: oklch.toString(),
+          css: oklch.css,
         },
       }
     })
@@ -149,7 +149,7 @@ const slugifyToken = (value: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
 
-const formatOklch = (value: Color) => value.to('oklch').toString()
+const formatOklch = (value: Color) => gamutMap(value, 'oklch')
 
 export const buildTailwindThemeExport = (
   name: string,

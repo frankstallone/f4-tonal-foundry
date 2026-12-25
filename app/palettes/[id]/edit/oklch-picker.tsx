@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type PointerEvent } from 'react'
-import type Color from 'colorjs.io'
+import type Color from '@/src/engine/input'
 import { oklch } from '@/src/lib/inspector'
 import styles from '@/components/palette-workspace.module.css'
 
