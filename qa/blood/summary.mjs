@@ -16,6 +16,7 @@ const saved = (name) =>
   new URL('./results/' + name + '.ndjson', import.meta.url)
 const data = read(process.argv[2] || saved('mac-mini'))
 const before = process.argv[2] ? null : read(saved('before'))
+const checks = process.argv[2] ? null : read(saved('checks'))
 const trials = [1, 2, 3]
 const engines = ['srgb', 'prism', 'p3', 'dense']
 const both = (fn) => ({ reference: fn('reference'), blood: fn('blood') })
@@ -37,6 +38,19 @@ if (before) {
   assert.equal(before.environment.revision, environment.reference)
   assert.equal(before.environment.lock, environment.lock)
   assert.equal(before.environment.node, environment.node)
+  assert.equal(checks.environment.revision, environment.revision)
+  assert.equal(checks.environment.wasm, sizes.wasm.sha256)
+  for (const version of ['v20.9.0', 'v26.13.1']) {
+    const parity = checks['parity.' + version]
+    assert.deepEqual(parity.failures, {})
+    assert.equal(
+      Object.values(parity.checks).reduce((n, x) => n + x, 0),
+      parity.total,
+    )
+  }
+  assert.deepEqual(checks['contracts.' + environment.node], data.contracts)
+  assert.ok(checks.blocked.blood.blocked && checks.blocked.blood.diagnostic)
+  assert.equal(checks.blocked.reference.library, checks.blocked.blood.library)
 }
 const paired = trials.map((i) => data['paired.' + i])
 for (const trial of paired) check(trial)
@@ -163,6 +177,24 @@ const browser = both((v) => ({
   serverStartMs: data[v + '.startupMs'],
   firstRequestMs: data[v + '.measure.1'].results.http.firstMs,
 }))
+if (checks) {
+  for (const name of ['reference', 'blood']) {
+    const library = [
+      data[name + '.library'],
+      ...[2, 3, 4, 5].map((i) => checks[name + '.library.' + i]),
+    ]
+    assert.ok(
+      library.every(
+        (x) => x.records === 80 && x.warmClickToPaintMs.samples.length === 12,
+      ),
+    )
+    browser[name].libraryFiveTrials = {
+      first: median(library.map((x) => x.firstSelectionMs)),
+      median: median(library.map((x) => x.warmClickToPaintMs.median)),
+      p95: median(library.map((x) => x.warmClickToPaintMs.p95)),
+    }
+  }
+}
 const series = (entries) =>
   Object.fromEntries(
     Object.entries(entries)
