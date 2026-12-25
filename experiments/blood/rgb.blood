@@ -65,8 +65,10 @@ priv fn rgb_hsl(c: Triple) -> Triple { rgb_hsl_tokens(c, Tokens {}) }
 // The reference switches on Math.max using strict equality. An authored
 // color(srgb ...) channel is boxed and cannot win a strict numeric match.
 priv fn rgb_hsl_tokens(c: Triple, tokens: Tokens) -> Triple {
-    let hi = c.x.maximum(c.y).maximum(c.z)
-    let lo = c.x.minimum(c.y).minimum(c.z)
+    rgb_hsl_bounds(c, tokens, c.x.minimum(c.y).minimum(c.z), c.x.maximum(c.y).maximum(c.z))
+}
+
+priv fn rgb_hsl_bounds(c: Triple, tokens: Tokens, lo: f64, hi: f64) -> Triple {
     let l = (lo + hi) / 2.0
     let d = hi - lo
     if d == 0.0 { return vec(std.f64.NAN, 0.0, l * 100.0) }

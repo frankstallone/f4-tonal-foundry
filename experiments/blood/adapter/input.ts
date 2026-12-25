@@ -3,15 +3,7 @@
 // from numeric NaN and numeric alpha. All unit/range math runs in Blood.
 import type { ColorCoords } from './types'
 import { registry } from './css-data'
-import {
-  buffer,
-  keySize,
-  putColor,
-  spaceId,
-  spaces,
-  span,
-  wasm,
-} from './bridge'
+import { spaceId, spaces, wasm, withColor } from './bridge'
 
 type Bounds = [number, number, number, number]
 type Grammar = { name: string; rules: Record<string, Bounds | null> }[]
@@ -169,10 +161,20 @@ export default class Color {
   alpha: number
 
   constructor(input: string, coords?: ColorCoords, alpha?: number) {
+    if (arguments.length !== 1 && input == null)
+      throw new TypeError(
+        'Cannot read properties of ' + input + " (reading 'coords')",
+      )
     const color =
       arguments.length === 1
         ? parse(input)
-        : { id: spaces[spaceId(input)], coords, alpha }
+        : // Falsy non-null space references survive construction in Color.js
+          // with an undefined id and fail on the first color operation.
+          {
+            id: input ? spaces[spaceId(input)] : (Object(input).id as string),
+            coords,
+            alpha,
+          }
     this.space = { id: color.id }
     this.coords = color.coords ? [...color.coords] : [0, 0, 0]
     for (let i = 0; i < this.coords.length; i++) {
@@ -188,9 +190,18 @@ export default class Color {
   }
 
   inGamut(space = this.spaceId, { epsilon = 0.000075 } = {}) {
-    return buffer(keySize, (ptr) => {
-      putColor(span(ptr, keySize), 0, this)
-      return !!wasm.in_gamut(ptr, keySize, spaceId(space), epsilon)
+    return withColor(this, 0, (ptr, len) => {
+      const result = wasm.in_gamut(
+        ptr,
+        len,
+        spaceId(space || this.spaceId),
+        epsilon,
+      )
+      if (result === 2)
+        throw new TypeError(
+          "Cannot read properties of undefined (reading 'type')",
+        )
+      return result === 1
     })
   }
 

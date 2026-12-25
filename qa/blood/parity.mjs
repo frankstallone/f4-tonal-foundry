@@ -227,6 +227,74 @@ for (const input of css) {
     )
   }
 }
+// These forms parse, but their extra channels survive only until
+// conversion or mapping. Check each operation independently so an
+// expected serialization error cannot hide a coordinate mismatch.
+for (const input of [
+  'rgb(1 2 3 4)',
+  'rgb(1 2 300 4)',
+  'rgb(200% 0 0 4)',
+  'rgba(5 2 4 40 .15)',
+  'hsl(10 10% 20% 5)',
+  'hsl(10 -10% 5% 7)',
+  'hwb(10 -1 10 50)',
+  'oklch(50% .2 260 5)',
+  'lab(30% 20 0 1)',
+]) {
+  const a = before.toColor(input)
+  const b = after.toColor(input)
+  for (const id of spaces) {
+    compare(
+      'extraCoords',
+      [input, id],
+      () => a.to(id).coords,
+      () => colorCoords(b, id),
+    )
+    compare(
+      'extraCSS',
+      [input, id],
+      () => before.gamutMap(a, id),
+      () => after.gamutMap(b, id),
+    )
+    compare(
+      'extraGamut',
+      [input, id],
+      () => a.inGamut(id),
+      () => b.inGamut(id),
+    )
+    if (['srgb', 'p3', 'oklch', a.spaceId, 'lab', 'hsl'].includes(id))
+      ramp([input, '#7ac'], {
+        tweenSpace: id,
+        destinationSpace: 'p3',
+        stepsDeltaE: 1,
+      })
+  }
+}
+for (const spaceId of [
+  null,
+  undefined,
+  '',
+  false,
+  0,
+  42,
+  {},
+  true,
+  'missing',
+  'SRGB',
+  'xyz',
+  'P3',
+]) {
+  const input = { spaceId, coords: [0.1, 0.2, 0.3], alpha: 1 }
+  compare(
+    'object',
+    input,
+    () => before.toColor(input).toJSON(),
+    () => after.toColor(input).toJSON(),
+  )
+  ramp([input])
+  ramp(['#ff4535'], { destinationSpace: spaceId })
+  ramp(['#ff4535'], { tweenSpace: spaceId })
+}
 for (const input of [...css, ...invalid]) {
   for (const destinationSpace of ['srgb', 'p3', 'oklch']) {
     const run = (e) => {

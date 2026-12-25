@@ -2,6 +2,7 @@ import type Color from './input'
 import {
   buffer,
   check,
+  checkChannels,
   css,
   keySize,
   putColor,
@@ -10,6 +11,7 @@ import {
   restore,
   triple,
   wasm,
+  withColor,
 } from './bridge'
 import { rgbToHex } from './numbers'
 import type { ColorCoords } from './types'
@@ -20,21 +22,37 @@ function convert<T>(
   read: (data: Float64Array, id: number) => T,
 ): T {
   const id = spaceId(space)
-  return buffer(keySize + 11, (ptr) => {
-    putColor(span(ptr, keySize), 0, color)
-    const out = ptr + 8 * keySize
-    check(wasm.convert(ptr, keySize, out, 11, id))
-    return read(span(out, 11), id)
+  const output =
+    11 +
+    (color.spaceId === 'srgb' && space.toLowerCase() === 'srgb-linear'
+      ? Math.max(0, color.coords.length - 3)
+      : 0)
+  return withColor(color, output, (ptr, len) => {
+    const out = ptr + 8 * len
+    check(wasm.convert(ptr, len, out, output, id))
+    return read(span(out, output), id)
   })
 }
 
 export const colorCoords = (color: Color, space: string): ColorCoords =>
-  convert(color, space, (data) => restore(data, 0, 7, [color]))
+  color.coords.length > 3 && spaceId(color.spaceId) === spaceId(space)
+    ? [...color.coords]
+    : convert(color, space, (data) => {
+        const coords = restore(data, 0, 7, [color])
+        for (let i = 11; i < data.length; i++) coords.push(data[i])
+        return coords
+      })
 
-export const gamutMap = (color: Color, space: string) =>
-  convert(color, space, (data, id) =>
+export const gamutMap = (color: Color, space: string) => {
+  if (color.coords.length > 3) {
+    if (spaceId(color.spaceId) === spaceId(space)) checkChannels(color)
+    else if (color.spaceId === 'srgb' && space.toLowerCase() === 'srgb-linear')
+      color.inGamut(space)
+  }
+  return convert(color, space, (data, id) =>
     css(data, 3, id, color.alpha, data[6], data[10]),
   )
+}
 
 export const describeColor = (color: Color, space: string) =>
   convert(color, space, (data, id) => {

@@ -62,10 +62,7 @@ export function destinationId(name: string) {
 // excess channels, so an out-of-gamut key may still be accepted.
 export function checkChannels(color: Color, destination?: string) {
   if (color.coords.length <= 3) return
-  const rgb = color.spaceId === 'srgb'
-  if ((rgb || destination === 'srgb') && !color.inGamut('srgb')) return
-  if (rgb)
-    throw new TypeError("Cannot read properties of undefined (reading 'type')")
+  if (destination === 'srgb' && !color.inGamut('srgb')) return
   if (!color.inGamut()) return
   throw new TypeError(
     "Cannot destructure property 'fromRange' of 'coordFormats[i]' as it is undefined.",
@@ -170,7 +167,28 @@ export function span(ptr: number, count: number) {
   return new Float64Array(wasm.memory.buffer, ptr, count)
 }
 
+export function withColor<T>(
+  color: Color,
+  outputSize: number,
+  run: (ptr: number, len: number) => T,
+) {
+  const len = keySize + Math.max(0, color.coords.length - 3)
+  return buffer(len + outputSize, (ptr) => {
+    const input = span(ptr, len)
+    putColor(input, 0, color)
+    for (let i = 3; i < color.coords.length; i++) {
+      const v = color.coords[i]
+      input[keySize + i - 3] = Number.isNaN(v) ? 0 : v
+    }
+    return run(ptr, len)
+  })
+}
+
 export function putColor(view: Float64Array, start: number, color: Color) {
+  if (!color.spaceId)
+    throw new TypeError(
+      "Cannot assign to read only property 'space' of object '[object Object]'",
+    )
   const id = spaceId(color.spaceId)
   view[start] = id
   let mask = 0
