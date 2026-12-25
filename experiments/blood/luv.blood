@@ -1,0 +1,71 @@
+namespace tonal
+
+priv fn uv(xyz: Triple) -> (f64, f64) {
+    let denom = xyz.x + 15.0 * xyz.y + 3.0 * xyz.z
+    (4.0 * xyz.x / denom, 9.0 * xyz.y / denom)
+}
+
+priv fn luv(xyz: Triple) -> Triple needs { Math } {
+    let c = clean(xyz)
+    let p = uv(c)
+    if !p.0.is_finite() || !p.1.is_finite() { return vec(0.0, 0.0, 0.0) }
+    let white = uv(reference(true))
+    let l = if c.y <= EPSILON { KAPPA * c.y } else { 116.0 * Math.cbrt(c.y) - 16.0 }
+    vec(l, 13.0 * l * (p.0 - white.0), 13.0 * l * (p.1 - white.1))
+}
+
+priv fn luv_xyz(c: Triple) -> Triple needs { Math } {
+    if zero(c.x) == 0.0 { return vec(0.0, 0.0, 0.0) }
+    let white = uv(reference(true))
+    let u = zero(c.y) / (13.0 * c.x) + white.0
+    let v = zero(c.z) / (13.0 * c.x) + white.1
+    let y = relative_y(c.x)
+    vec(y * (9.0 * u / (4.0 * v)), y, y * ((12.0 - 3.0 * u - 20.0 * v) / (4.0 * v)))
+}
+
+// HSLuv takes the first intersection of the hue ray with a boundary
+// of the sRGB cube at L*. HPLuv takes the closest perpendicular.
+priv fn line_distance(slope: f64, intercept: f64, sin: f64, cos: f64, pastel: bool) -> f64 {
+    if pastel { return intercept.abs() / (slope * slope + 1.0).sqrt() }
+    let distance = intercept / (sin - slope * cos)
+    if distance < 0.0 { std.f64.INFINITY } else { distance }
+}
+
+priv fn chroma_limit(l: f64, h: f64, pastel: bool) -> f64 needs { Math } {
+    let k = Math.pow(l + 16.0, 3.0) / 1560896.0
+    let y = if k > EPSILON { k } else { l / KAPPA }
+    let rad = h / 360.0 * std.f64.PI * 2.0
+    let sin = Math.sin(rad)
+    let cos = Math.cos(rad)
+    let rows: [Triple; 3] = [
+        vec(3.2409699419045226, -1.537383177570094, -0.4986107602930034),
+        vec(-0.9692436362808796, 1.8759675015077202, 0.04155505740717559),
+        vec(0.05563007969699366, -0.20397695888897652, 1.0569715142428786),
+    ]
+    let limit = std.f64.INFINITY
+    for row in rows {
+        let a = y * (284517.0 * row.x - 94839.0 * row.z)
+        let b = y * (838422.0 * row.z + 769860.0 * row.y + 731718.0 * row.x)
+        let c = y * (632260.0 * row.z - 126452.0 * row.y)
+        let d = c + 126452.0
+        limit = limit.minimum(line_distance(a / c, b * l / c, sin, cos, pastel))
+        limit = limit.minimum(line_distance(a / d, (b - 769860.0) * l / d, sin, cos, pastel))
+    }
+    limit
+}
+
+priv fn hsluv(c: Triple, pastel: bool) -> Triple needs { Math } {
+    let h = zero(c.z)
+    let l = zero(c.x)
+    if l > 99.9999999 { return vec(h, 0.0, 100.0) }
+    if l < 0.00000001 { return vec(h, 0.0, 0.0) }
+    vec(h, zero(c.y) / chroma_limit(l, h, pastel) * 100.0, l)
+}
+
+priv fn hsluv_lch(c: Triple, pastel: bool) -> Triple needs { Math } {
+    let h = zero(c.x)
+    let l = zero(c.z)
+    if l > 99.9999999 { return vec(100.0, 0.0, h) }
+    if l < 0.00000001 { return vec(0.0, 0.0, h) }
+    vec(l, chroma_limit(l, h, pastel) / 100.0 * zero(c.y), h)
+}

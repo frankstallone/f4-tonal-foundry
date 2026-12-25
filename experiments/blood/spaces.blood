@@ -1,0 +1,161 @@
+namespace tonal
+
+// Wire IDs are topologically ordered. A parent always has a lower ID.
+// Each corresponds to a Color.js 0.5.2 space, including non-CSS spaces
+// available to buildScale and the --tween flag.
+priv const XYZ: u32 = 0
+priv const XYZ50: u32 = 1
+priv const LAB: u32 = 2
+priv const LCH: u32 = 3
+priv const LAB65: u32 = 4
+priv const OKLAB: u32 = 5
+priv const OKLCH: u32 = 6
+priv const LINEAR: u32 = 7
+priv const SRGB: u32 = 8
+priv const HSL: u32 = 9
+priv const HSV: u32 = 10
+priv const HWB: u32 = 11
+priv const P3_LINEAR: u32 = 12
+priv const P3: u32 = 13
+priv const REC_LINEAR: u32 = 14
+priv const REC2020: u32 = 15
+priv const HLG: u32 = 16
+priv const PQ: u32 = 17
+priv const A98_LINEAR: u32 = 18
+priv const A98: u32 = 19
+priv const PHOTO_LINEAR: u32 = 20
+priv const PHOTO: u32 = 21
+priv const ACESCG: u32 = 22
+priv const ACESCC: u32 = 23
+priv const LUV: u32 = 24
+priv const LCHUV: u32 = 25
+priv const HSLUV: u32 = 26
+priv const HPLUV: u32 = 27
+priv const CAM16: u32 = 28
+priv const HCT: u32 = 29
+priv const ABS_XYZ: u32 = 30
+priv const ICTCP: u32 = 31
+priv const JZAZBZ: u32 = 32
+priv const JZCZHZ: u32 = 33
+
+@derive(Copy, Show)
+priv struct Color {
+    space: u32
+    c: Triple
+    alpha: f64 = 1.0
+    // Color.js distinguishes explicit CSS none (a boxed NaN) from
+    // undefined components produced by a conversion (primitive NaN).
+    boxed: u32 = 0
+}
+
+priv fn parent(s: u32) -> u32 {
+    match s {
+        LAB | PHOTO_LINEAR => XYZ50,
+        LCH => LAB,
+        OKLCH => OKLAB,
+        SRGB => LINEAR,
+        HSL => SRGB,
+        HSV => HSL,
+        HWB => HSV,
+        P3 => P3_LINEAR,
+        REC2020 | HLG | PQ => REC_LINEAR,
+        A98 => A98_LINEAR,
+        PHOTO => PHOTO_LINEAR,
+        ACESCC => ACESCG,
+        LCHUV => LUV,
+        HSLUV | HPLUV => LCHUV,
+        ICTCP | JZAZBZ => ABS_XYZ,
+        JZCZHZ => JZAZBZ,
+        _ => XYZ,
+    }
+}
+
+priv fn up(c: Triple, s: u32) -> Triple needs { Math } {
+    match s {
+        XYZ50 => d65(c),
+        LAB | LAB65 => lab_xyz(c, s == LAB65),
+        LCH | LCHUV => cartesian(c, false),
+        OKLAB => oklab_xyz(c),
+        OKLCH => cartesian(c, true),
+        LINEAR => srgb_xyz(c),
+        HSL => hsl_rgb(c),
+        HSV => hsv_hsl(c),
+        HWB => hwb_hsv(c),
+        P3_LINEAR => p3_xyz(c),
+        REC_LINEAR => rec2020_xyz(c),
+        A98_LINEAR => a98rgb_xyz(c),
+        PHOTO_LINEAR => prophoto_xyz(c),
+        ACESCG => from_aces_white(acescg_xyz(c)),
+        LUV => luv_xyz(c),
+        HSLUV | HPLUV => hsluv_lch(c, s == HPLUV),
+        CAM16 => cam_xyz(c.x, c.y / viewing(false).root, c.z, viewing(false)),
+        HCT => hct_xyz(c),
+        ABS_XYZ => vec((c.x / 203.0).maximum(0.0), (c.y / 203.0).maximum(0.0), (c.z / 203.0).maximum(0.0)),
+        ICTCP => ictcp_xyz(c),
+        JZAZBZ => jzazbz_xyz(c),
+        JZCZHZ => {
+            let h = c.z * std.f64.PI / 180.0
+            vec(c.x, c.y * Math.cos(h), c.y * Math.sin(h))
+        },
+        _ => vec(decode_channel(s, c.x), decode_channel(s, c.y), decode_channel(s, c.z)),
+    }
+}
+
+priv fn down(c: Triple, s: u32) -> Triple needs { Math } {
+    match s {
+        XYZ50 => d50(c),
+        LAB | LAB65 => lab(c, s == LAB65),
+        LCH | LCHUV => polar(c, 0.02),
+        OKLAB => oklab(c),
+        OKLCH | JZCZHZ => polar(c, 0.0002),
+        LINEAR => xyz_srgb(c),
+        HSL => rgb_hsl(c),
+        HSV => hsl_hsv(c),
+        HWB => vec(c.x, c.z * (100.0 - c.y) / 100.0, 100.0 - c.z),
+        P3_LINEAR => xyz_p3(c),
+        REC_LINEAR => xyz_rec2020(c),
+        A98_LINEAR => xyz_a98rgb(c),
+        PHOTO_LINEAR => xyz_prophoto(c),
+        ACESCG => xyz_acescg(to_aces_white(c)),
+        LUV => luv(c),
+        HSLUV | HPLUV => hsluv(c, s == HPLUV),
+        CAM16 | HCT => appearance(c, s == HCT),
+        ABS_XYZ => vec((c.x * 203.0).maximum(0.0), (c.y * 203.0).maximum(0.0), (c.z * 203.0).maximum(0.0)),
+        ICTCP => ictcp(c),
+        JZAZBZ => jzazbz(c),
+        _ => vec(encode_channel(s, c.x), encode_channel(s, c.y), encode_channel(s, c.z)),
+    }
+}
+
+// Meet at the lowest common ancestor, e.g. OKLCH -> OKLab needs no XYZ
+// round trip. Convert missing components to zero only at the first edge.
+priv fn path(c: Triple, src: u32, dst: u32) -> Triple needs { Math } {
+    let s = src
+    let v = c
+    while s > dst {
+        v = up(v, s)
+        s = parent(s)
+    }
+    if s == dst { return v }
+    down(path(v, s, parent(dst)), dst)
+}
+
+priv fn components(color: Color) -> Triple {
+    let c = color.c
+    if color.boxed == 0 { return clean(c) }
+    vec(
+        if color.boxed & 1 != 0 { c.x } else { zero(c.x) },
+        if color.boxed & 2 != 0 { c.y } else { zero(c.y) },
+        if color.boxed & 4 != 0 { c.z } else { zero(c.z) },
+    )
+}
+
+priv fn coords(color: Color, dst: u32) -> Triple needs { Math } {
+    if color.space == dst { return color.c }
+    path(components(color), color.space, dst)
+}
+
+priv fn to(color: Color, dst: u32) -> Color needs { Math } {
+    if color.space == dst { return color }
+    Color { space: dst, c: coords(color, dst), alpha: color.alpha }
+}

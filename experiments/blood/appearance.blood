@@ -1,0 +1,128 @@
+namespace tonal
+
+// CAM16 uses a fixed D65 white, average surround and partial adaptation.
+// These are the two viewing conditions from Color.js 0.5.2, evaluated
+// once at full double precision. HCT uses a different background.
+@derive(Copy)
+priv struct Viewing {
+    fl: f64
+    root: f64
+    n: f64
+    z: f64
+    nbb: f64
+    d: Triple
+    aw: f64
+}
+
+priv fn viewing(hct: bool) -> Viewing {
+    if hct {
+        // Yb = Y(L*=50) * 100, La = 200 / pi * Y(L*=50).
+        Viewing {
+            fl: 0.3884814537800353, root: 0.7894826179304937,
+            n: 0.18418651851244416, z: 1.909169568483652, nbb: 1.0169191804458755,
+            d: vec(1.0211931250282207, 0.98629630699647, 0.9338046211456175),
+            aw: 29.980990887425254,
+        }
+    } else {
+        // Yb = 20, La = 64 / pi * 0.2.
+        Viewing {
+            fl: 0.2731305366732074, root: 0.7229238694926879,
+            n: 0.2, z: 1.9272135954999579, nbb: 1.0003040045593807,
+            d: vec(1.0208562217209207, 0.9865141521462044, 0.9348569172102289),
+            aw: 25.518496218771627,
+        }
+    }
+}
+
+priv fn response(x: f64, fl: f64) -> f64 needs { Math } {
+    let v = Math.pow(fl * x.abs() * 0.01, 0.42)
+    400.0 * v.copysign(x) / (v + 27.13)
+}
+
+priv fn cones(xyz: Triple, env: Viewing) -> Triple needs { Math } {
+    let c = times(xyz, 100.0)
+    vec(
+        response(dot(c, 0.401288, 0.650173, -0.051461) * env.d.x, env.fl),
+        response(dot(c, -0.250268, 1.204414, 0.045854) * env.d.y, env.fl),
+        response(dot(c, -0.002079, 0.048952, 0.953127) * env.d.z, env.fl),
+    )
+}
+
+priv fn cam_root(rgb: Triple, env: Viewing) -> f64 needs { Math } {
+    let a = env.nbb * (2.0 * rgb.x + rgb.y + 0.05 * rgb.z)
+    signed_pow(a / env.aw, 0.5 * 0.69 * env.z)
+}
+
+priv fn cam_lightness(xyz: Triple) -> f64 needs { Math } {
+    let env = viewing(false)
+    100.0 * signed_pow(cam_root(cones(xyz, env), env), 2.0)
+}
+
+priv fn divide(a: f64, b: f64) -> f64 { if b == 0.0 { 0.0 } else { a / b } }
+
+priv fn appearance(xyz: Triple, hct: bool) -> Triple needs { Math } {
+    let tone = lstar(xyz.y)
+    if hct && tone == 0.0 { return vec(0.0, 0.0, 0.0) }
+    let env = viewing(hct)
+    let rgb = cones(xyz, env)
+    let a = rgb.x + (-12.0 * rgb.y + rgb.z) / 11.0
+    let b = (rgb.x + rgb.y - 2.0 * rgb.z) / 9.0
+    let rad = (Math.atan2(b, a) % std.f64.TAU + std.f64.TAU) % std.f64.TAU
+    let et = 0.25 * (Math.cos(rad + 2.0) + 3.8)
+    let t = 50000.0 / 13.0 * env.nbb * divide(
+        et * (a * a + b * b).sqrt(), rgb.x + rgb.y + 1.05 * rgb.z + 0.305,
+    )
+    let root = cam_root(rgb, env)
+    let chroma = signed_pow(t, 0.9) * Math.pow(1.64 - Math.pow(0.29, env.n), 0.73) * root
+    let h = constrain(rad * (180.0 / std.f64.PI))
+    if hct { vec(constrain(h), chroma, tone) }
+    else { vec(100.0 * signed_pow(root, 2.0), chroma * env.root, h) }
+}
+
+priv fn unadapt(x: f64, scale: f64) -> f64 needs { Math } {
+    (scale * signed_pow(x.abs() / (400.0 - x.abs()), 1.0 / 0.42)).copysign(x)
+}
+
+priv fn cam_xyz(j: f64, c: f64, h: f64, env: Viewing) -> Triple needs { Math } {
+    if j == 0.0 { return vec(0.0, 0.0, 0.0) }
+    let rad = constrain(h) * (std.f64.PI / 180.0)
+    let cos = Math.cos(rad)
+    let sin = Math.sin(rad)
+    let root = signed_pow(j, 0.5) * 0.1
+    let t = signed_pow(c / root * Math.pow(1.64 - Math.pow(0.29, env.n), -0.73), 10.0 / 9.0)
+    let et = 0.25 * (Math.cos(rad + 2.0) + 3.8)
+    let p1 = 50000.0 / 13.0 * env.nbb * et
+    let p2 = env.aw * signed_pow(root, 2.0 / 0.69 / env.z) / env.nbb
+    let r = 23.0 * (p2 + 0.305) * divide(t, 23.0 * p1 + t * (11.0 * cos + 108.0 * sin))
+    let ab = vec(p2, r * cos, r * sin)
+    let scale = 100.0 / env.fl * Math.pow(27.13, 1.0 / 0.42)
+    let rgb = vec(
+        unadapt(dot(ab, 460.0, 451.0, 288.0) / 1403.0, scale) * (1.0 / env.d.x),
+        unadapt(dot(ab, 460.0, -891.0, -261.0) / 1403.0, scale) * (1.0 / env.d.y),
+        unadapt(dot(ab, 460.0, -220.0, -6300.0) / 1403.0, scale) * (1.0 / env.d.z),
+    )
+    vec(
+        dot(rgb, 1.8620678550872327, -1.0112546305316843, 0.14918677544445175) / 100.0,
+        dot(rgb, 0.38752654323613717, 0.6214474419314753, -0.008973985167612518) / 100.0,
+        dot(rgb, -0.015841498849333856, -0.03412293802851557, 1.0499644368778496) / 100.0,
+    )
+}
+
+priv fn hct_xyz(c: Triple) -> Triple needs { Math } {
+    let t = c.z
+    if t == 0.0 { return vec(0.0, 0.0, 0.0) }
+    let env = viewing(true)
+    let y = relative_y(t)
+    let j = if t > 0.0 {
+        0.00379058511492914 * (t * t) + 0.608983189401032 * t + 0.9155088574762233
+    } else {
+        9.514440756550361e-6 * (t * t) + 0.08693057439788597 * t - 21.928975842194614
+    }
+    // Match the reference's inclusive 15th Newton iteration and last J.
+    for _ in 0..16 {
+        let xyz = cam_xyz(j, c.y, c.x, env)
+        if (xyz.y - y).abs() <= 2e-12 { return xyz }
+        j -= (xyz.y - y) * j / (2.0 * xyz.y)
+    }
+    cam_xyz(j, c.y, c.x, env)
+}

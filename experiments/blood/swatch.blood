@@ -1,0 +1,89 @@
+namespace tonal
+
+priv const TARGETS: [f64; 25] = [
+    100.0, 97.5, 95.0, 92.5, 90.0, 85.0, 80.0, 75.0, 70.0, 65.0, 60.0, 55.0,
+    50.0, 45.0, 40.0, 35.0, 30.0, 25.0, 20.0, 15.0, 10.0, 7.5, 5.0, 2.5, 0.0,
+]
+
+@export("nearest")
+pub fn nearest_index(light: f64, targets: [f64]) -> u32 { nearest(light, targets) }
+
+priv fn nearest(light: f64, targets: [f64]) -> u32 {
+    if targets.len() == 0 { return 0 }
+    let index: u64 = 0
+    let distance = (light - targets[0]).abs()
+    for i in 1..targets.len() {
+        let diff = (light - targets[i]).abs()
+        if diff < distance {
+            index = i
+            distance = diff
+        }
+    }
+    index.to_u32()
+}
+
+@derive(Copy)
+priv struct Swatch {
+    color: Color
+    srgb: Color
+    mapped: bool
+    light: f64
+    priority: u64 = 0
+    locked: bool = false
+}
+
+priv fn normalize(input: Color, destination: u32) -> Swatch needs { Math } {
+    let rgb = to(input, SRGB)
+    let should_map = destination == SRGB && !in_gamut(rgb, SRGB, GAMUT_EPSILON)
+    let color = if should_map { to(mapped(input, SRGB), input.space) } else { input }
+    Swatch {
+        color,
+        srgb: if should_map { to(color, SRGB) } else { rgb },
+        mapped: should_map,
+        light: lightness(color),
+    }
+}
+
+priv const ROW: u64 = 26
+
+// Each output row contains the full color, identity and flags, display
+// coordinates for origin and destination, hex and all eight metrics.
+// No numeric conversion or gamut lookup is left to the JS formatter.
+priv fn write_swatch(mut out: [f64], i: u64, s: Swatch, destination: u32, index: u32) needs { Math } {
+    let c = s.color
+    let origin = css(c, 5)
+    let rgb = if c.space == SRGB { origin } else { css(s.srgb, 5) }
+    let dest = if destination == SRGB { rgb }
+        else if destination == c.space { origin }
+        else { css(to(c, destination), 5) }
+    out[i] = c.space.to_f64()
+    write_triple(mut out, i + 1, c.c)
+    out[i + 4] = c.alpha
+    out[i + 5] = index.to_f64()
+    out[i + 6] = s.priority.to_f64()
+    out[i + 7] = if s.locked { 1.0 } else { 0.0 }
+    out[i + 8] = if in_gamut(s.srgb, SRGB, GAMUT_EPSILON) { 0.0 } else { 1.0 }
+    out[i + 9] = if s.mapped { 1.0 } else { 0.0 }
+    write_triple(mut out, i + 10, origin)
+    write_triple(mut out, i + 13, dest)
+    out[i + 16] = precision(c.alpha, 5)
+    out[i + 17] = hex_value(rgb)
+    let xyz = coords(c, XYZ)
+    let bg = screen(s.srgb.c)
+    out[i + 18] = wcag(xyz.y, 1.0)
+    out[i + 19] = wcag(xyz.y, 0.0)
+    out[i + 20] = apca(bg, screen(vec(1.0, 1.0, 1.0)))
+    out[i + 21] = apca(bg, screen(vec(0.0, 0.0, 0.0)))
+    out[i + 22] = s.light
+    out[i + 23] = coords(c, OKLAB).x
+    out[i + 24] = if c.space == CAM16 { c.c.x } else { cam_lightness(xyz) }
+    out[i + 25] = if c.space == HCT { c.c.z } else { lstar(xyz.y) }
+}
+
+@export("swatch")
+pub fn swatch(src: [f64], mut out: [f64], destination: u32) -> u32 needs { Math } {
+    if src.len() != 6 || out.len() < ROW || destination > JZCZHZ { return 0 }
+    let s = normalize(read_color(src, 0), destination)
+    write_swatch(mut out, 0, s, destination, nearest(s.light, TARGETS))
+    1
+}

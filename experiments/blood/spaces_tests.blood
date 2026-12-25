@@ -1,0 +1,25 @@
+namespace tonal
+
+test "conversion follows shared ancestors and keeps negative channels" {
+    provide { Math } {
+        let wide = Color { space: P3, c: vec(1.0, 0.25, 0.0) }
+        let srgb = to(wide, SRGB)
+        assert srgb.c.x > 1.0 && srgb.c.z < 0.0
+        assert norm(coords(srgb, P3), wide.c) < 1e-12
+        let key = Color { space: OKLCH, c: vec(0.75, 0.3, 0.0) }
+        assert coords(key, OKLAB).y == 0.3
+        assert coords(key, OKLAB).z == 0.0
+        assert (coords(Color { space: SRGB, c: vec(0.2, 0.4, 1.0) }, LAB65).x - 48.79174705740199).abs() < 1e-12
+    }
+}
+
+test "all spaces return a midtone through XYZ D65" {
+    provide { Math } {
+        let mid = Color { space: XYZ, c: vec(0.19, 0.2, 0.18) }
+        for i in 0..34 {
+            let other = to(mid, i.to_u32())
+            let error = norm(coords(other, XYZ), mid.c)
+            assert error < 1e-6
+        }
+    }
+}

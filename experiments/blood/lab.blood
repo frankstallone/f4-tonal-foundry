@@ -1,0 +1,83 @@
+namespace tonal
+
+// Bradford adaptation between the two reference whites used by CSS.
+priv fn d50(c: Triple) -> Triple {
+    vec(
+        dot(c, 1.0479297925449969, 0.022946870601609652, -0.05019226628920524),
+        dot(c, 0.02962780877005599, 0.9904344267538799, -0.017073799063418826),
+        dot(c, -0.009243040646204504, 0.015055191490298152, 0.7518742814281371),
+    )
+}
+
+priv fn d65(c: Triple) -> Triple {
+    vec(
+        dot(c, 0.955473421488075, -0.02309845494876471, 0.06325924320057072),
+        dot(c, -0.0283697093338637, 1.0099953980813041, 0.021041441191917323),
+        dot(c, 0.012314014864481998, -0.020507649298898964, 1.330365926242124),
+    )
+}
+
+priv const EPSILON: f64 = 216.0 / 24389.0
+priv const KAPPA: f64 = 24389.0 / 27.0
+
+priv fn reference(is_d65: bool) -> Triple {
+    if is_d65 {
+        vec(0.3127 / 0.329, 1.0, (1.0 - 0.3127 - 0.329) / 0.329)
+    } else {
+        vec(0.3457 / 0.3585, 1.0, (1.0 - 0.3457 - 0.3585) / 0.3585)
+    }
+}
+
+priv fn lab_curve(x: f64) -> f64 needs { Math } {
+    if x > EPSILON { Math.cbrt(x) } else { (KAPPA * x + 16.0) / 116.0 }
+}
+
+priv fn lstar(y: f64) -> f64 needs { Math } { 116.0 * lab_curve(y) - 16.0 }
+
+priv fn relative_y(l: f64) -> f64 needs { Math } {
+    if l > 8.0 { Math.pow((l + 16.0) / 116.0, 3.0) } else { l / KAPPA }
+}
+
+priv fn lab(xyz: Triple, is_d65: bool) -> Triple needs { Math } {
+    let white = reference(is_d65)
+    let x = lab_curve(xyz.x / white.x)
+    let y = lab_curve(xyz.y)
+    let z = lab_curve(xyz.z / white.z)
+    vec(116.0 * y - 16.0, 500.0 * (x - y), 200.0 * (y - z))
+}
+
+priv fn inverse_lab(t: f64) -> f64 needs { Math } {
+    if t > 24.0 / 116.0 { Math.pow(t, 3.0) } else { (116.0 * t - 16.0) / KAPPA }
+}
+
+priv fn lab_xyz(c: Triple, is_d65: bool) -> Triple needs { Math } {
+    let white = reference(is_d65)
+    let y = (c.x + 16.0) / 116.0
+    vec(inverse_lab(c.y / 500.0 + y) * white.x, relative_y(c.x), inverse_lab(y - c.z / 200.0) * white.z)
+}
+
+priv fn oklab(c: Triple) -> Triple needs { Math } {
+    let lms = vec(
+        Math.cbrt(dot(c, 0.8190224379967030, 0.3619062600528904, -0.1288737815209879)),
+        Math.cbrt(dot(c, 0.0329836539323885, 0.9292868615863434, 0.0361446663506424)),
+        Math.cbrt(dot(c, 0.0481771893596242, 0.2642395317527308, 0.6335478284694309)),
+    )
+    vec(
+        dot(lms, 0.2104542683093140, 0.7936177747023054, -0.0040720430116193),
+        dot(lms, 1.9779985324311684, -2.4285922420485799, 0.4505937096174110),
+        dot(lms, 0.0259040424655478, 0.7827717124575296, -0.8086757549230774),
+    )
+}
+
+priv fn oklab_xyz(c: Triple) -> Triple needs { Math } {
+    let lms = vec(
+        Math.pow(dot(c, 1.0, 0.3963377773761749, 0.2158037573099136), 3.0),
+        Math.pow(dot(c, 1.0, -0.1055613458156586, -0.0638541728258133), 3.0),
+        Math.pow(dot(c, 1.0, -0.0894841775298119, -1.2914855480194092), 3.0),
+    )
+    vec(
+        dot(lms, 1.2268798758459243, -0.5578149944602171, 0.2813910456659647),
+        dot(lms, -0.0405757452148008, 1.1122868032803170, -0.0717110580655164),
+        dot(lms, -0.0763729366746601, -0.4214933324022432, 1.5869240198367816),
+    )
+}

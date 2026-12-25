@@ -1,0 +1,14 @@
+namespace tonal
+
+test "appearance models preserve D65 luminance and chromaticity on inversion" (seed: u64) {
+    let t = std.tape.fresh(seed)
+    let rgb = vec(t.pick(256).to_f64() / 255.0, t.pick(256).to_f64() / 255.0, t.pick(256).to_f64() / 255.0)
+    let xyz = srgb_xyz(rgb)
+    provide { Math } {
+        let cam = appearance(xyz, false)
+        let env = viewing(false)
+        assert cam.x == cam_lightness(xyz)
+        assert norm(cam_xyz(cam.x, cam.y / env.root, cam.z, env), xyz) < 1e-10
+        assert norm(hct_xyz(appearance(xyz, true)), xyz) < 1e-10
+    }
+}

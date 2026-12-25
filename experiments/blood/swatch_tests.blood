@@ -1,0 +1,35 @@
+namespace tonal
+
+test "equidistant keys favor the lighter target, even around the shadow steps" {
+    for i in 1..TARGETS.len() {
+        let mid = (TARGETS[i - 1] + TARGETS[i]) / 2.0
+        assert nearest(mid, TARGETS).to_u64() == i - 1
+        assert nearest(mid - 1e-7, TARGETS).to_u64() == i
+    }
+}
+
+test "primary swatch quantization and metrics" {
+    let key: [f64; 6] = [8.0, 0.2, 0.4, 1.0, 1.0, 0.0]
+    let row = Vec.filled<f64>(ROW, 0.0)
+    provide { Math } {
+        let s = normalize(read_color(key, 0), SRGB)
+        write_swatch(mut row, 0, s, SRGB, nearest(s.light, TARGETS))
+        assert row[5] == 12.0
+        assert row[17] == 0x13366ffu32.to_f64()
+        assert (row[18] - 4.682171062469547).abs() < 1e-12
+        assert (row[19] - 4.485098839794169).abs() < 1e-12
+        assert row[20] < 0.0 && row[21] > 0.0
+    }
+}
+
+test "APCA black clamp, polarity and low-contrast noise gate" {
+    provide { Math } {
+        let white = screen(vec(1.0, 1.0, 1.0))
+        let black = screen(vec(0.0, 0.0, 0.0))
+        assert black > 0.0
+        assert (apca(white, black) - 106.04067321268862).abs() < 1e-9
+        assert (apca(black, white) + 107.88473318309848).abs() < 1e-9
+        assert apca(0.5, 0.5001) == 0.0
+        assert apca(0.5, 0.51) == 0.0
+    }
+}

@@ -1,0 +1,63 @@
+namespace tonal
+
+// These are plain libm functions on the native test target. In WASM they
+// bind directly to the host's Math intrinsics, preserving JS ulps at ties.
+priv extern service Math {
+    fn pow(x: f64, y: f64) -> f64 = "pow"
+    fn cbrt(x: f64) -> f64 = "cbrt"
+    fn atan2(y: f64, x: f64) -> f64 = "atan2"
+    fn sin(x: f64) -> f64 = "sin"
+    fn cos(x: f64) -> f64 = "cos"
+    fn exp(x: f64) -> f64 = "exp"
+    fn log(x: f64) -> f64 = "log"
+    fn log2(x: f64) -> f64 = "log2"
+}
+
+@derive(Copy, Show)
+priv struct Triple {
+    x: f64
+    y: f64
+    z: f64
+}
+
+priv fn vec(x: f64, y: f64, z: f64) -> Triple { Triple { x, y, z } }
+
+priv fn zero(n: f64) -> f64 { if n.is_nan() { 0.0 } else { n } }
+
+priv fn clean(c: Triple) -> Triple { vec(zero(c.x), zero(c.y), zero(c.z)) }
+
+priv fn dot(c: Triple, x: f64, y: f64, z: f64) -> f64 {
+    // Color.js starts accumulation at +0 and treats a missing component as 0.
+    0.0 + x * zero(c.x) + y * zero(c.y) + z * zero(c.z)
+}
+
+priv fn times(c: Triple, k: f64) -> Triple { vec(c.x * k, c.y * k, c.z * k) }
+
+priv fn signed_pow(x: f64, exponent: f64) -> f64 needs { Math } {
+    Math.pow(x.abs(), exponent).copysign(x)
+}
+
+priv fn constrain(h: f64) -> f64 { (h % 360.0 + 360.0) % 360.0 }
+
+priv fn polar(c: Triple, threshold: f64) -> Triple needs { Math } {
+    let h = if c.y.abs() < threshold && c.z.abs() < threshold {
+        std.f64.NAN
+    } else {
+        constrain(Math.atan2(c.z, c.y) * 180.0 / std.f64.PI)
+    }
+    vec(c.x, (c.y * c.y + c.z * c.z).sqrt(), h)
+}
+
+priv fn cartesian(c: Triple, ok: bool) -> Triple needs { Math } {
+    if ok && c.z.is_nan() { return vec(c.x, 0.0, 0.0) }
+    let chroma = if !ok && c.y < 0.0 { 0.0 } else { c.y }
+    let radians = zero(c.z) * std.f64.PI / 180.0
+    vec(c.x, chroma * Math.cos(radians), chroma * Math.sin(radians))
+}
+
+priv fn norm(a: Triple, b: Triple) -> f64 {
+    let x = a.x - b.x
+    let y = a.y - b.y
+    let z = a.z - b.z
+    (x * x + y * y + z * z).sqrt()
+}

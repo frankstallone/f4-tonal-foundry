@@ -1,0 +1,10 @@
+Package {
+    name: "tonal"
+    toolchain: "0.0.22"
+    ffi: Ffi {
+        symbols: [
+            "pow", "cbrt", "atan2", "sin", "cos", "exp", "log", "log2"
+            "palette", "swatch", "convert", "contrast", "dps", "gray", "nearest", "shadow"
+        ]
+    }
+}

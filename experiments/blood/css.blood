@@ -1,0 +1,40 @@
+namespace tonal
+
+// Color.js precision counts digits to the left of the point only once
+// there is a nonzero integer part. For fractional values it is a fixed
+// number of decimal places. Rounding ties go toward positive infinity.
+priv fn precision(x: f64, places: u32) -> f64 needs { Math } {
+    if x == 0.0 || !x.is_finite() { return x }
+    let n = x.trunc().abs()
+    if n >= 2147483648.0 {
+        n = n % 4294967296.0
+        if n >= 2147483648.0 { n = 4294967296.0 - n }
+    }
+    let m: f64 = if places == 5 { 100000.0 } else { Math.pow(10.0, places.to_f64()) }
+    while n >= 1.0 {
+        n /= 10.0
+        m /= 10.0
+    }
+    (x * m + 0.5).floor() / m
+}
+
+priv fn css(color: Color, places: u32) -> Triple needs { Math } {
+    let c = display(color).c
+    let s = color.space
+    let values = if s == SRGB {
+        times(c, 100.0)
+    } else if s == OKLAB || s == OKLCH {
+        vec(c.x * 100.0, c.y, c.z)
+    } else if cylindrical(s) || s == HCT {
+        vec(c.x, c.y / (if s == HCT { 145.0 } else { 100.0 }) * 100.0, c.z / 100.0 * 100.0)
+    } else { c }
+    vec(precision(values.x, places), precision(values.y, places), precision(values.z, places))
+}
+
+// Tonal Foundry quantizes the serialized sRGB percentages, not the raw
+// channels. The leading 1 preserves zero padding for hexadecimal output.
+priv fn eight_bit(percent: f64) -> f64 { (percent / 100.0 * 255.0 + 0.5).floor() }
+
+priv fn hex_value(percent: Triple) -> f64 {
+    16777216.0 + zero(eight_bit(percent.x)) * 65536.0 + zero(eight_bit(percent.y)) * 256.0 + eight_bit(percent.z)
+}
