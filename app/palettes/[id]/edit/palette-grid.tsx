@@ -186,8 +186,8 @@ const ScaleRow = memo(function ScaleRow({
   const space = usePaletteEditorStore((state) => state.outputSpace)
   const rename = usePaletteEditorStore((state) => state.updateScaleName)
   const move = usePaletteEditorStore((state) => state.moveScale)
-  // Defer the other scales until the inspector has painted.
-  const keys = useDeferredValue(scale?.keys, null)
+  // Keep all rows visible across the handoff from the dashboard.
+  const keys = useDeferredValue(scale?.keys)
   const visible = useMemo(
     () => ramp ?? (keys ? previewRamp(keys, space) : null),
     [ramp, keys, space],

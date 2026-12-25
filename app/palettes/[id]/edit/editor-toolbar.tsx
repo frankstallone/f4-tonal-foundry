@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { ChevronDown, ChartSpline, Monitor, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { ThemeOptions } from '@/components/theme-toggle'
@@ -10,7 +9,6 @@ import { measure } from '@/src/lib/analytics'
 import { normalizeKeys } from '@/src/lib/inspector'
 import {
   deletePalette,
-  clearPaletteDraft,
   savePalette,
   type PaletteId,
   type PaletteRecord,
@@ -43,6 +41,8 @@ import { PaletteExport } from '@/components/palette-export'
 
 export function EditorToolbar({
   paletteId,
+  leaving,
+  onLeave,
   hasInvalidKeys,
   preview,
   analysis,
@@ -50,6 +50,8 @@ export function EditorToolbar({
   onAdd,
 }: {
   paletteId: PaletteId
+  leaving?: 'save' | 'cancel'
+  onLeave: (savedId?: PaletteId) => void
   hasInvalidKeys: boolean
   preview: ReturnType<typeof usePreviewSettings>
   analysis: boolean
@@ -58,7 +60,7 @@ export function EditorToolbar({
 }) {
   const name = usePaletteEditorStore((state) => state.paletteName)
   const rename = usePaletteEditorStore((state) => state.setPaletteName)
-  const router = useRouter()
+  const [writing, setWriting] = useState(false)
   const paletteActionsRef = useRef<HTMLButtonElement>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const pending = useRef<AbortController | null>(null)
@@ -92,9 +94,10 @@ export function EditorToolbar({
     write: (signal: AbortSignal) => Promise<PaletteId>,
     onSuccess: (id: PaletteId) => void,
   ) => {
-    if (pending.current) return
+    if (pending.current || leaving) return
     const operation = new AbortController()
     pending.current = operation
+    setWriting(true)
     try {
       const id = await write(operation.signal)
       if (!operation.signal.aborted) onSuccess(id)
@@ -107,7 +110,10 @@ export function EditorToolbar({
         )
       }
     } finally {
-      if (pending.current === operation) pending.current = null
+      if (pending.current === operation) {
+        pending.current = null
+        setWriting(false)
+      }
     }
   }
 
@@ -126,21 +132,14 @@ export function EditorToolbar({
       (signal) => savePalette(nextRecord, state.instanceAtOpen, signal),
       (savedId) => {
         measure('palette_saved', 'editor')
-        closeEditor()
-        router.push(`/dashboard?selected=${savedId}`)
+        onLeave(savedId)
       },
     )
   }
 
-  const closeEditor = () => {
-    usePaletteEditorStore.getState().closeEditor()
-    clearPaletteDraft(paletteId)
-  }
-
   const handleCancel = () => {
-    closeEditor()
     pending.current?.abort()
-    router.push('/dashboard')
+    onLeave()
   }
 
   const handleDeletePalette = async () => {
@@ -160,7 +159,7 @@ export function EditorToolbar({
       <header className={styles.toolbar}>
         <Brand />
         <span className={styles.slash}>/</span>
-        <div className={styles.name}>
+        <div className={styles.name} inert={!!leaving}>
           <Input
             aria-label="Palette name"
             value={name}
@@ -202,7 +201,7 @@ export function EditorToolbar({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        <div className={styles.tools}>
+        <div className={styles.tools} inert={!!leaving}>
           <Button
             variant="ghost"
             aria-label="Chroma"
@@ -231,14 +230,31 @@ export function EditorToolbar({
           />
         </div>
         <div className={styles.actions}>
-          <Button variant="ghost" onClick={handleCancel}>
+          <Button
+            variant="ghost"
+            onClick={handleCancel}
+            aria-busy={leaving === 'cancel' || undefined}
+            aria-disabled={!!leaving || undefined}
+          >
             Cancel
           </Button>
-          <Button onClick={handleSavePalette} disabled={hasInvalidKeys}>
+          <Button
+            onClick={handleSavePalette}
+            disabled={hasInvalidKeys}
+            aria-busy={writing || leaving === 'save' || undefined}
+            aria-disabled={writing || !!leaving || undefined}
+          >
             Save palette
           </Button>
         </div>
       </header>
+      <span className="sr-only" role="status">
+        {leaving
+          ? 'Returning to dashboard…'
+          : writing
+            ? 'Updating palette…'
+            : ''}
+      </span>
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent size="sm" finalFocus={paletteActionsRef}>
           <AlertDialogHeader>

@@ -57,7 +57,7 @@ export function SwatchGrid({
   analysis?: boolean
   grayscale?: boolean
   spotlight?: number
-  onPick: (index: number) => void
+  onPick?: (index: number) => void
 }) {
   return (
     <div
@@ -104,7 +104,8 @@ export function SwatchGrid({
               backgroundColor: swatchBackground(swatch, grayscale),
               color: foreground,
             }}
-            onClick={() => onPick(index)}
+            disabled={!onPick}
+            onClick={() => onPick?.(index)}
             onKeyDown={navigateWeights}
           >
             {current && analysis ? (

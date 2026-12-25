@@ -24,12 +24,14 @@ export function PaletteOverview({
   grayscale,
   name,
   onEdit,
+  editing,
 }: {
   palette?: Palette
   preview: Preview
   grayscale: boolean
   name: string
   onEdit: () => void
+  editing: boolean
 }) {
   const scales = palette?.values ?? []
   const [inspection, setInspection] = useState(() => ({
@@ -68,7 +70,11 @@ export function PaletteOverview({
             ? 'No scales in ' + name
             : 'A key color in ' + name + ' is invalid'}
         </h1>
-        <Button onClick={onEdit}>
+        <Button
+          onClick={onEdit}
+          aria-busy={editing || undefined}
+          aria-disabled={editing || undefined}
+        >
           {palette ? 'Add a scale' : 'Review key colors'}
         </Button>
       </main>
