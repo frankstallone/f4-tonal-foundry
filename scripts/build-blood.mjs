@@ -27,6 +27,7 @@ const ld =
 const blood =
   process.env.BLOOD || (existsSync(localBlood) ? localBlood : 'blood')
 mkdirSync(join(root, 'build'), { recursive: true })
+const start = performance.now()
 execFileSync(
   blood,
   [
@@ -53,6 +54,7 @@ execFileSync(
     },
   },
 )
+console.log('Blood build and link (ms)', performance.now() - start)
 
 const bytes = readFileSync(image)
 const wasm = new WebAssembly.Module(bytes)
