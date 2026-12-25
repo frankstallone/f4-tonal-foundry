@@ -16,7 +16,7 @@ env:
 jobs:
   image:
     name: Rebuild Blood 0.0.22
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -28,17 +28,25 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Verify official compiler and linker archives
         run: |
-          test "$(uname -m)" = arm64
+          test "$(uname -m)" = x86_64
           archive="$RUNNER_TEMP/blood.tar.gz"
           curl --proto '=https' --fail --location --retry 3 --silent --show-error \
-            https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-macos-arm64.tar.gz \
+            https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-linux-x86_64.tar.gz \
             -o "$archive"
-          echo "c25990eff1787df0a1be04a66173f5f46c32d0c9c90766ec3b28a70d6f17d5c4  $archive" | shasum -a 256 -c -
+          echo "f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b  $archive" | sha256sum -c -
           mkdir "$RUNNER_TEMP/blood"
           tar -xzf "$archive" -C "$RUNNER_TEMP/blood"
           echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
           echo "BLOOD=$RUNNER_TEMP/blood/blood" >> "$GITHUB_ENV"
-          ./blood/prepare-linker.sh
+          sdk=wasi-sdk-29.0-x86_64-linux
+          archive="$RUNNER_TEMP/$sdk.tar.gz"
+          curl --proto '=https' --fail --location --retry 3 --silent --show-error \
+            "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/$sdk.tar.gz" \
+            -o "$archive"
+          echo "87d1d1a2879d139cdc624b968efad3d4a97b8078cdff95e63ac88ecafd1a0171  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" "$sdk/bin/lld" "$sdk/bin/wasm-ld" "$sdk/lib/libLLVM.so.21.1-wasi-sdk"
+          "$RUNNER_TEMP/$sdk/bin/wasm-ld" --version
+          echo "BLOOD_WASM_LD=$RUNNER_TEMP/$sdk/bin/wasm-ld" >> "$GITHUB_ENV"
       - name: Check the Blood sources and numerical properties
         working-directory: blood
         run: |
