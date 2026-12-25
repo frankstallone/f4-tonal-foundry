@@ -70,8 +70,7 @@ priv fn cam_j(root: f64) -> f64 {
     100.0 * (root * root).copysign(root)
 }
 
-priv fn cam_lightness(xyz: Triple) -> f64 needs { Math } {
-    let env = viewing(false)
+priv fn cam_lightness(xyz: Triple, env: Viewing) -> f64 needs { Math } {
     cam_j(cam_root(cones(xyz, env), env))
 }
 

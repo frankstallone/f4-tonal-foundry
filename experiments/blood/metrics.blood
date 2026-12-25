@@ -26,6 +26,22 @@ priv fn apca(bg: f64, text: f64) -> f64 needs { Math } {
     if contrast > 0.0 { (contrast - 0.027) * 100.0 } else { (contrast + 0.027) * 100.0 }
 }
 
+// All swatches in a batch use the same CAM16 viewing conditions and
+// APCA foregrounds. Evaluate these once with the active math provider.
+priv struct References {
+    cam: Viewing
+    white: f64
+    black: f64
+}
+
+priv fn references() -> References needs { Math } {
+    References {
+        cam: viewing(false),
+        white: screen(vec(1.0, 1.0, 1.0)),
+        black: screen(vec(0.0, 0.0, 0.0)),
+    }
+}
+
 priv fn lightness(color: Color) -> f64 needs { Math } {
     if color.space == LAB65 { return color.c.x }
     // XYZ -> Lab is a conversion. A primitive missing Y becomes zero

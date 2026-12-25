@@ -24,7 +24,7 @@ priv fn generate(mut work: Scratch, target: f64, tween: u32, dst: u32) -> Swatch
 
 priv fn ramp(
     keys: [f64], targets: [f64], tween: u32, destination: u32, delta: f64,
-    mut work: Scratch, mut out: [f64],
+    refs: References, mut work: Scratch, mut out: [f64],
 ) needs { Math, Lexical } {
     let count = keys.len() / KEY
     let dst = if destination != AUTO { destination }
@@ -62,7 +62,7 @@ priv fn ramp(
         let index = if s.locked && i == 0 { 0 }
             else if s.locked { 24 }
             else { nearest(targets[i], TARGETS) }
-        write_swatch(mut out, 1 + ROW * i, s, output_space(dst), index)
+        write_swatch(mut out, 1 + ROW * i, s, output_space(dst), index, refs)
     }
 }
 
@@ -74,6 +74,7 @@ priv fn build_palette(
     if targets.len() == 0 || tween > JZCZHZ || dst > UNMAPPED_SRGB { return 0 }
     let stride = 1 + ROW * targets.len()
     let work = scratch()
+    let refs = references()
     let i: u64 = 0
     let offset: u64 = 0
     while i < src.len() {
@@ -90,7 +91,7 @@ priv fn build_palette(
                 if src[i + k * KEY + 5] >= 64.0 { return 0 }
             }
         }
-        ramp(src[i..end], targets, tween, dst, delta, mut work, mut out[offset..offset + stride])
+        ramp(src[i..end], targets, tween, dst, delta, refs, mut work, mut out[offset..offset + stride])
         offset += stride
         i = end
     }

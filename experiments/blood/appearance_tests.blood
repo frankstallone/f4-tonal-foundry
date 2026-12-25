@@ -15,7 +15,7 @@ test "appearance models preserve D65 luminance and chromaticity on inversion" (s
     provide { Math } {
         let cam = appearance(xyz, false)
         let env = viewing(false)
-        assert cam.x == cam_lightness(xyz)
+        assert cam.x == cam_lightness(xyz, env)
         assert norm(cam_xyz(cam.x, cam.y / env.root, cam.z, env), xyz) < 1e-10
         assert norm(hct_xyz(appearance(xyz, true)), xyz) < 1e-10
     }

@@ -53,7 +53,9 @@ priv const ROW: u64 = 30
 // Each output row contains the full color, identity and flags, display
 // coordinates for origin and destination, hex and all eight metrics.
 // No numeric conversion or gamut lookup is left to the JS formatter.
-priv fn write_swatch(mut out: [f64], i: u64, s: Swatch, destination: u32, index: u32) needs { Math, Lexical } {
+priv fn write_swatch(
+    mut out: [f64], i: u64, s: Swatch, destination: u32, index: u32, refs: References,
+) needs { Math, Lexical } {
     let c = s.color
     let origin = css(c, 5)
     let rgb = if c.space == SRGB { origin } else { css(s.srgb, 5) }
@@ -76,11 +78,11 @@ priv fn write_swatch(mut out: [f64], i: u64, s: Swatch, destination: u32, index:
     let bg = screen(s.srgb.c)
     out[i + 18] = wcag(xyz.y, 1.0)
     out[i + 19] = wcag(xyz.y, 0.0)
-    out[i + 20] = apca(bg, screen(vec(1.0, 1.0, 1.0)))
-    out[i + 21] = apca(bg, screen(vec(0.0, 0.0, 0.0)))
+    out[i + 20] = apca(bg, refs.white)
+    out[i + 21] = apca(bg, refs.black)
     out[i + 22] = s.light
     out[i + 23] = coords(c, OKLAB).x
-    out[i + 24] = if c.space == CAM16 { c.c.x } else { cam_lightness(xyz) }
+    out[i + 24] = if c.space == CAM16 { c.c.x } else { cam_lightness(xyz, refs.cam) }
     write_tokens(mut out, i + 26, c.tokens)
     out[i + 29] = (origin.invalid | (dest.invalid << 3)).to_f64()
     out[i + 25] = if c.space == HCT { c.c.z }
@@ -92,6 +94,6 @@ priv fn write_swatch(mut out: [f64], i: u64, s: Swatch, destination: u32, index:
 pub fn swatch(src: [f64], mut out: [f64], destination: u32) -> u32 needs { Math, Lexical } {
     if src.len() != KEY || out.len() < ROW || (destination > JZCZHZ && destination != UNMAPPED_SRGB) { return 0 }
     let s = normalize(read_color(src, 0), destination)
-    write_swatch(mut out, 0, s, output_space(destination), nearest(s.light, TARGETS))
+    write_swatch(mut out, 0, s, output_space(destination), nearest(s.light, TARGETS), references())
     1
 }
