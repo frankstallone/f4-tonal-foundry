@@ -1,5 +1,9 @@
 # Blood engine on the Mac mini
 
+**[Latest preview and performance results](NAVIGATION.md)** include the
+editor navigation changes and a second round of engine optimization.
+The original comparison below keeps its original measurements.
+
 **Keep TypeScript in production. Continue the local WASM experiment.**
 Blood 0.0.22 generated a complete Prism palette **37.1× faster**. In the
 editor, a hue drag reached the second animation frame 8.1 ms sooner.

@@ -118,8 +118,9 @@ the reference can differ across JavaScript engines.
 )
 ```
 
-The seeded invocation selects the seven property tests. The six other
-test invocations include all 32 tests. The standalone C harness in
+The seeded invocation selects the eight property tests. The six other
+test invocations include all 37 tests. The original run had seven properties
+among 32 tests. The standalone C harness in
 [native.c](native.c) uses the generated header and a release static library.
 The collector builds it with `clang -std=c17 -O3` and replays the exact input
 and target arrays from each WASM call. Its kernel timings exclude parsing,
@@ -295,3 +296,103 @@ Staging took 0.62 seconds including Blood. The median total uses paired
 sums. Packing took 0.41 → 0.44 seconds. The optional macOS arm64 native
 replay executable occupied 462,672 bytes including its runtime and C
 harness. It is absent from the web app and npm package.
+
+## Compare two Blood builds
+
+The [navigation follow-up](NAVIGATION.md) uses the same Mac, compiler,
+browser and lock as above. Its starting point is the previous Blood
+build, `e48a933`. The final preview is `d3adf89`. The engine trials used `36358f9`.
+Only the pending mobile footer and its tests changed between them.
+First set up the tools
+under [Measure clean releases](#measure-clean-releases). For the separate
+TypeScript comparison, run `node qa/blood/collect.mjs` on committed
+source, then pass its output path to `node qa/blood/summary.mjs`.
+The committed [clean release run](results/release.ndjson) is from
+`36358f9`. Read that run with
+`node qa/blood/summary.mjs qa/blood/results/release.ndjson`.
+
+To repeat the Blood comparison, stop local servers on 41873 and 41874
+first. The following commands work in one shell from the repository root.
+The earlier version lives in a temporary archive. Both servers use the
+same pinned linker and build their own packages. Rebuilding replaces the
+ignored `build/blood` directory.
+
+```sh
+export BLOOD_WASM_LD="$PWD/build/wasi-sdk-29.0-arm64-macos/bin/wasm-ld"
+prior=$(mktemp -d)
+git archive e48a93314851a9fe5cc9d1f88cd62a2e9cc54db1 | tar -xf - -C "$prior"
+(cd "$prior" && HUSKY=0 npm ci --offline --no-fund --no-audit)
+for root in "$prior" "$PWD"; do
+  (cd "$root" && npm run blood:build && cd build/blood &&
+    npm run build && npm pack ./packages/tonal-foundry --pack-destination ..)
+done
+(cd "$prior/build/blood" && exec node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 41873) &
+old_server=$!
+(cd build/blood && exec node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 41874) &
+new_server=$!
+```
+
+After both print Ready, keep the machine otherwise idle. The benchmark
+alternates the order of the processes across trials. The original engine
+benchmark also alternates individual samples. The 80-palette library test
+uses its existing 12 switches per trial. Other interaction and API timings
+use 15 warmups and 45 measured samples. The diagnostic pass runs last.
+
+```sh
+before=http://127.0.0.1:41873
+after=http://127.0.0.1:41874
+node qa/blood/revisit.mjs "$prior" > build/revisit.ndjson
+node qa/blood/navigation-summary.mjs build/revisit.ndjson
+node qa/blood/navigation.mjs "$before" > build/before-local.ndjson
+node qa/blood/navigation.mjs "$after" > build/after-local.ndjson
+node qa/blood/navigation-summary.mjs --clicks build/before-local.ndjson build/after-local.ndjson
+node qa/performance/browser.mjs "$before" build/previous-shots
+node qa/performance/browser.mjs "$after" build/current-shots
+for browser in chromium firefox webkit; do
+  node qa/palette-navigation.mjs "$after" "$browser"
+done
+kill "$old_server" "$new_server"
+```
+
+[Navigation timings](navigation.mjs) print a JSON environment line
+followed by one row per pair of clicks. Substitute the two preview origins
+from [the report](NAVIGATION.md) for hosted measurements. These checks use
+fresh contexts and local storage. [Hosted verification](hosted.mjs)
+additionally posts Coast to the palette endpoint and compares its exact
+JSON with the ordinary local CLI. Pack the root TypeScript package with
+`npm pack ./packages/tonal-foundry --pack-destination build` first. Then
+run `node qa/blood/hosted.mjs "$origin"` from the corresponding checkout
+with its local Blood image in place. It checks the compiled module digest,
+counts real calls, changes a hue, saves, reopens and cancels in desktop
+and phone layouts.
+
+Run `node qa/blood/navigation-summary.mjs` without arguments for the
+archived comparison. Argument one selects a [matched run](results/revisit.ndjson).
+Argument two selects a [navigation record](results/navigation.ndjson).
+Records use one `{name, data}` per line. The `before`, `first`, `optimized` and `after`
+prefixes identify the original build, first navigation preview, optimized
+engine and final mobile fix. The `.preview`
+and `.local` records group each unmodified stream as `{environment, rows}`.
+The summary verifies the image digests against the recorded deployments.
+When measuring a different build, use its own hosted records and timings.
+
+The normal Git preview uses TypeScript. The linked Blood deployment was
+built from the staged application source with the original lockfile, local
+WASM already embedded and Vercel's normal Next build. No package output,
+`node_modules`, credentials or environment files went into the source
+upload. No deployment is part of either measurement command.
+
+### Why the shell lives on the dashboard
+
+The dashboard [prefetches](https://nextjs.org/docs/app/guides/prefetching#manual-prefetch)
+the selected route in full once its preview commits. The route action
+stages local state before calling [router.push](https://nextjs.org/docs/app/api-reference/functions/use-router).
+[useLinkStatus](https://nextjs.org/docs/app/api-reference/functions/use-link-status)
+requires a Link descendant. These buttons use
+[useTransition](https://react.dev/reference/react/useTransition) to follow
+the actual navigation. A [route loading boundary](https://nextjs.org/docs/app/api-reference/file-conventions/loading)
+can itself be waiting for a prefetch. The mounted dashboard can respond
+immediately and show real swatches after 100 ms if the request is still
+pending. The timeout never delays the route. The preview exposes no editing
+controls. The destination reads the library, validates instance identity
+and resolves drafts before enabling the editor.

@@ -2,8 +2,9 @@
 
 This branch keeps TypeScript and Color.js as the normal build. The opt-in
 build runs the same editor, dashboard, API, npm entry point and CLI with the
-numerical engine in Blood 0.0.22. See the [Mac mini results](../../qa/blood/README.md)
-for the replacement decision and measurement procedure.
+numerical engine in Blood 0.0.22. See the [latest Blood preview and results](../../qa/blood/NAVIGATION.md)
+and [original Mac mini comparison](../../qa/blood/README.md) for the
+replacement decision and measurement procedure.
 
 ## Try it locally
 
