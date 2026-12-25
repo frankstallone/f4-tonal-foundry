@@ -249,9 +249,9 @@ try {
     '--emit',
     'staticlib',
     '--emit-header',
-    '../../build/tonal.h',
+    '../build/tonal.h',
     '-o',
-    '../../build/libtonal.a',
+    '../build/libtonal.a',
   ])
   run(project, [
     'clang',

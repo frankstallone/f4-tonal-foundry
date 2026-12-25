@@ -26,9 +26,9 @@ test('the API actually invokes the committed Blood palette export', async (t) =>
   })
   WebAssembly.Module = new Proxy(NativeModule, {
     construct(target, args) {
-      const module = Reflect.construct(target, args)
-      images.set(module, sha256(args[0]))
-      return module
+      const compiled = Reflect.construct(target, args)
+      images.set(compiled, sha256(args[0]))
+      return compiled
     },
   })
   const calls = []
