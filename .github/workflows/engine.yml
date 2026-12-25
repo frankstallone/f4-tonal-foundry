@@ -38,15 +38,7 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP/blood"
           echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
           echo "BLOOD=$RUNNER_TEMP/blood/blood" >> "$GITHUB_ENV"
-          sdk=wasi-sdk-29.0-x86_64-linux
-          archive="$RUNNER_TEMP/$sdk.tar.gz"
-          curl --proto '=https' --fail --location --retry 3 --silent --show-error \
-            "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/$sdk.tar.gz" \
-            -o "$archive"
-          echo "87d1d1a2879d139cdc624b968efad3d4a97b8078cdff95e63ac88ecafd1a0171  $archive" | sha256sum -c -
-          tar -xzf "$archive" -C "$RUNNER_TEMP" "$sdk/bin/lld" "$sdk/bin/wasm-ld" "$sdk/lib/libLLVM.so.21.1-wasi-sdk"
-          "$RUNNER_TEMP/$sdk/bin/wasm-ld" --version
-          echo "BLOOD_WASM_LD=$RUNNER_TEMP/$sdk/bin/wasm-ld" >> "$GITHUB_ENV"
+          ./blood/prepare-wasi.sh
       - name: Check the Blood sources and numerical properties
         working-directory: blood
         run: |

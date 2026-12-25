@@ -18,15 +18,14 @@ import { once } from 'node:events'
 const reference = '310e83bed0737abfb5b5230095927f7d34eab071'
 const node = process.execPath
 const compiler = process.env.BLOOD || join(homedir(), '.blood/bin/blood')
-const linker =
-  process.env.BLOOD_WASM_LD ||
-  resolve('build/wasi-sdk-29.0-arm64-macos/bin/wasm-ld')
+const sdk = process.env.BLOOD_WASI_SDK || resolve('build/wasi-sdk-29')
+const linker = join(sdk, 'bin/wasm-ld')
 const env = {
   ...process.env,
   HUSKY: '0',
   NEXT_TELEMETRY_DISABLED: '1',
   BLOOD: compiler,
-  BLOOD_WASM_LD: linker,
+  BLOOD_WASI_SDK: sdk,
 }
 const digest = (data) => createHash('sha256').update(data).digest('hex')
 const sha = (file) => digest(readFileSync(file))
@@ -202,6 +201,7 @@ try {
     npm: command('.', 'npm', '--version'),
     blood,
     linkerVersion,
+    wasmClang: command('.', join(sdk, 'bin/clang'), '--version').split('\n')[0],
     clang: command('.', 'clang', '--version').split('\n')[0],
     os: release(),
     macOS: command('.', 'sw_vers', '-productVersion'),

@@ -9,7 +9,7 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { cssData } from './blood-css.mjs'
@@ -35,10 +35,14 @@ const inputs = readdirSync(source, { withFileTypes: true })
 const fingerprint = sha256(JSON.stringify(inputs))
 
 function compile() {
-  const localLd = join(root, 'build/wasi-sdk-29.0-arm64-macos/bin/wasm-ld')
+  // Both tools affect code generation. Pin Clang as well as wasm-ld so
+  // the Mac and Linux CI produce exactly the same module.
+  const sdk = process.env.BLOOD_WASI_SDK || join(root, 'build/wasi-sdk-29')
+  const clang = join(sdk, 'bin/clang')
+  const ld = join(sdk, 'bin/wasm-ld')
+  if (!existsSync(clang) || !existsSync(ld))
+    throw new Error('Missing WASI SDK. Run ./blood/prepare-wasi.sh first.')
   const localBlood = join(homedir(), '.blood/bin/blood')
-  const ld =
-    process.env.BLOOD_WASM_LD || (existsSync(localLd) ? localLd : 'wasm-ld')
   const blood =
     process.env.BLOOD || (existsSync(localBlood) ? localBlood : 'blood')
   const compiler = execFileSync(blood, ['--version'], { encoding: 'utf8' })
@@ -68,7 +72,9 @@ function compile() {
       env: {
         ...process.env,
         TONAL_LINK_MAP: join(root, 'build/tonal.map'),
-        TONAL_WASM_LD: ld.includes('/') ? resolve(ld) : ld,
+        BLOOD_CC: clang,
+        BLOOD_RELEASE_CC: clang,
+        TONAL_WASM_LD: ld,
         BLOOD_WASM_LD: join(source, 'wasm-ld'),
       },
     },
