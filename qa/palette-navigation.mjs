@@ -72,7 +72,7 @@ async function hold(
   })
   await page.addInitScript(
     ([key, entries]) => {
-      if (localStorage.getItem(key) === null)
+      if (entries && localStorage.getItem(key) === null)
         localStorage.setItem(key, JSON.stringify(entries))
     },
     [library, records],
@@ -270,4 +270,81 @@ test('an invalid key remains repairable from the alternate edit action', async (
   release()
   assert.equal(await nameField(page).inputValue(), 'Orchid')
   assert.equal(await button(page, 'Save palette').isDisabled(), true)
+})
+
+test('the read-only preview hands all 200 swatches to the editor without a blank frame or grid shift', async (t) => {
+  const { page, release } = await hold(t, { records: null, url: '/dashboard' })
+  const edit = button(page, 'Edit palette')
+  const box = await edit.boundingBox()
+  await page.mouse.move(box.x + 10, box.y + 10)
+  await page.mouse.down()
+  const opacity = () =>
+    edit.evaluate((b) => Number(getComputedStyle(b).opacity))
+  assert.ok((await opacity()) < 1)
+  await page.evaluate(() => {
+    window.partial = []
+    const check = () => {
+      const count = document.querySelectorAll('#main [data-weight]').length
+      if (count !== 200) window.partial.push(count)
+      window.frame = requestAnimationFrame(check)
+    }
+    check()
+  })
+  const js = []
+  page.on('request', (req) => {
+    if (
+      req.resourceType() === 'script' &&
+      req.url().includes('/_next/static/chunks/')
+    )
+      js.push(req.url())
+  })
+  await page.mouse.up()
+  const preview = page.locator('[data-editor-preview]')
+  await preview.waitFor()
+  await page.waitForFunction(() => {
+    const b = document.querySelector('button[aria-busy=true]')
+    return b && Number(getComputedStyle(b, '::after').opacity) > 0
+  })
+  assert.deepEqual(await edit.boundingBox(), box)
+  assert.match(
+    await page
+      .locator('[role=status]')
+      .filter({ hasText: 'Opening' })
+      .first()
+      .textContent(),
+    /Prism/,
+  )
+  const geometry = async () => {
+    const boxes = []
+    for (const width of [320, 390, 768, 820, 1000, 1440]) {
+      await page.setViewportSize({ width, height: width < 600 ? 844 : 900 })
+      boxes.push(
+        await page.evaluate(() => {
+          const rects = [
+            ...document.querySelectorAll('#main [data-weight], #main aside'),
+          ].map((el) => {
+            const { x, y, width, height } = el.getBoundingClientRect()
+            return [x, y, width, height]
+          })
+          return [document.body.scrollWidth, ...rects]
+        }),
+      )
+      assert.equal(boxes.at(-1)[0], width)
+    }
+    return boxes
+  }
+  const before = await geometry()
+  const expected = await colors(page)
+  release()
+  assert.equal(await nameField(page).inputValue(), 'Prism')
+  assert.deepEqual(await colors(page), expected)
+  assert.deepEqual(await geometry(), before)
+  assert.deepEqual(js, [])
+  await button(page, 'Cancel').click()
+  await edit.waitFor()
+  const partial = await page.evaluate(() => {
+    cancelAnimationFrame(window.frame)
+    return window.partial
+  })
+  assert.deepEqual(partial, [])
 })

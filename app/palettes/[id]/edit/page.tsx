@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { parsePaletteRouteId } from '@/src/lib/palettes'
-import PaletteEditor from './palette-editor'
+import { PaletteEditor } from '@/app/palette-workspace'
 
 export default async function EditPalettePage({
   params,
