@@ -101,6 +101,10 @@ for (const file of [
   })
 }
 cpSync(join(source, 'adapter'), join(stage, 'src/engine'), { recursive: true })
+// The generated application sits inside an ignored directory. Tailwind's
+// automatic scan can otherwise treat prerendered HTML from a prior build
+// as class names when starting next dev (including HTML-escaped URLs).
+appendFileSync(join(stage, 'app/globals.css'), '\n@source not "../.next";\n')
 writeFileSync(
   join(stage, 'src/engine/css-data.ts'),
   "import type { CSSData } from './input'\nexport const registry: CSSData = " +
