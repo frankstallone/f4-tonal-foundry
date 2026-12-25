@@ -36,7 +36,7 @@ console.log(
   JSON.stringify(
     {
       reference: loaded(process.argv[2], true),
-      blood: loaded('build/blood', false),
+      blood: loaded('.', false),
       wasm: {
         ...size(wasm),
         sha256: createHash('sha256').update(readFileSync(wasm)).digest('hex'),

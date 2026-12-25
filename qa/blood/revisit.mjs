@@ -1,4 +1,4 @@
-// Compare two already staged, built and packed Blood trees. Run all timed
+// Compare the earlier staged build and the normal Blood build. Run all timed
 // work serially. The CPU sampler, bridge counters and DOM observers only
 // run in separate processes after the paired time series.
 import { execFileSync } from 'node:child_process'
@@ -17,11 +17,11 @@ const [
 assert.ok(prior, 'Pass the path to the earlier Blood checkout')
 const pairs = [
   ['before', resolve(prior, 'build/blood'), before],
-  ['after', resolve('build/blood'), after],
+  ['after', resolve('.'), after],
 ]
 const hash = (data) => createHash('sha256').update(data).digest('hex')
 function image(dir) {
-  const wasm = readFileSync(resolve(dir, '../tonal.wasm'))
+  const wasm = readFileSync(resolve(dir, 'build/tonal.wasm'))
   return {
     bytes: wasm.length,
     gzip: gzipSync(wasm, { level: 9 }).length,
@@ -44,8 +44,8 @@ record('environment', {
   cpu: cpus()[0].model,
   node: process.version,
   lock: hash(lock),
-  before: image(pairs[0][1]),
-  after: image(pairs[1][1]),
+  before: image(prior),
+  after: image('.'),
 })
 function run(cwd, file, ...args) {
   return execFileSync(

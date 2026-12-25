@@ -1,8 +1,9 @@
-# Blood engine on the Mac mini
+# Original Blood experiment on the Mac mini
 
-**[Latest preview and performance results](NAVIGATION.md)** include the
-editor navigation changes and a second round of engine optimization.
-The original comparison below keeps its original measurements.
+The [current engine](../../blood/README.md) ships in the normal build.
+This report records the original experiment and decision at the time.
+See the [follow-up measurements](NAVIGATION.md) for editor navigation
+and a second round of engine optimization.
 
 **Keep TypeScript in production. Continue the local WASM experiment.**
 Blood 0.0.22 generated a complete Prism palette **37.1× faster**. In the
@@ -12,11 +13,11 @@ synchronous WASM, and native numerical parity is incomplete.
 
 Blood handles conversions across 34 spaces, gamut mapping, interpolation,
 swatches, weights, palettes, WCAG, APCA and the other lightness metrics.
-The [adapter](../../experiments/blood/README.md#numerical-boundary)
+The [adapter](../../blood/README.md#numerical-boundary)
 tokenizes CSS, formats output and supplies host math functions. No
 TypeScript color calculations run on the measured Blood path.
 
-[Run the app](../../experiments/blood/README.md) ·
+[Run the app](../../blood/README.md) ·
 [Reproduce the checks](REPRODUCE.md) ·
 [Pre-edit data](results/before.ndjson) ·
 [Paired runs](results/mac-mini.ndjson) ·

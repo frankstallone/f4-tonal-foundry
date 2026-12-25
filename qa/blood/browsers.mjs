@@ -7,10 +7,14 @@ import { build } from 'esbuild'
 
 const drivers = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core')
 const [
-  root = '.',
+  root,
   referenceUrl = 'http://127.0.0.1:41873',
   bloodUrl = 'http://127.0.0.1:41874',
 ] = process.argv.slice(2)
+assert.ok(
+  root && resolve(root) !== resolve('.'),
+  'Pass a TypeScript reference checkout',
+)
 const edits = [
   '#2563eb',
   'color(display-p3 1 .25 0)',
@@ -53,7 +57,7 @@ async function bundle(dir, globalName) {
   return result.outputFiles[0].text
 }
 const original = await bundle(root, 'original')
-const alternative = await bundle('build/blood', 'alternative')
+const alternative = await bundle('.', 'alternative')
 async function compare(browser) {
   const page = await browser.newPage()
   try {
@@ -135,7 +139,7 @@ async function compare(browser) {
     await page.context().close()
   }
 }
-async function app(browser, url, experimental) {
+async function app(browser, url, usesBlood) {
   const page = await browser.newPage({
     viewport: { width: 1440, height: 900 },
     colorScheme: 'light',
@@ -171,7 +175,7 @@ async function app(browser, url, experimental) {
     const output = [await colors()]
     assert.equal(output[0].length, 200)
     let calls = await page.evaluate(() => window.paletteCalls)
-    assert.equal(calls > 0, experimental)
+    assert.equal(calls > 0, usesBlood)
     const slider = page.getByLabel('Hue slider')
     await slider.focus()
     async function changed() {
@@ -184,7 +188,7 @@ async function app(browser, url, experimental) {
       )
       output.push(await colors())
       const next = await page.evaluate(() => window.paletteCalls)
-      assert.equal(next > calls, experimental)
+      assert.equal(next > calls, usesBlood)
       calls = next
     }
     await page.keyboard.press('ArrowRight')

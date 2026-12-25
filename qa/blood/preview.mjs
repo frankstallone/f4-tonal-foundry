@@ -16,7 +16,7 @@ const body = JSON.stringify(coast)
 const generated = JSON.parse(
   execFileSync(
     process.execPath,
-    ['build/blood/packages/tonal-foundry/bin/tonal-foundry.mjs', '-'],
+    ['packages/tonal-foundry/bin/tonal-foundry.mjs', '-'],
     { input: body, encoding: 'utf8' },
   ),
 )

@@ -10,9 +10,16 @@ import { createHash } from 'node:crypto'
 
 process.env.NODE_ENV = 'test'
 const ref = createRequire(resolve(process.argv[2] || '.', 'package.json'))
-const exp = createRequire(resolve('build/blood/package.json'))
-const before = ref('./src/engine/index.ts')
+const exp = createRequire(resolve('package.json'))
+const before = ref(
+  process.argv[2] ? './src/engine/index.ts' : './qa/blood/reference/index.ts',
+)
 const after = exp('./src/engine/index.ts')
+assert.notEqual(
+  before.buildScaleRamp,
+  after.buildScaleRamp,
+  'Use a TypeScript reference checkout',
+)
 const {
   colorCoords,
   pairContrast,

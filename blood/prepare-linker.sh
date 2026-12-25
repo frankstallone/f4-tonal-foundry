@@ -6,7 +6,7 @@ set -eu
   echo "Use BLOOD_WASM_LD with a native wasm-ld on this platform." >&2
   exit 1
 }
-root=$(cd "$(dirname "$0")/../.." && pwd)
+root=$(cd "$(dirname "$0")/.." && pwd)
 sdk=wasi-sdk-29.0-arm64-macos
 hash=e11552913e3f99e834d7fe7da1bd081abaf764759ed76b6097a34c63fc83665e
 dest="$root/build/$sdk"

@@ -1,39 +1,32 @@
-import { targets, type TargetValue } from './constants'
+import { targets, weights, type TargetValue } from './constants'
+import { buffer, span, wasm } from './bridge'
 
-export const eightBitToDecimal = (value: number[] | null) => {
-  if (!value) return null
-  return value.map((item) => item / 255)
+export const eightBitToDecimal = (value: number[] | null): number[] | null =>
+  value ? value.map(wasm.decimal) : null
+
+export const decimalToEightBit = (value: number[]): number[] =>
+  value.map(wasm.channel)
+
+export const percentToEightBit = (value: number[]): number[] =>
+  value.map(wasm.percent)
+
+export const rgbToHex = (rgb: number[]) =>
+  '#' + wasm.pack(rgb[0], rgb[1], rgb[2]).toString(16).slice(1)
+
+function nearest(lightness: number, rampTargets: readonly TargetValue[]) {
+  if (!rampTargets.length)
+    throw new TypeError('Reduce of empty array with no initial value')
+  return buffer(rampTargets.length, (ptr) => {
+    span(ptr, rampTargets.length).set(rampTargets)
+    return wasm.nearest(lightness, ptr, rampTargets.length)
+  })
 }
-
-export const decimalToEightBit = (value: number[]) => {
-  return value.map((item) => item * 255)
-}
-
-export const percentToEightBit = (value: number[]) => {
-  return value.map((item) => Math.round((item / 100) * 255))
-}
-
-export const rgbToHex = (rgb: number[]) => {
-  return `#${((1 << 24) + (rgb[0] << 16) + (rgb[1] << 8) + rgb[2])
-    .toString(16)
-    .slice(1)}`
-}
-
 export const labD65LightnessToTarget = (
   lightness: number,
   rampTargets: readonly TargetValue[] = targets,
-) => {
-  return rampTargets.reduce((prev, curr) => {
-    return Math.abs(curr - lightness) < Math.abs(prev - lightness) ? curr : prev
-  })
-}
+) => rampTargets[nearest(lightness, rampTargets)]
 
-export const labD65LightnessToWeight = (lightness: number) => {
-  const value = labD65LightnessToTarget(lightness)
-  const result = String((100 - value) * 10).padStart(3, '0')
-  return result === '1000' ? '999' : result
-}
+export const labD65LightnessToWeight = (lightness: number): string =>
+  weights[nearest(lightness, targets)]
 
-export const dpsContrast = (a: number, b: number) => {
-  return (Math.abs(a ** 1.618 - b ** 1.618) ** 0.618 * 1.414 - 40).toFixed(2)
-}
+export const dpsContrast = (a: number, b: number) => wasm.dps(a, b).toFixed(2)

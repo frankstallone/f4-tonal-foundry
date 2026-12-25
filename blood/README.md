@@ -1,83 +1,75 @@
-# Blood engine experiment
+# Tonal Foundry color engine
 
-This branch keeps TypeScript and Color.js as the normal build. The opt-in
-build runs the same editor, dashboard, API, npm entry point and CLI with the
-numerical engine in Blood 0.0.22. See the [latest Blood preview and results](../../qa/blood/NAVIGATION.md)
-and [original Mac mini comparison](../../qa/blood/README.md) for the
-replacement decision and measurement procedure.
+The dashboard, editor, HTTP endpoint, npm package and CLI use the same
+[Blood 0.0.22](https://github.com/anomalyco/blood/releases/tag/v0.0.22)
+WebAssembly image through the [TypeScript adapter](../src/engine/bridge.ts).
+The [Mac mini comparison](../qa/blood/NAVIGATION.md) separates engine time
+from browser, bridge and startup costs.
 
-## Try it locally
+## Run it
 
-From the repository root, use the locked dependencies, Node 20.9+ and
-[Blood 0.0.22](https://github.com/anomalyco/blood/releases/tag/v0.0.22).
-The recorded measurements use Node 26.13.1.
+A clean checkout needs Node 20.9+ and the locked dependencies. The generated
+image and CSS grammar are committed. Normal CI, Vercel, the CLI and browsers
+can load them without installing Blood or fetching another asset.
 
 ```sh
-HUSKY=0 npm ci
-export PATH="$HOME/.blood/bin:$PATH"
-blood --version
-./experiments/blood/prepare-linker.sh
-npm run blood:build
-cd build/blood
+npm ci
+npm run test:parity
 npm run build
-npm run start -- --hostname 127.0.0.1 --port 41874
+npm start -- --hostname 127.0.0.1 --port 41874
 ```
 
-[Edit Prism](http://127.0.0.1:41874/palettes/1/edit), drag the hue slider,
-or choose CSS and paste `color(display-p3 1 .25 0)`. Use a separate port for
-the standard build to keep the test library in a separate browser origin.
-
-Apple Clang on the test machine did not provide the
-[WebAssembly linker](https://github.com/anomalyco/blood/blob/v0.0.22/docs/targets.md).
-The optional helper verifies the SHA-256 of the official
-[WASI SDK 29.0 Apple Silicon release](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-29)
-and extracts just LLD, its wasm-ld link and LLVM library under the ignored
-`build/` directory. It accepts a local archive as its first argument. If
-you already have wasm-ld, skip the helper and set `BLOOD_WASM_LD` to its
-absolute path. The compiler defaults to `~/.blood/bin/blood` or `blood`
-on PATH. Set `BLOOD` to override it. No system install is needed.
+[Edit Prism](http://127.0.0.1:41874/dashboard), change hue or paste
+`color(display-p3 1 .25 0)` in CSS mode, then save and reopen.
 
 In another terminal, from the repository root, test the local adapters.
 
 ```sh
-cd build/blood
+mkdir -p build
 npm run scales -- --keys '#3366ff,#db3a8f' --output p3 --tween lab
-npm pack ./packages/tonal-foundry --pack-destination ..
+npm pack ./packages/tonal-foundry --pack-destination build
 palette='{"scales":[{"name":"ocean","anchor":"#2563eb","supporting":["#67e8f9"]}]}'
 printf '%s\n' "$palette" | node packages/tonal-foundry/bin/tonal-foundry.mjs -
 node -e 'console.log(require("./packages/tonal-foundry").generatePalette(JSON.parse(process.argv[1])))' "$palette"
 curl -sS -H 'Content-Type: application/json' --data "$palette" http://127.0.0.1:41874/api/v1/palettes
 ```
 
-The staged package has the existing name and version. Use the local binary
-or the generated tarball for testing. A registry install would exercise the
-published TypeScript release.
+## Regenerate and verify
 
-## Build and rollback
+Edit the Blood sources in this directory. The canonical build uses the
+official Apple Silicon release and the LLVM linker from
+[WASI SDK 29.0](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-29).
+The [CI workflow](../.github/workflows/engine.yml) pins the archive checksums.
+The helper verifies the SDK, extracts the linker under `build/` and leaves
+system tools unchanged. It also accepts a local archive path.
 
-The [build script](../../scripts/build-blood.mjs) compiles a release
-`wasm32-unknown-unknown` image with optimization level 3, checks imports,
-copies application sources into `build/blood/`, replaces the engine modules
-with the [adapter](adapter), and links the root dependencies. The same
-artifact backs all experimental entry points. A synchronous, embedded image
-keeps the npm and editor APIs synchronous without a fetch or a new URL.
+```sh
+export PATH="$HOME/.blood/bin:$PATH"
+blood --version
+./blood/prepare-linker.sh
+(cd blood && blood check && blood lint --dead && blood test --release)
+npm run blood:build
+npm run blood:check
+npm run test:parity
+```
 
-Edit files in the source tree. Stop the experimental server before restaging.
-Rerun `npm run blood:build` from the root after changing Blood, the adapter
-or shared sources, then rebuild Next and repack the library as needed.
-Restaging replaces the generated sources and package output. Do not run
-`npm ci` inside the staged tree.
+The [generator](../scripts/build-blood.mjs) compiles for
+`wasm32-unknown-unknown` with release optimization level 3. Commit
+`src/engine/image.ts` and `src/engine/css-data.ts` with their sources.
+`blood:check` recompiles and compares both generated files byte for byte.
+`blood:verify` checks the input fingerprint, image digest, imports and
+grammar without compiling. It runs before dev, build and package creation.
+See [full verification](../qa/blood/REPRODUCE.md).
 
-For development, run `npm run dev -- --hostname 127.0.0.1 --port 41874`
-in `build/blood` in place of the production server. The staged Tailwind
-scan excludes generated `.next` HTML. The dev server watches the copies.
-Restage after changing the original files.
+## Runtime requirements and rollback
 
-For rollback, stop the staged process and run the usual root commands.
-The storage schema and public request and response types are unchanged.
-There is no automatic fallback. Failed WASM compilation, missing runtime
-support, rejected buffers and allocation failures surface as errors. Check
-that the target environment allows WebAssembly before considering a rollout.
+Synchronous WebAssembly must be available. Blocked initialization raises
+an explicit error and the app shows its recovery view. No alternate
+engine runs. There is no change to the saved library or draft format.
+A release rollback can restore the previous version with a Git revert.
+The [TypeScript reference](../qa/blood/reference) runs only in QA.
+Blood is pre-alpha. Review each compiler upgrade and rerun the parity
+suite before replacing the checked-in image.
 
 ## Numerical boundary
 
@@ -97,10 +89,10 @@ that the target environment allows WebAssembly before considering a rollout.
 - TypeScript tokenizes text, preserves observable boxed tokens, validates
   requests and assembles strings, records and errors. It supplies the
   existing target list, weight labels and static format and keyword tables
-  [extracted at build time](../../scripts/blood-css.mjs). Raw string
+  [extracted at build time](../scripts/blood-css.mjs). Raw string
   concatenation in a few permissive CSS syntaxes is preserved before
-  numerical coercion. No runtime Color.js call performs the experiment's
-  calculations. Its dependency declaration stays pinned for comparison.
+  numerical coercion. Color.js supplies grammar metadata at build time
+  and is the test oracle. The shipped engine has no Color.js calls.
 - The [import list](host.imports) permits the math functions and three
   [lexical operations](lexical.blood) for spelling and coercing raw strings.
   Blood computes the numeric operands, including interpolation offsets.
@@ -135,5 +127,5 @@ destination ID, followed by one 30-value row per target.
 | 18–25       | WCAG and APCA against white and black, Lab D65 L*, OKLab L, CAM16 J and HCT T |
 | 26–29       | References to forwarded CSS tokens and malformed channel flags                |
 
-The C ABI and memory layout are private to this experiment. Changes to
+The C ABI and memory layout are private to this engine. Changes to
 Blood or Color.js need a new compatibility review.

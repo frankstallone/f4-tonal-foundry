@@ -1,9 +1,10 @@
-// Verify an explicit Blood Preview with disposable browser storage. Run
+// Verify an explicit Blood deployment with disposable browser storage. Run
 // separately from timings. The proxies below add measurement overhead.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { readImage } from '../../scripts/blood-image.mjs'
 import { coast } from './coast.mjs'
 const { chromium } = await import(
   process.env.PLAYWRIGHT_CORE || 'playwright-core'
@@ -12,18 +13,22 @@ const { origin, hostname, protocol } = new URL(process.argv[2])
 assert.ok(
   ['localhost', '127.0.0.1'].includes(hostname) ||
     (protocol === 'https:' &&
-      /^f4-tonal-foundry-[a-z0-9]+-frankstallonedevs-projects\.vercel\.app$/.test(
-        hostname,
-      )),
+      (origin === 'https://tonal.frankstall.one' ||
+        /^f4-tonal-foundry-[a-z0-9]+-frankstallonedevs-projects\.vercel\.app$/.test(
+          hostname,
+        ))),
 )
 const hash = (data) => createHash('sha256').update(data).digest('hex')
-const wasm = hash(readFileSync('build/tonal.wasm'))
+const wasm = hash(readImage())
+assert.ok(process.argv[3], 'Pass a packed TypeScript reference checkout')
+const ref = resolve(process.argv[3])
+assert.notEqual(ref, resolve('.'))
 const body = JSON.stringify(coast)
 const reference = JSON.parse(
   execFileSync(
     process.execPath,
     ['packages/tonal-foundry/bin/tonal-foundry.mjs', '-'],
-    { input: body, encoding: 'utf8' },
+    { cwd: ref, input: body, encoding: 'utf8' },
   ),
 )
 const response = await fetch(origin + '/api/v1/palettes', {

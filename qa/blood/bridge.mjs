@@ -1,4 +1,4 @@
-// Run from build/blood after packing. Instrument in this process only,
+// Run from the root after packing. Instrument in this process only,
 // never in the paired engine, public API or browser timing runs.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'

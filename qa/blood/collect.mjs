@@ -33,8 +33,7 @@ const sha = (file) => digest(readFileSync(file))
 const scratch = mkdtempSync(join(tmpdir(), 'tonal-comparison-'))
 const ref = join(scratch, 'reference')
 const project = join(scratch, 'experiment')
-const staged = join(project, 'build/blood')
-const source = join(project, 'experiments/blood')
+const source = join(project, 'blood')
 const qa = (file) => join(project, 'qa', file + '.mjs')
 const children = new Set()
 mkdirSync('build', { recursive: true })
@@ -99,10 +98,10 @@ function clear(cwd, ...paths) {
 }
 function build(name, cwd) {
   const entry = {}
-  if (cwd === staged) {
+  if (cwd === project) {
     clear(source, '.blood')
-    clear(project, 'build/blood', 'build/tonal.wasm', 'build/tonal.map')
-    const { stats, stdout } = cold(project, 'npm', 'run', 'blood:build')
+    clear(project, 'build/tonal.wasm', 'build/tonal.map')
+    const { stats, stdout } = cold(project, 'npm', 'run', 'blood:check')
     entry.stage = stats
     entry.compileMs = Number(
       stdout.match(/Blood build and link \(ms\) ([\d.]+)/)[1],
@@ -220,13 +219,13 @@ try {
   }
   const pair = [
     ['reference', ref],
-    ['blood', staged],
+    ['blood', project],
   ]
   for (let i = 1; i <= 3; i++) {
     for (const [name, cwd] of i % 2 ? pair : [...pair].reverse())
       build(name + '.build.' + i, cwd)
     const raw = command(
-      staged,
+      project,
       node,
       '--import',
       'tsx',
@@ -270,12 +269,12 @@ try {
     'build/tonal-native',
   ])
   record('sizes', json(project, qa('blood/sizes'), ref))
-  record('crossings', json(staged, '--import', 'tsx', qa('blood/crossings')))
+  record('crossings', json(project, '--import', 'tsx', qa('blood/crossings')))
   for (const [name, cwd] of pair)
     record(name + '.profile', json(cwd, '--import', 'tsx', qa('blood/profile')))
   record(
     'bridge',
-    json(staged, '--import', 'tsx', qa('blood/bridge'), '../tonal-native'),
+    json(project, '--import', 'tsx', qa('blood/bridge'), 'build/tonal-native'),
   )
   const servers = {}
   for (const [name, cwd] of pair) {

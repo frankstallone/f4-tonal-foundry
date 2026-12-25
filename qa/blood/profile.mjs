@@ -6,13 +6,13 @@ import { basename } from 'node:path'
 // Resolve the release binary's indexes with LLD's companion map. Do
 // not add symbols to the artifact timed or shipped by the experiment.
 function symbols() {
-  if (!existsSync('../tonal.map') || !existsSync('.tonal-blood-build'))
-    return []
-  const wasm = new WebAssembly.Module(readFileSync('../tonal.wasm'))
+  const directory = existsSync('.tonal-blood-build') ? '..' : 'build'
+  if (!existsSync(directory + '/tonal.map')) return []
+  const wasm = new WebAssembly.Module(readFileSync(directory + '/tonal.wasm'))
   const imports = WebAssembly.Module.imports(wasm).filter(
     (x) => x.kind === 'function',
   )
-  const map = readFileSync('../tonal.map', 'utf8')
+  const map = readFileSync(directory + '/tonal.map', 'utf8')
     .split(/ CODE\n/)[1]
     .split(/ DATA\n/)[0]
   const functions = Array.from(map.matchAll(/:\(([^)]+)\)/g), ([, name]) =>

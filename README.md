@@ -71,8 +71,8 @@ Open [localhost:3000](http://localhost:3000). See the
 [maintainer guide](docs/maintenance.md) for the project structure, tests,
 storage behavior, deployment, and analytics.
 
-This branch also has a [local Blood/WASM experiment](experiments/blood/README.md)
-and a [Mac mini comparison](qa/blood/README.md). The usual commands still
-run the TypeScript engine.
+The [color engine](blood/README.md) runs in WebAssembly compiled from
+Blood 0.0.22. The compiled image is included in the checkout. See the
+[Mac mini comparison](qa/blood/NAVIGATION.md) for measured performance.
 
 Tonal Foundry builds on Kevin Muldoon’s [Prism Color](https://github.com/caoimghgin/prismcolor.io).

@@ -186,7 +186,7 @@ function app() {
     p.includes('/colorjs.io/'),
   )
   if (process.argv[3] === 'blood') {
-    assert.equal(hasColorJs, false, 'Color.js ran in the experimental app')
+    assert.equal(hasColorJs, false, 'Color.js ran in the Blood app')
     assert.ok(
       load('./src/engine/bridge.ts').wasm.memory instanceof WebAssembly.Memory,
     )
@@ -199,7 +199,7 @@ function app() {
   )
 }
 
-async function install(root, dir, experimental) {
+async function install(root, dir, usesBlood) {
   const [pkg] = JSON.parse(
     execFileSync(
       'npm',
@@ -258,7 +258,7 @@ async function install(root, dir, experimental) {
       ')))',
   ])
   assert.deepEqual(esm, calls[0].cli)
-  if (experimental) {
+  if (usesBlood) {
     assert.ok(
       !Object.keys(load.cache).some(
         (path) => path.startsWith(dir) && path.includes('/colorjs.io/'),
@@ -269,17 +269,14 @@ async function install(root, dir, experimental) {
       "globalThis.WebAssembly=undefined;require('tonal-foundry')",
     ])
     assert.equal(missing.status, 1)
-    assert.match(
-      missing.stderr,
-      /experimental Blood engine requires working WebAssembly/,
-    )
+    assert.match(missing.stderr, /Blood engine requires working WebAssembly/)
   }
   const snapshot = invoke(root, [
     '--import',
     'tsx',
     fileURLToPath(import.meta.url),
     'app',
-    experimental ? 'blood' : 'reference',
+    usesBlood ? 'blood' : 'reference',
   ])
   assert.equal(snapshot.status, 0, snapshot.stderr)
   const scales = [
@@ -349,18 +346,19 @@ async function api(origin, lib) {
 }
 if (process.argv[2] === 'app') app()
 else {
-  const [
-    root = '.',
-    a = 'http://127.0.0.1:41873',
-    b = 'http://127.0.0.1:41874',
-  ] = process.argv.slice(2)
+  const [root, a = 'http://127.0.0.1:41873', b = 'http://127.0.0.1:41874'] =
+    process.argv.slice(2)
+  assert.ok(
+    root && resolve(root) !== resolve('.'),
+    'Pass a TypeScript reference checkout',
+  )
   const dirs = [
     mkdtempSync(join(tmpdir(), 'ts-')),
     mkdtempSync(join(tmpdir(), 'blood-')),
   ]
   try {
     const reference = await install(resolve(root), dirs[0], false)
-    const current = await install(resolve('build/blood'), dirs[1], true)
+    const current = await install(resolve('.'), dirs[1], true)
     assert.equal(current.types, reference.types)
     assert.deepEqual(current.calls, reference.calls)
     assert.deepEqual(current.scales, reference.scales)

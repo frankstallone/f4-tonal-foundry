@@ -67,7 +67,7 @@ async function exercise(url, blood) {
     const count = await cells.count()
     const body = await page.locator('body').innerText()
     const diagnostic = errors.some((m) =>
-      m.includes('experimental Blood engine requires working WebAssembly'),
+      m.includes('Blood engine requires working WebAssembly'),
     )
     assert.equal(blocked, blood)
     assert.equal(diagnostic, blood)

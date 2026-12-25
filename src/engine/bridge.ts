@@ -152,10 +152,7 @@ function initialize() {
     engine.__wasm_call_ctors()
     return engine
   } catch (cause) {
-    throw new Error(
-      'The experimental Blood engine requires working WebAssembly. Use the standard TypeScript build if WebAssembly is unavailable.',
-      { cause },
-    )
+    throw new Error('The Blood engine requires working WebAssembly.', { cause })
   }
 }
 export const wasm = initialize()

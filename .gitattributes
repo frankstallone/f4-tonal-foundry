@@ -1,0 +1,5 @@
+blood/*.blood text eol=lf
+blood/host.imports text eol=lf
+blood/wasm-ld text eol=lf
+src/engine/image.ts text eol=lf linguist-generated=true
+src/engine/css-data.ts text eol=lf linguist-generated=true
