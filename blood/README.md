@@ -1,10 +1,10 @@
 # Tonal Foundry color engine
 
 The dashboard, editor, HTTP endpoint, npm package and CLI use the same
-[Blood 0.0.22](https://github.com/anomalyco/blood/releases/tag/v0.0.22)
+[Blood 0.0.24](https://github.com/anomalyco/blood/releases/tag/v0.0.24)
 WebAssembly image through the [TypeScript adapter](../src/engine/bridge.ts).
-The [Mac mini comparison](../qa/blood/RELEASE.md) separates engine time
-from browser, bridge and startup costs.
+The [Mac mini comparison](../qa/blood/RELEASE.md#compiler-upgrade) separates
+engine time from browser, bridge and startup costs.
 
 ## Run it
 
@@ -41,13 +41,14 @@ official Blood release and both Clang and the LLVM linker from
 [WASI SDK 29.0](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-29).
 The [CI workflow](../.github/workflows/engine.yml) rebuilds the same bytes
 with the pinned Linux x86-64 releases. On the Mac, the official
-`blood-0.0.22-macos-arm64.tar.gz` archive has SHA-256
-`c25990eff1787df0a1be04a66173f5f46c32d0c9c90766ec3b28a70d6f17d5c4`.
-The helper checks the archive digest, extracts the SDK under `build/`
+`blood-0.0.24-macos-arm64.tar.gz` archive has SHA-256
+`092cfc0b1a1b47b59e237d0ccf419a0c39ccc57e2f88b348fea947490574fac7`.
+The helper checks the WASI archive digest, extracts the SDK under `build/`
 and leaves system tools unchanged. It also accepts a local archive path.
 
 ```sh
-export PATH="$HOME/.blood/bin:$PATH"
+export PATH="$HOME/.blood/toolchains/v0.0.24:$PATH"
+export BLOOD="$(command -v blood)"
 blood --version
 ./blood/prepare-wasi.sh
 (cd blood && blood check && blood lint --dead && blood test --release)
@@ -56,7 +57,8 @@ npm run blood:check
 npm run test:parity
 ```
 
-The [generator](../scripts/build-blood.mjs) compiles for
+The [generator](../scripts/build-blood.mjs) checks the selected binary
+against the [manifest pin](package.blood) and compiles for
 `wasm32-unknown-unknown` with release optimization level 3. Commit
 `src/engine/image.ts` and `src/engine/css-data.ts` with their sources.
 `blood:check` recompiles and compares both generated files byte for byte.
@@ -78,7 +80,7 @@ suite before replacing the checked-in image.
 
 - The [space graph](spaces.blood) covers the 34 spaces registered in
   Color.js 0.5.2, including wide gamut, HDR and appearance spaces.
-  [Blood's color package](https://github.com/anomalyco/blood/tree/v0.0.22/pkg/color)
+  [Blood's color package](https://github.com/anomalyco/blood/tree/v0.0.24/pkg/color)
   uses packed colors and single-precision components. This port uses
   binary64 through the final rounding step to match the existing engine.
   See [NOTICE](NOTICE) for the original implementations.

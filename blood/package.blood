@@ -1,6 +1,6 @@
 Package {
     name: "tonal"
-    toolchain: "0.0.22"
+    toolchain: "0.0.24"
     ffi: Ffi {
         symbols: [
             "pow", "cbrt", "atan2", "sin", "cos", "exp", "log", "log2"

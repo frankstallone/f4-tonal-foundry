@@ -6,6 +6,19 @@ import { readFileSync } from 'node:fs'
 
 export const sha256 = (data) => createHash('sha256').update(data).digest('hex')
 export const imageFile = new URL('../src/engine/image.ts', import.meta.url)
+const manifest = new URL('../blood/package.blood', import.meta.url)
+export const bloodVersion = readFileSync(manifest, 'utf8').match(
+  /^\s*toolchain:\s*"(\d+\.\d+\.\d+)"\s*$/m,
+)?.[1]
+if (!bloodVersion)
+  throw new Error('Missing toolchain pin in blood/package.blood')
+
+export function checkBloodVersion(output) {
+  // Release builds may include a store vintage or commit after the version.
+  const [name, version] = output.trim().split(/\s+/)
+  if (name !== 'blood' || version !== bloodVersion)
+    throw new Error('Expected Blood ' + bloodVersion + ', got ' + output)
+}
 
 export function readImage() {
   const text = readFileSync(imageFile, 'utf8')

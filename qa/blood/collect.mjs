@@ -14,22 +14,26 @@ import {
 import { cpus, homedir, release, tmpdir, totalmem } from 'node:os'
 import { join, resolve } from 'node:path'
 import { once } from 'node:events'
+import { checkBloodVersion } from '../../scripts/blood-image.mjs'
 
 const reference = '310e83bed0737abfb5b5230095927f7d34eab071'
 const node = process.execPath
 const compiler = process.env.BLOOD || join(homedir(), '.blood/bin/blood')
 const sdk = process.env.BLOOD_WASI_SDK || resolve('build/wasi-sdk-29')
 const linker = join(sdk, 'bin/wasm-ld')
+const scratch = mkdtempSync(join(tmpdir(), 'tonal-comparison-'))
 const env = {
   ...process.env,
   HUSKY: '0',
   NEXT_TELEMETRY_DISABLED: '1',
   BLOOD: compiler,
+  BLOOD_TOOLCHAIN: 'local',
+  // Reset only the workspace store between trials, as with the old .blood/.
+  BLOOD_DB: join(scratch, 'blood-store'),
   BLOOD_WASI_SDK: sdk,
 }
 const digest = (data) => createHash('sha256').update(data).digest('hex')
 const sha = (file) => digest(readFileSync(file))
-const scratch = mkdtempSync(join(tmpdir(), 'tonal-comparison-'))
 const ref = join(scratch, 'reference')
 const project = join(scratch, 'experiment')
 const source = join(project, 'blood')
@@ -89,16 +93,16 @@ function checkout(cwd, revision) {
   run(cwd, ['npm', 'ci', '--offline', '--no-fund', '--no-audit'])
 }
 function clear(cwd, ...paths) {
-  assert.ok(cwd.startsWith(scratch + '/'))
   for (const file of paths) {
     const path = join(cwd, file)
+    assert.ok(path.startsWith(scratch + '/'))
     if (existsSync(path)) rmSync(path, { recursive: true })
   }
 }
 function build(name, cwd) {
   const entry = {}
   if (cwd === project) {
-    clear(source, '.blood')
+    clear(scratch, 'blood-store')
     clear(project, 'build/tonal.wasm', 'build/tonal.map')
     const { stats, stdout } = cold(project, 'npm', 'run', 'blood:check')
     entry.stage = stats
@@ -189,7 +193,7 @@ function browser(cwd, origin, name) {
 try {
   const revision = command('.', 'git', 'rev-parse', 'HEAD')
   const blood = command('.', compiler, '--version')
-  assert.match(blood, /blood 0\.0\.22 /)
+  checkBloodVersion(blood)
   const linkerVersion = command('.', linker, '--version')
   const lock = sha('package-lock.json')
   record('environment', {

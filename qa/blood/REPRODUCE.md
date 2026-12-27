@@ -8,16 +8,18 @@ No registry publication, credentials or deployment are needed.
 
 ## Measure clean releases
 
-Use the Apple Silicon Blood 0.0.22 toolchain, Apple Clang, Node 26.13.1
-and npm 11.20.0 for the recorded configuration. The scripts use the macOS
-versions of `time`, `shasum` and `sw_vers`. Use a local installation of
-Google Chrome. The following keeps the browser harness outside the app
-dependencies. Skip its installation if you already have Playwright Core
-and set the same variables to the absolute paths of your installation.
+Use the Apple Silicon Blood 0.0.24 toolchain for the current checkout.
+The [original comparison](RELEASE.md#typescript-to-blood) used Blood 0.0.22.
+Both use Apple Clang for native replay, Node 26.13.1 and npm 11.20.0.
+The scripts use the macOS versions of `time`, `shasum` and `sw_vers`.
+Use a local installation of Google Chrome. The following keeps the browser
+harness outside the app dependencies. If you already have Playwright Core,
+set the same variables to the absolute paths of your installation.
 
 ```sh
 export NEXT_TELEMETRY_DISABLED=1
-export PATH="$HOME/.blood/bin:$PATH"
+export PATH="$HOME/.blood/toolchains/v0.0.24:$PATH"
+export BLOOD="$(command -v blood)"
 HUSKY=0 npm ci --no-audit --no-fund
 ./blood/prepare-wasi.sh
 
@@ -36,8 +38,10 @@ the current branch, installs the same lockfile offline in each, and cleans
 up those two temporary directories and servers on exit. The root
 installation populates the npm cache. Uncommitted edits stay out of the
 comparison. Each candidate build verifies the embedded
-image as part of the ordinary Next build. The separate source rebuild
-checks reproducibility and is timed separately.
+image as part of the ordinary Next build. Blood moved its workspace store
+out of `.blood/` in [0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23).
+Each timed source rebuild uses a fresh `BLOOD_DB` outside the checkout.
+The shared compiler cache stays warm between trials.
 
 Pass the printed path to `node qa/blood/summary.mjs`. To review the
 [normal build](RELEASE.md) and earlier experiments, use these commands.
@@ -111,7 +115,8 @@ boxed values, coordinates, signed zero, missing values, strings, flags,
 weights and metrics. For rejected inputs it compares the error class,
 field and message. A matching parse failure does not count as a successful
 conversion. [edges.mjs](edges.mjs) fixes the random seed and adds structured
-cases around thresholds. Repeat with Node 20.9.0 to test the older runtime.
+cases around thresholds. Repeat with Node 20.9.0 and 24.24.0 to test the
+minimum supported and CI runtimes.
 The oracle always runs under the same engine as the candidate. Hashes of
 the reference can differ across JavaScript engines.
 
@@ -157,6 +162,7 @@ macOS with Node 26.13.1. Only the untimed control uses Node's experimental
 `node:ffi` to call the system math library. Neither app loads it.
 
 ```sh
+npm pack ./packages/tonal-foundry --pack-destination build
 (cd blood && blood build tonal --release --opt 3 --emit staticlib --emit-header ../build/tonal.h -o ../build/libtonal.a)
 clang -std=c17 -O3 -Wall -Wextra -Werror -I build qa/blood/native.c build/libtonal.a -lm -o build/tonal-native
 node --import tsx qa/blood/bridge.mjs build/tonal-native --libm > build/native-control.json
@@ -309,6 +315,30 @@ replay executable occupied 462,672 bytes including its runtime and C
 harness. It is absent from the web app and npm package.
 
 ## Compare two Blood builds
+
+For the [compiler upgrade](RELEASE.md#compiler-upgrade), compare this checkout
+to the last 0.0.22 release. Run `npm ci` here first. Both builds use the
+committed WASM images. Each run checks 160 scales and five Prism configurations
+before interleaving the timings. Alternate which build runs first and track
+the version by directory. The script labels the working directory `current`.
+
+```sh
+current=$PWD
+prior=$(mktemp -d)
+git archive 972f7042d37ec3f63d72174c0e3752ffab7bb1e7 | tar -xf - -C "$prior"
+(cd "$prior" && HUSKY=0 npm ci --prefer-offline --no-audit --no-fund)
+for pair in 1 2 3 4 5 6; do
+  node --import tsx qa/performance/engine.mjs "$prior" || exit 1
+  (cd "$prior" && node --import tsx qa/performance/engine.mjs "$current") || exit 1
+done
+```
+
+For HTTP and editor timings, build and pack both checkouts, then start
+their production servers as in [the adapter checks](#exercise-the-public-adapters-and-editor)
+with `$prior` in place of `$ref`. From each checkout, run
+`node --expose-gc --import tsx qa/blood/measure.mjs "$origin"` and
+`node qa/blood/interactions.mjs "$origin"` against its own server.
+Use the TypeScript checkout for the original release checks.
 
 The [navigation follow-up](NAVIGATION.md) compares earlier Blood
 (`e48a933`) to `d3adf89` on the same Mac. To reproduce those specific
