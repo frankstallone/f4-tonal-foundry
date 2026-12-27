@@ -13,7 +13,13 @@ import { join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { cssData } from './blood-css.mjs'
-import { imageFile, readImage, sha256 } from './blood-image.mjs'
+import {
+  bloodVersion,
+  checkBloodVersion,
+  imageFile,
+  readImage,
+  sha256,
+} from './blood-image.mjs'
 
 const mode = process.argv[2]
 if (!['--write', '--check', '--verify'].includes(mode))
@@ -45,9 +51,10 @@ function compile() {
   const localBlood = join(homedir(), '.blood/bin/blood')
   const blood =
     process.env.BLOOD || (existsSync(localBlood) ? localBlood : 'blood')
-  const compiler = execFileSync(blood, ['--version'], { encoding: 'utf8' })
-  if (!/^blood 0\.0\.22 /.test(compiler))
-    throw new Error('Expected Blood 0.0.22, got ' + compiler)
+  const env = { ...process.env, BLOOD_TOOLCHAIN: 'local' }
+  checkBloodVersion(
+    execFileSync(blood, ['--version'], { encoding: 'utf8', env }),
+  )
   const target = join(root, 'build/tonal.wasm')
   mkdirSync(join(root, 'build'), { recursive: true })
   const start = performance.now()
@@ -70,7 +77,7 @@ function compile() {
       cwd: source,
       stdio: 'inherit',
       env: {
-        ...process.env,
+        ...env,
         TONAL_LINK_MAP: join(root, 'build/tonal.map'),
         BLOOD_CC: clang,
         BLOOD_RELEASE_CC: clang,
@@ -108,9 +115,7 @@ function sync(path, contents) {
 sync(
   imageFile,
   header +
-    '// Blood 0.0.22 source SHA-256 ' +
-    fingerprint +
-    '\n' +
+    `// Blood ${bloodVersion} source SHA-256 ${fingerprint}\n` +
     '// WASM SHA-256 ' +
     sha256(bytes) +
     '\n' +

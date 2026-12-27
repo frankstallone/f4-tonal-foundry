@@ -15,9 +15,12 @@ env:
 
 jobs:
   image:
-    name: Rebuild Blood 0.0.22
+    name: Rebuild Blood 0.0.24
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    env:
+      BLOOD_VERSION: '0.0.24'
+      BLOOD_TOOLCHAIN: local
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,9 +34,9 @@ jobs:
           test "$(uname -m)" = x86_64
           archive="$RUNNER_TEMP/blood.tar.gz"
           curl --proto '=https' --fail --location --retry 3 --silent --show-error \
-            https://github.com/anomalyco/blood/releases/download/v0.0.22/blood-0.0.22-linux-x86_64.tar.gz \
+            "https://github.com/anomalyco/blood/releases/download/v$BLOOD_VERSION/blood-$BLOOD_VERSION-linux-x86_64.tar.gz" \
             -o "$archive"
-          echo "f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b  $archive" | sha256sum -c -
+          echo "e17a873659d8efbc8b772a50fdfda5d4caa34918f03d69b7bbc519028aceda94  $archive" | sha256sum -c -
           mkdir "$RUNNER_TEMP/blood"
           tar -xzf "$archive" -C "$RUNNER_TEMP/blood"
           echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
@@ -42,7 +45,9 @@ jobs:
       - name: Check the Blood sources and numerical properties
         working-directory: blood
         run: |
-          blood --version
+          version="$(blood --version)"
+          echo "$version"
+          test "$(echo "$version" | cut -d ' ' -f 2)" = "$BLOOD_VERSION"
           blood check
           blood lint --dead
           blood test --release

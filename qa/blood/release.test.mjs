@@ -12,8 +12,21 @@ import {
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import test from 'node:test'
-import { readImage, sha256 } from '../../scripts/blood-image.mjs'
+import {
+  bloodVersion,
+  checkBloodVersion,
+  readImage,
+  sha256,
+} from '../../scripts/blood-image.mjs'
 import { coast } from './coast.mjs'
+
+test('the compiler must match the manifest pin with or without build details', () => {
+  const release = 'blood ' + bloodVersion
+  checkBloodVersion(release + '\n')
+  checkBloodVersion(release + ' (store vintage #e480e909)\n')
+  for (const version of ['blood 0.0.22', release + '0', release + '-dev'])
+    assert.throws(() => checkBloodVersion(version), /Expected Blood/)
+})
 
 test('the API actually invokes the committed Blood palette export', async (t) => {
   const require = createRequire(import.meta.url)
@@ -92,6 +105,7 @@ test('a stale image, source or CSS registry fails the ordinary build check', (t)
     })
   verify()
   for (const file of [
+    'blood/package.blood',
     'blood/rgb.blood',
     'src/engine/image.ts',
     'src/engine/css-data.ts',
@@ -99,12 +113,14 @@ test('a stale image, source or CSS registry fails the ordinary build check', (t)
     const path = join(dir, file)
     const clean = readFileSync(path, 'utf8')
     // An empty but valid WASM module should also fail the image check.
-    const changed = file.endsWith('image.ts')
-      ? clean.replace(
-          /binary: string = '.*'/,
-          "binary: string = 'AGFzbQEAAAA='",
-        )
-      : clean + '\n'
+    let changed = clean + '\n'
+    if (file.endsWith('image.ts'))
+      changed = clean.replace(
+        /binary: string = '.*'/,
+        "binary: string = 'AGFzbQEAAAA='",
+      )
+    if (file.endsWith('package.blood'))
+      changed = clean.replace(bloodVersion, '0.0.22')
     assert.notEqual(changed, clean)
     writeFileSync(path, changed)
     assert.throws(verify, /Stale or modified/)

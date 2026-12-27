@@ -1,5 +1,53 @@
 # Blood release comparison
 
+## Compiler upgrade
+
+Blood 0.0.24 reduced the WASM image from 84,260 to 83,714 bytes
+(28,674 gzip, 24,208 Brotli). The new SHA-256 is
+`dd616af246b757859c0a18d8178b7d623bfac432b74378048dee4060ef60635f`.
+The [migration](https://github.com/anomalyco/blood/releases/tag/v0.0.24)
+only changed the package pin. The CSS registry and palette algorithms stayed
+the same.
+
+We [compared the new build](REPRODUCE.md#compare-two-blood-builds) with
+[the 0.0.22 release](https://github.com/frankstallone/f4-tonal-foundry/commit/972f7042d37ec3f63d72174c0e3752ffab7bb1e7)
+on the same M4 Pro Mac mini with Node 26.13.1, WASI SDK 29 and release
+optimization level 3. Each cell gives median / p95 in milliseconds.
+We alternated the order and took the median of each statistic over 12
+engine trials and six package, HTTP and CLI trials, with 15 warmups and
+45 samples per trial.
+
+| Operation           |    Blood 0.0.22 |    Blood 0.0.24 |
+| ------------------- | --------------: | --------------: |
+| sRGB single key     |   0.109 / 0.125 |   0.109 / 0.120 |
+| Prism, 200 swatches |   0.702 / 0.779 |   0.700 / 0.782 |
+| P3 single key       |   0.185 / 0.218 |   0.183 / 0.216 |
+| Dense Info          |   0.198 / 0.213 |   0.198 / 0.216 |
+| npm Coast           |   0.419 / 0.497 |   0.418 / 0.491 |
+| Local HTTP POST     |   1.294 / 1.498 |   1.260 / 1.536 |
+| CLI process         | 34.496 / 36.180 | 34.258 / 36.050 |
+
+All four engine medians stayed within 1%. In 12 paired Chrome 159 trials
+at 4× CPU slowdown, the median time to the second animation frame was
+32.35 → 32.40 ms for keyboard edits, 27.10 → 26.85 ms for CSS input and
+16.55 → 16.50 ms for dragging. The edited grids matched in every trial.
+
+With empty user caches, the optional WASM compile and link took 3.79 → 4.03
+seconds across six paired trials.
+The compiler profile placed most of the extra time in `select`. A fresh
+workspace with a warm shared cache took 481 → 505 ms and rebuilding the same
+workspace took 13.6 → 7.0 ms. Ordinary Next builds verify the committed image
+without compiling Blood.
+
+The TypeScript reference matched 876,295 comparisons per runtime on Node
+20.9.0, 24.24.0 and 26.13.1. Each backend reproduced its own 8,261 raw fields
+byte for byte across compilers. The same 208 native versus WASM differences
+disappeared with the [system math control](REPRODUCE.md#isolate-the-native-rounding-differences).
+Chrome, Firefox and WebKit each matched 111 ramps and seven editor states.
+Saved palettes reopened with unchanged storage bytes in both directions.
+
+## TypeScript to Blood
+
 **Ship the pinned WASM build. Keep native Blood out of the release.**
 Prism generation fell from 30.443 to 0.736 ms, a **41.36×** gain. A
 hue drag reached the second animation frame in 16.5 ms instead of 24.1 ms.
@@ -8,8 +56,6 @@ Keyboard edits reached that frame in 32.4 ms on both builds.
 [Reproduce](REPRODUCE.md) · [Raw timings](results/standard.ndjson) ·
 [Parity and diagnostics](results/standard-checks.ndjson) ·
 [Engine and rollback](../../blood/README.md)
-
-## TypeScript to Blood
 
 We compared the unmodified TypeScript release
 [`310e83b`](https://github.com/frankstallone/f4-tonal-foundry/commit/310e83bed0737abfb5b5230095927f7d34eab071)
@@ -144,7 +190,7 @@ An independent trace of both local Next production servers on Node 20.9
 and 26.13 recorded one call for Coast and none for an invalid request.
 A clean Git preview instantiated the same bytes in Chrome and returned
 exact Coast JSON. Changing the embedded image, source fingerprint or CSS
-registry independently failed the build check. The expected WASM SHA-256
+registry independently failed the build check. The 0.0.22 WASM SHA-256
 is `df943201f150329443435873cdd61941bd7fa8f40e1cef76df78fa800593a199`.
 
 The compiler is pre-alpha and pinned. Native replay differs on **208 of

@@ -72,7 +72,7 @@ Open [localhost:3000](http://localhost:3000). See the
 storage behavior, deployment, and analytics.
 
 The [color engine](blood/README.md) runs in WebAssembly compiled from
-Blood 0.0.22. The compiled image is included in the checkout. See the
-[Mac mini comparison](qa/blood/RELEASE.md) for measured performance.
+Blood 0.0.24. The compiled image is included in the checkout. See the
+[Mac mini comparison](qa/blood/RELEASE.md#compiler-upgrade) for measured performance.
 
 Tonal Foundry builds on Kevin Muldoon’s [Prism Color](https://github.com/caoimghgin/prismcolor.io).
