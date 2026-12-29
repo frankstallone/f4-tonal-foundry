@@ -1,0 +1,140 @@
+namespace tonal
+
+fn rgb_hex(n: u32) -> ui.Color {
+    ui.Color.srgb(((n >> 16) & 255).to_u8(), ((n >> 8) & 255).to_u8(), (n & 255).to_u8(), 1.0)
+}
+fn format_metric(n: f64) -> str { std.text.fmt_f64_fixed(n, 2) }
+fn desktop_draw(s: DesktopState, mut v: ui.View<DesktopMsg>) {
+    let ink = rgb_hex(0x242424)
+    let weak = rgb_hex(0x6e706d)
+    let muted = v.style(ui.Style { color: .Some(weak), font: ui.Font.sized(12.0, ui.FACE_USER) })
+    let title = v.style(ui.Style { color: .Some(ink), font: ui.Font.sized(28.0, ui.FACE_SEMIBOLD) })
+    let title_small = v.style(ui.Style { color: .Some(ink), font: ui.Font.sized(16.0, ui.FACE_SEMIBOLD) })
+    let medium = v.style(ui.Style { color: .Some(ink), font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD) })
+    let base = v.style(ui.Style { bg: .Some(rgb_hex(0xfcfcfb)), pad: ui.Insets.all(20.0) })
+    let side = v.style(ui.Style { bg: .Some(rgb_hex(0xf1f1ef)), pad: ui.Insets.all(14.0), radius: 8.0 })
+    let panel = v.style(ui.Style { bg: .Some(rgb_hex(0xf5f5f3)), pad: ui.Insets.all(16.0), radius: 8.0 })
+    let separator = v.style(ui.Style { bg: .Some(rgb_hex(0xdadad6)) })
+    let chosen = v.style(ui.Style { bg: .Some(rgb_hex(0xe0e0dd)), color: .Some(ink), radius: 6.0, font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD) })
+    let normal = v.style(ui.Style { bg: .Some(rgb_hex(0xf1f1ef)), color: .Some(ink), radius: 6.0, hover_bg: .Some(rgb_hex(0xe9e9e6)), font: ui.Font.sized(12.0, ui.FACE_USER) })
+    let color = tone_color(s, s.row, s.tone)
+    let at = swatch_at(s.row, s.tone)
+    let white = s.values[at + 18]
+    let black = s.values[at + 19]
+    let hex = tone_hex(s, s.row, s.tone)
+    v.key(.Char { ch: 'c' }, ui.Mods { cmd: true }, .CopyToken)
+    if s.tone > 0 { v.key(.Left, ui.Mods {}, .Pick(s.row, s.tone - 1)) }
+    if s.tone < 24 { v.key(.Right, ui.Mods {}, .Pick(s.row, s.tone + 1)) }
+    if s.row > 0 { v.key(.Up, ui.Mods {}, .Pick(s.row - 1, s.tone)) }
+    if s.row < 7 { v.key(.Down, ui.Mods {}, .Pick(s.row + 1, s.tone)) }
+    v.col("root", ui.Box { h: .Fill, gap: 14.0, style: base }) { mut v =>
+        v.row("toolbar", ui.Box { align: .Center, gap: 16.0 }) { mut v =>
+            v.text("wordmark","Tonal Foundry", title_small)
+            v.text("study", "Session only", muted)
+            v.space()
+            v.text("output","sRGB", medium)
+            v.button_styled("reset","Reset Prism", normal, .Reset)
+        }
+        v.rect("divider", ui.Box { h: .Fixed(1.0), style: separator })
+        v.row("body", ui.Box { gap: 18.0, h: .Fill }) { mut v =>
+            v.col("library", ui.Box { w: .Fixed(160.0), h: .Fill, gap: 8.0, style: side }) { mut v =>
+                v.text("library-label","LIBRARY", muted)
+                v.text("prism","Prism", title_small)
+                v.rect("line",ui.Box { h: .Fixed(1.0), style: separator })
+                v.text("scales-label","SCALES", muted)
+                for r in 0..8u64 {
+                    v.button_box("nav${r}", NAMES[r], .Fill, .Fixed(28.0), if r==s.row {chosen} else {normal}, .Pick(r,s.tone))
+                    v.describe(if r == s.row { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, NAMES[r])
+                }
+                v.space()
+                v.text("offline","Offline", muted)
+            }
+            v.col("palette", ui.Box { w: .Fill, h: .Fill, gap: 12.0 }) { mut v =>
+                v.text("headline","Prism", title)
+                v.describe_heading()
+                v.text("count","8 scales · 200 swatches", muted)
+                v.rect("line",ui.Box { h: .Fixed(1.0), style: separator })
+                v.text("matrix-title","Palette", title_small)
+                for r in 0..8u64 {
+                    v.row("r${r}", ui.Box { h: .Fixed(33.0), gap: 0.0, align: .Center }) { mut v =>
+                        v.col("label",ui.Box { w: .Fixed(92.0) }) { mut v => v.text("name",NAMES[r],medium) }
+                        for c in 0..25u64 {
+                            let n = tone_color(s,r,c)
+                            let selected = s.row == r && s.tone == c
+                            let pos = swatch_at(r, c)
+                            let is_key = s.values[pos + 6] > 0.0
+                            let foreground = if s.values[pos+18] >= s.values[pos+19] { rgb_hex(0xffffff) } else { rgb_hex(0x000000) }
+                            let swatch = v.style(ui.Style {
+                                bg: .Some(rgb_hex(n)), color: .Some(foreground),
+                                font: ui.Font.sized(9.0, if is_key { ui.FACE_SEMIBOLD } else { ui.FACE_USER }),
+                                pad: ui.Insets.all(3.0),
+                                border_w: if selected { 2.0 } else { 0.0 },
+                                border: .Some(if selected { foreground } else { rgb_hex(n) }),
+                                radius: if selected { 2.0 } else { 0.0 },
+                            })
+                            v.button_box("c${c}",WEIGHTS[c],.Fill,.Fixed(33.0),swatch,.Pick(r,c))
+                            let label = "${NAMES[r]} ${WEIGHTS[c]} ${tone_hex(s,r,c)}"
+                            v.describe(if selected { ui.SELECTABLE | ui.SELECTED } else { ui.SELECTABLE }, label)
+                            v.describe_click_label(label)
+                        }
+                    }
+                }
+                v.text("legend","Bold weights mark authored keys. Use the arrow keys to move between tones.",muted)
+                v.rect("line2",ui.Box { h: .Fixed(1.0), style: separator })
+                v.text("preview-label","Context preview", title_small)
+                v.row("context",ui.Box { h: .Fixed(90.0), gap: 14.0,style:side }) { mut v =>
+                    v.col("sample",ui.Box { gap: 8.0,w: .Fill }) { mut v =>
+                        v.text("sample-header",primitive(s),title_small)
+                        v.text("sample-caption",css_token(s),muted)
+                    }
+                    v.col("chip",ui.Box { w:.Fixed(126.0),h:.Fill, style:v.style(ui.Style {bg:.Some(rgb_hex(color)),radius:7.0}) }) { mut v =>
+                        v.space()
+                        v.text("sample-value"," ${hex}",v.style(ui.Style {color:.Some(if white >= black { rgb_hex(0xffffff) } else { ink }),font:ui.Font.sized(14.0,ui.FACE_SEMIBOLD)}))
+                        v.space()
+                    }
+                }
+            }
+            v.col("inspector",ui.Box { w:.Fixed(242.0), h:.Fill,gap:10.0,style:panel }) { mut v =>
+                v.text("inspector-label","INSPECTOR", muted)
+                v.text("selected","${NAMES[s.row]} ${WEIGHTS[s.tone]}", title_small)
+                v.rect("sample-color",ui.Box { h:.Fixed(94.0),style:v.style(ui.Style { bg:.Some(rgb_hex(color)),radius:8.0 }) })
+                v.text("hex",hex,title_small)
+                v.button_box("copy", "Copy CSS token", .Fill, .Fixed(30.0), chosen, .CopyToken)
+                v.rect("line0",ui.Box { h: .Fixed(1.0),style:separator })
+                if s.keys[key_start(s)] > 0.0 {
+                    v.text("anchor-title", "${NAMES[s.row]} anchor", medium)
+                    v.row("edit", ui.Box { gap: 8.0, align: .Center }) { mut v =>
+                        let entry = v.style(ui.Style {
+                            bg: .Some(rgb_hex(0xffffff)), color: .Some(ink),
+                            radius: 6.0, pad: ui.Insets.all(6.0), border_w: 1.0,
+                            border: .Some(rgb_hex(0x888888)), font: ui.Font.sized(14.0, ui.FACE_USER)
+                        })
+                        v.field("anchor", "Anchor hex", s.draft, ui.FieldSpec { style: entry }, |move value| .Edit(move value))
+                        v.on_key(.Enter, ui.Mods {}, .Apply)
+                        v.button_box("apply", "Apply", .Fixed(62.0), .Fixed(32.0), chosen, .Apply)
+                    }
+                } else {
+                    v.text("no-anchor", "Neutral has no anchor", muted)
+                }
+                v.rect("line",ui.Box { h: .Fixed(1.0),style:separator })
+                v.text("contrast-label","Contrast",title_small)
+                v.text("wcag-white","WCAG white: ${format_metric(white)}:1",medium)
+                v.text("wcag-black","WCAG black: ${format_metric(black)}:1",medium)
+                v.text("apca-white","APCA white: ${format_metric(s.values[at+20])}",muted)
+                v.text("apca-black","APCA black: ${format_metric(s.values[at+21])}",muted)
+                v.rect("line2",ui.Box { h: .Fixed(1.0),style:separator })
+                v.text("gamut","Output gamut",title_small)
+                v.text("gamut-info",if s.values[at+9] != 0.0 {"Mapped to sRGB"} else if s.values[at+8] != 0.0 {"Outside sRGB"} else {"Within sRGB"},muted)
+                v.space()
+                v.text("feedback", s.status, medium)
+                v.describe_live_polite()
+            }
+        }
+        v.rect("status-line",ui.Box { h:.Fixed(1.0),style:separator })
+        v.row("status",ui.Box { align:.Center }) { mut v =>
+            v.text("status-label","${NAMES[s.row]} / ${WEIGHTS[s.tone]}",muted)
+            v.space()
+            v.text("status-renderer","Cmd + C to copy the CSS token", muted)
+        }
+    }
+}

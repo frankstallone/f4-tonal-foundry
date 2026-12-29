@@ -1,0 +1,42 @@
+namespace tonal
+
+test "desktop rejects malformed hex and collisions without losing supporting keys" {
+    provide { Math, Lexical } {
+        let s = starter()
+        pick(mut s, 1, 4)
+        let before = css_token(s)
+        s.draft = "#nothex"
+        apply_anchor(mut s)
+        assert css_token(s) == before && s.status == "Enter six hex digits."
+        s.draft = "#3a2f1e"
+        apply_anchor(mut s)
+        assert css_token(s) == before && s.status == "Weight already has a key."
+        s.draft = " C43E78 "
+        apply_anchor(mut s)
+        assert css_token(s) == "--secondary-500: #c43e78;"
+        assert tone_hex(s, 1, 6) == "#cec6b9"
+        assert tone_hex(s, 1, 18) == "#3a2f1e"
+        assert tone_hex(s, 0, 13) == "#0070c1"
+    }
+}
+
+test "desktop keeps the original OKLCH key on Apply and restores it on reset" {
+    provide { Math, Lexical } {
+        let s = starter()
+        apply_anchor(mut s)
+        assert s.keys[1] == OKLCH.to_f64()
+        s.draft = "#00ff00"
+        apply_anchor(mut s)
+        assert s.keys[1] == SRGB.to_f64()
+        assert tone_hex(s, 0, s.tone) == "#00ff00"
+        s.reset = true
+        assert refresh(mut s)
+        assert s.keys[1] == OKLCH.to_f64()
+        assert css_token(s) == "--primary-550: #0070c1;"
+        pick(mut s, 7, 0)
+        assert s.draft == ""
+        s.draft = "#abcdef"
+        apply_anchor(mut s)
+        assert css_token(s) == "--neutral-000: #ffffff;"
+    }
+}

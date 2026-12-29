@@ -1,0 +1,62 @@
+name: Native macOS
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'macos/**'
+      - 'blood/**'
+      - 'src/engine/**'
+      - 'src/lib/palettes.ts'
+      - 'qa/blood/reference/**'
+      - 'release-please-config.json'
+      - '.github/release/**'
+      - '.github/workflows/native-macos.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: Build and smoke test on Apple silicon
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+      - name: Rehearse native path routing without publishing
+        run: |
+          npm ci --prefix .github/release --ignore-scripts --no-audit --no-fund
+          node --test macos/release.mjs
+      - name: Compile Blood, run tests and verify the app bundle
+        run: ./macos/build.sh
+      - name: Exercise the packaged scene and compare to both web implementations
+        run: |
+          npm ci --no-audit --no-fund
+          "build/macos/Tonal Foundry.app/Contents/MacOS/TonalFoundry" --check-prism > "$RUNNER_TEMP/prism.txt"
+          node --import tsx macos/parity.mjs "$RUNNER_TEMP/prism.txt"
+      - name: Launch through macOS, check the pasteboard and render with Metal
+        timeout-minutes: 2
+        run: |
+          app="$PWD/build/macos/Tonal Foundry.app"
+          device=$(xcrun swift -e 'import Metal; print(MTLCreateSystemDefaultDevice()?.name ?? "none")')
+          echo "Metal device = $device"
+          test "$device" != none
+          open -n -W "$app" --args --test-window-copy
+          test "$(pbpaste)" = '--primary-550: #0070c1;'
+          echo 'Launch Services and pasteboard passed'
+          "$app/Contents/MacOS/TonalFoundry" --headless-render "$RUNNER_TEMP/prism.png" --frames 2
+          test -s "$RUNNER_TEMP/prism.png"
+          sips -g pixelWidth -g pixelHeight "$RUNNER_TEMP/prism.png"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prism-metal
+          path: ${{ runner.temp }}/prism.png
+          if-no-files-found: error
+          retention-days: 7
