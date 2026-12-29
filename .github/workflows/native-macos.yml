@@ -19,7 +19,7 @@ permissions:
 jobs:
   macos:
     name: Build and smoke test on Apple silicon
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 20
     env:
       HUSKY: '0'

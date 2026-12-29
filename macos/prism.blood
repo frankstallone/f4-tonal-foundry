@@ -1,6 +1,6 @@
 namespace tonal
 
-// The native study uses Prism with the editor's explicit sRGB destination.
+// Prism uses the web editor's explicit sRGB destination.
 // See blood/README.md for the batch layout. The parity check reads the live
 // web starter and weight labels, so changes to either fail the native job.
 const NAMES: [str; 8] = [
@@ -12,7 +12,6 @@ const WEIGHTS: [str; 25] = [
 ]
 const STRIDE: u64 = 1 + ROW * 25
 
-enum DesktopMsg { Pick(u64, u64), Edit(str), Apply, CopyToken, Reset }
 struct DesktopState {
     keys: Vec<f64>
     values: Vec<f64>
@@ -25,6 +24,8 @@ struct DesktopState {
     copy_request: str = ""
 }
 
+// Convert byte inputs to the engine's unit interval. The exported WASM
+// decimal entry is root-only and cannot be called from an adapter helper.
 fn add_hex_scale(mut keys: Vec<f64>, colors: [u32]) {
     keys.push(colors.len().to_f64())
     for rgb in colors {
@@ -139,17 +140,6 @@ fn apply_anchor(mut s: DesktopState) needs { Math, Lexical } {
     s.values = move values
     pick(mut s, s.row, tone)
     s.status = "Anchor updated"
-}
-
-fn desktop_on(mut s: DesktopState, move msg: DesktopMsg, move cmds: ui.Cmds<DesktopMsg>) -> ui.Cmds<DesktopMsg> {
-    match move msg {
-        .Pick(r, c) => pick(mut s, r, c)
-        .Edit(value) => { s.draft = move value; s.status = "" }
-        .Apply => s.regenerate = true
-        .CopyToken => s.copy_request = css_token(s)
-        .Reset => s.reset = true
-    }
-    move cmds
 }
 
 // Blood UI callbacks are pure. Run engine services after event dispatch.

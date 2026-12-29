@@ -51,16 +51,20 @@ test "$("$blood" --version | cut -d ' ' -f 2)" = "$version"
 
 # build_palette and its types are private to the tonal package. Stage one
 # workspace member beside ui, inheriting the web package's FFI allowlist.
+# Test the model before adding UI. This avoids loading the entire upstream
+# UI and compiler test workspace just to exercise the engine.
+mkdir "$work/tonal"
+cp "$root"/blood/*.blood "$here"/prism*.blood "$work/tonal/"
+(cd "$work/tonal" && "$blood" test --release)
 cd "$work/source"
-mkdir pkg/tonal
-cp "$root"/blood/*.blood "$here"/*.blood pkg/tonal/
+mv "$work/tonal" pkg/tonal
+cp "$here"/{desktop,main,smoke}.blood pkg/tonal/
 sed '/toolchain:/c\
     caps: [.Env, .Stdio]\
     deps: [Dep { name: "ui", allow_ffi: true }, Dep { name: "ui.tokens" }]
 ' "$root/blood/package.blood" > pkg/tonal/package.blood
 
 "$blood" check tonal.main
-"$blood" test tonal --release
 "$blood" build tonal.main --release -o "$work/TonalFoundry"
 if [[ "$platform" == linux-x86_64 ]]; then
   mv "$work/TonalFoundry" "$out/scene-test"
