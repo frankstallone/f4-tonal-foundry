@@ -29,6 +29,8 @@ project, and compare CLI output with the installed library. Run
 CSS metadata and reference conversions during development. See the
 [release checks](../qa/blood/REPRODUCE.md) before changing the engine.
 
+See [product releases](releases.md) for squash titles, versioning and release checks.
+
 ## Palette storage
 
 A fresh library starts with Prism. Saving writes the library to
