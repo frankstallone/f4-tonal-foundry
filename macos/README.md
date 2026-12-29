@@ -71,7 +71,7 @@ the unchanged Primary anchor preserves the original OKLCH input.
 ## Evidence and limits
 
 The [native CI job](../.github/workflows/native-macos.yml) runs on
-`macos-26`. The initial macOS 15 build passed 38 engine tests and rendered
+`macos-15`. The initial macOS 15 build passed 38 engine tests and rendered
 a 2640 × 1600 PNG through Metal and CoreText. The runner exposes an Apple Paravirtual device.
 A Metal PNG exercises the renderer. It cannot measure a real display,
 physical input latency or sustained frame rate.
