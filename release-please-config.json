@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "8e89bdb4a8285b838dd5933cc4d24ce950058657",
+  "separate-pull-requests": true,
+  "ignore-pull-request-overrides": true,
+  "include-component-in-tag": true,
+  "bump-minor-pre-major": false,
+  "bump-patch-for-minor-pre-major": false,
+  "changelog-sections": [
+    { "type": "feat", "section": "Features" },
+    { "type": "fix", "section": "Fixes" },
+    { "type": "perf", "section": "Performance" }
+  ],
+  "packages": {
+    ".": {
+      "component": "web",
+      "release-type": "node",
+      "exclude-paths": [
+        "macos",
+        "docs",
+        "qa",
+        "packages",
+        ".github",
+        ".agents",
+        "plans",
+        "design"
+      ]
+    }
+  }
+}
