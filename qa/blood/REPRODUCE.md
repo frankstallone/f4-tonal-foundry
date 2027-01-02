@@ -8,7 +8,7 @@ No registry publication, credentials or deployment are needed.
 
 ## Measure clean releases
 
-Use the Apple Silicon Blood 0.0.24 toolchain for the current checkout.
+Use the Apple Silicon Blood 0.0.30 toolchain for the current checkout.
 The [original comparison](RELEASE.md#typescript-to-blood) used Blood 0.0.22.
 Both use Apple Clang for native replay, Node 26.13.1 and npm 11.20.0.
 The scripts use the macOS versions of `time`, `shasum` and `sw_vers`.
@@ -18,7 +18,7 @@ set the same variables to the absolute paths of your installation.
 
 ```sh
 export NEXT_TELEMETRY_DISABLED=1
-export PATH="$HOME/.blood/toolchains/v0.0.24:$PATH"
+export PATH="$HOME/.blood/toolchains/v0.0.30:$PATH"
 export BLOOD="$(command -v blood)"
 HUSKY=0 npm ci --no-audit --no-fund
 ./blood/prepare-wasi.sh

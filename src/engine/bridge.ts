@@ -144,9 +144,10 @@ const env = Object.assign(Object.create(Math), {
     Number(String(value) + text[id & 0x7fffffff]),
   parse_number: (id: number) => Number(text[id & 0x7fffffff]),
 })
+let compiled: WebAssembly.Module | undefined
 function initialize() {
   try {
-    const compiled = new WebAssembly.Module(decode())
+    compiled ??= new WebAssembly.Module(decode())
     const engine = new WebAssembly.Instance(compiled, { env })
       .exports as Exports
     engine.__wasm_call_ctors()
@@ -155,7 +156,28 @@ function initialize() {
     throw new Error('The Blood engine requires working WebAssembly.', { cause })
   }
 }
-export const wasm = initialize()
+// Blood retires an instance when an export throws. Keep stable wrappers
+// for callers that cache functions, but resolve the current instance on
+// each call. Recreate lazily so initialization cannot mask the first error.
+let active: Exports | undefined = initialize()
+export const wasm = {
+  get memory() {
+    return (active ??= initialize()).memory
+  },
+} as Exports
+for (const [name, value] of Object.entries(active)) {
+  if (typeof value !== 'function') continue
+  wasm[name] = (...args: number[]) => {
+    const engine = (active ??= initialize())
+    const call = engine[name] as (...values: number[]) => number | void
+    try {
+      return call(...args)
+    } catch (error) {
+      active = undefined
+      throw error
+    }
+  }
+}
 
 // Synchronous, scoped ownership. Allocation and the call itself can grow
 // linear memory. Never retain a typed array across a call into the engine.
@@ -165,12 +187,13 @@ export function buffer<T>(size: number, run: (ptr: number) => T): T {
     throw new RangeError('Palette buffer exceeds the WASM address space.')
   const ptr = wasm.blood_alloc(bytes, 16) >>> 0
   if (!ptr) throw new RangeError('Blood could not allocate a palette buffer.')
+  const owner = active
   const base = text.length
   try {
     return run(ptr)
   } finally {
     if (text.length !== base) text.length = base
-    wasm.blood_free(ptr, bytes)
+    if (active === owner) wasm.blood_free(ptr, bytes)
   }
 }
 

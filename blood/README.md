@@ -1,7 +1,7 @@
 # Tonal Foundry color engine
 
 The dashboard, editor, HTTP endpoint, npm package and CLI use the same
-[Blood 0.0.24](https://github.com/anomalyco/blood/releases/tag/v0.0.24)
+[Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30)
 WebAssembly image through the [TypeScript adapter](../src/engine/bridge.ts).
 The [Mac mini comparison](../qa/blood/RELEASE.md#compiler-upgrade) separates
 engine time from browser, bridge and startup costs.
@@ -40,14 +40,15 @@ Edit the Blood sources in this directory. The canonical build uses the
 official Blood release and both Clang and the LLVM linker from
 [WASI SDK 29.0](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-29).
 The [CI workflow](../.github/workflows/engine.yml) rebuilds the same bytes
-with the pinned Linux x86-64 releases. On the Mac, the official
-`blood-0.0.24-macos-arm64.tar.gz` archive has SHA-256
-`092cfc0b1a1b47b59e237d0ccf419a0c39ccc57e2f88b348fea947490574fac7`.
+with the pinned Linux x86-64 releases. On Apple Silicon, native checks
+require Apple Clang 17+ or upstream Clang 18+. The official
+`blood-0.0.30-macos-arm64.tar.gz` archive has SHA-256
+`302e8fa1c7cdf15822870f8c4577eb7fd1f4796f06beedba6f545f2ac55007ed`.
 The helper checks the WASI archive digest, extracts the SDK under `build/`
 and leaves system tools unchanged. It also accepts a local archive path.
 
 ```sh
-export PATH="$HOME/.blood/toolchains/v0.0.24:$PATH"
+export PATH="$HOME/.blood/toolchains/v0.0.30:$PATH"
 export BLOOD="$(command -v blood)"
 blood --version
 ./blood/prepare-wasi.sh
@@ -70,7 +71,11 @@ See [full verification](../qa/blood/REPRODUCE.md).
 
 Synchronous WebAssembly must be available. Blocked initialization raises
 an explicit error and the app shows its recovery view. No alternate
-engine runs. There is no change to the saved library or draft format.
+engine runs. If a WebAssembly export throws, the adapter preserves the error
+and discards the instance as required by the
+[Blood host contract](https://github.com/anomalyco/blood/blob/v0.0.30/docs/guide/ffi.md#webassembly).
+The next call creates a fresh instance from the compiled module.
+There is no change to the saved library or draft format.
 A release rollback can restore the previous version with a Git revert.
 The [TypeScript reference](../qa/blood/reference) runs only in QA.
 Blood is pre-alpha. Review each compiler upgrade and rerun the parity
@@ -80,7 +85,7 @@ suite before replacing the checked-in image.
 
 - The [space graph](spaces.blood) covers the 34 spaces registered in
   Color.js 0.5.2, including wide gamut, HDR and appearance spaces.
-  [Blood's color package](https://github.com/anomalyco/blood/tree/v0.0.24/pkg/color)
+  [Blood's color package](https://github.com/anomalyco/blood/tree/v0.0.30/pkg/color)
   uses packed colors and single-precision components. This port uses
   binary64 through the final rounding step to match the existing engine.
   See [NOTICE](NOTICE) for the original implementations.
