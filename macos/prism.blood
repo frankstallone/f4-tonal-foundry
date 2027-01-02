@@ -1,0 +1,157 @@
+namespace tonal
+
+// Prism uses the web editor's explicit sRGB destination.
+// See blood/README.md for the batch layout. The parity check reads the live
+// web starter and weight labels, so changes to either fail the native job.
+const NAMES: [str; 8] = [
+    "Primary", "Secondary", "Positive", "Negative", "Highlight", "Info", "System", "Neutral",
+]
+const WEIGHTS: [str; 25] = [
+    "000", "025", "050", "075", "100", "150", "200", "250", "300", "350", "400", "450", "500",
+    "550", "600", "650", "700", "750", "800", "850", "900", "925", "950", "975", "999",
+]
+const STRIDE: u64 = 1 + ROW * 25
+
+struct DesktopState {
+    keys: Vec<f64>
+    values: Vec<f64>
+    row: u64 = 0
+    tone: u64 = 13
+    draft: str = ""
+    status: str = ""
+    regenerate: bool = false
+    reset: bool = false
+    copy_request: str = ""
+}
+
+// Convert byte inputs to the engine's unit interval. The exported WASM
+// decimal entry is root-only and cannot be called from an adapter helper.
+fn add_hex_scale(mut keys: Vec<f64>, colors: [u32]) {
+    keys.push(colors.len().to_f64())
+    for rgb in colors {
+        keys.push(SRGB.to_f64())
+        keys.push(((rgb >> 16) & 255).to_f64() / 255.0)
+        keys.push(((rgb >> 8) & 255).to_f64() / 255.0)
+        keys.push((rgb & 255).to_f64() / 255.0)
+        keys.push(1.0)
+        keys.push(0.0)
+    }
+}
+
+fn prism() -> Vec<f64> {
+    let keys: Vec<f64> = [1.0, OKLCH.to_f64(), 0.5295, 0.1609, 244.63, 1.0, 0.0]
+    add_hex_scale(mut keys, [0x867356, 0x3a2f1e, 0xcec6b9])
+    add_hex_scale(mut keys, [0x007c00])
+    add_hex_scale(mut keys, [0xd80000])
+    add_hex_scale(mut keys, [0xffc107])
+    add_hex_scale(mut keys, [0x035ef9, 0xd2e3ff, 0x013391, 0x0248c3, 0x91b9ff])
+    add_hex_scale(mut keys, [0x0a66d8])
+    keys.push(0.0) // Neutral has no authored key.
+    move keys
+}
+
+fn generate_prism(keys: Vec<f64>) -> Vec<f64> needs { Math, Lexical } {
+    let values = Vec.filled<f64>(8 * STRIDE, 0.0)
+    let ok = build_palette(keys, TARGETS, mut values, OKLCH, SRGB, 0.5)
+    assert ok == 1
+    move values
+}
+
+fn swatch_at(row: u64, tone: u64) -> u64 { row * STRIDE + 1 + tone * ROW }
+
+fn tone_color(s: DesktopState, row: u64, tone: u64) -> u32 {
+    s.values[swatch_at(row, tone) + 17].to_u32() & 0xffffff
+}
+
+fn tone_hex(s: DesktopState, row: u64, tone: u64) -> str {
+    let digits = std.text.fmt_hex_u64(tone_color(s, row, tone).to_u64(), 6)
+    "#${digits}"
+}
+
+fn primitive(s: DesktopState) -> str {
+    let name = std.text.ascii_lower_str(NAMES[s.row])
+    "${name}-${WEIGHTS[s.tone]}"
+}
+
+fn css_token(s: DesktopState) -> str {
+    let name = primitive(s)
+    let hex = tone_hex(s, s.row, s.tone)
+    "--${name}: ${hex};"
+}
+
+fn key_start(s: DesktopState) -> u64 {
+    let at: u64 = 0
+    for i in 0..s.row { at += 1 + KEY * s.keys[at].to_u64() }
+    at
+}
+
+// Priority counts down from the number of keys. The anchor is the first.
+fn anchor_tone(row: u64, count: f64, values: Vec<f64>) -> Option<u64> {
+    if count > 0.0 {
+        for i in 0..25u64 {
+            if values[swatch_at(row, i) + 6] == count { return .Some(i) }
+        }
+    }
+    .None
+}
+
+fn pick(mut s: DesktopState, row: u64, tone: u64) {
+    s.row = row
+    s.tone = tone
+    s.status = ""
+    s.draft = match anchor_tone(row, s.keys[key_start(s)], s.values) {
+        .Some(i) => tone_hex(s, row, i)
+        .None => ""
+    }
+}
+
+fn starter() -> DesktopState needs { Math, Lexical } {
+    let keys = prism()
+    let values = generate_prism(keys)
+    let s = DesktopState { keys: move keys, values: move values }
+    pick(mut s, 0, 13)
+    move s
+}
+
+fn apply_anchor(mut s: DesktopState) needs { Math, Lexical } {
+    let start = key_start(s)
+    if s.keys[start] == 0.0 { return }
+    let text = std.text.trim(s.draft)
+    let hex = text.strip_prefix("#") ?? text.clone()
+    if hex.len() != 6 { s.status = "Enter six hex digits."; return }
+    let bytes = std.text.from_hex(hex) ?? []
+    if bytes.len() != 3 { s.status = "Enter six hex digits."; return }
+    // Preserve the original OKLCH key on an unchanged Apply.
+    if anchor_tone(s.row, s.keys[start], s.values) is .Some(i) {
+        if tone_hex(s, s.row, i) == "#${std.text.ascii_lower_str(hex)}" {
+            pick(mut s, s.row, i)
+            return
+        }
+    }
+    let keys = s.keys.clone()
+    keys[start + 1] = SRGB.to_f64()
+    for i in 0..3u64 { keys[start + 2 + i] = bytes[i].to_f64() / 255.0 }
+    let values = generate_prism(keys)
+    let .Some(tone) = anchor_tone(s.row, keys[start], values) else {
+        s.status = "Weight already has a key."
+        return
+    }
+    s.keys = move keys
+    s.values = move values
+    pick(mut s, s.row, tone)
+    s.status = "Anchor updated"
+}
+
+// Blood UI callbacks are pure. Run engine services after event dispatch.
+fn refresh(mut s: DesktopState) -> bool needs { Math, Lexical } {
+    if s.reset {
+        s = starter()
+        return true
+    }
+    if s.regenerate {
+        s.regenerate = false
+        apply_anchor(mut s)
+        return true
+    }
+    false
+}

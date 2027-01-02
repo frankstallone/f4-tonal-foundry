@@ -1,0 +1,60 @@
+namespace tonal
+
+// A deterministic app entry point for machines without a Metal device.
+// Keep the real view, message handler and engine. Replace only text and GPU.
+fn write_rows(s: DesktopState) -> bool needs { std.sys.Stdio } {
+    for r in 0..8u64 {
+        for c in 0..25u64 {
+            let i = swatch_at(r, c)
+            let scale = std.text.ascii_lower_str(NAMES[r])
+            let line = "${scale}-${WEIGHTS[c]} ${tone_hex(s,r,c)} ${s.values[i+6]} ${s.values[i+8]} ${s.values[i+18]} ${s.values[i+19]} ${s.values[i+20]} ${s.values[i+21]}\n"
+            if !(std.sys.Stdio.write_out_or_broken_pipe(line) ?? false) { return false }
+        }
+    }
+    true
+}
+
+fn check_prism(mut s: DesktopState) -> u8 needs { Math, Lexical, std.sys.Stdio } {
+    if !write_rows(s) { return 10 }
+    let scene = ui.Scene.open<DesktopMsg>(384, 1320.0, 800.0)
+    let shell = ui.FakeShell {}
+    let text = ui.OutlineText {}
+    let _ = scene.step_with(s, mut shell, text, desktop_draw)
+    if scene.a11y_count() < 200 { return 11 }
+
+    let body = ui.key("root").child("body")
+    let cell = body.child("palette").child("r1").child("c8")
+    let .Some(rect) = scene.rect_of(cell) else { return 12 }
+    let x = rect.x + rect.w / 2.0
+    let y = rect.y + rect.h / 2.0
+    scene.input_with(mut s, .Down { x, y }, desktop_draw, desktop_on)
+    scene.input_with(mut s, .Up { x, y }, desktop_draw, desktop_on)
+    if s.row != 1 || s.tone != 8 { return 13 }
+    let _ = scene.step_with(s, mut shell, text, desktop_draw)
+    scene.input_with(mut s, .Key { key: .Right }, desktop_draw, desktop_on)
+    if s.tone != 9 { return 14 }
+    let _ = scene.step_with(s, mut shell, text, desktop_draw)
+
+    let inspector = body.child("inspector")
+    let field = inspector.child("edit").child("anchor")
+    scene.input_with(mut s, .Focus { id: field }, desktop_draw, desktop_on)
+    let change = ui.FieldChange {
+        operation: .Paste, text: "#c43e78",
+        selection: ui.FieldSelection { anchor: 0, caret: s.draft.len() },
+    }
+    if !scene.edit_field_with(mut s, field, change, desktop_draw, desktop_on) { return 15 }
+    let _ = scene.step_with(s, mut shell, text, desktop_draw)
+    scene.input_with(mut s, .Key { key: .Enter }, desktop_draw, desktop_on)
+    if !refresh(mut s) || s.tone != 12 { return 16 }
+    scene.invalidate()
+    let _ = scene.step_with(s, mut shell, text, desktop_draw)
+    scene.input_with(mut s, .Activate { id: inspector.child("copy") }, desktop_draw, desktop_on)
+    if s.copy_request != "--secondary-500: #c43e78;" { return 17 }
+    if !write_rows(s) { return 18 }
+
+    let reset = ui.key("root").child("toolbar").child("reset")
+    scene.input_with(mut s, .Activate { id: reset }, desktop_draw, desktop_on)
+    if !refresh(mut s) || css_token(s) != "--primary-550: #0070c1;" { return 19 }
+    if !(std.sys.Stdio.write_out_or_broken_pipe("Prism smoke passed\n") ?? false) { return 20 }
+    0
+}

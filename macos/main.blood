@@ -1,0 +1,49 @@
+namespace tonal
+
+fn run_editor(mut s: DesktopState, test_copy: bool) -> u8 needs { ui.WindowHost, Math, Lexical } {
+    let window = ui.Window.open(1320.0, 800.0, "Tonal Foundry", .Light, .Standard {})
+    if !window.is_open() { return 2 }
+    defer window.close()
+    let _ = window.set_min_size(1120.0, 740.0)
+    let scene = ui.Scene.open<DesktopMsg>(384, 1320.0, 800.0)
+    let events: [ui.engine.HostEvent; 16] = [
+        ui.engine.HostEvent { kind: 0u32, mods: 0u32, a: 0, b: 0, t_ns: 0u64 }; 16
+    ]
+    // Use the public Window loop so a copy request can reach the actual
+    // window's pasteboard. Keep the event handler deterministic in tests.
+    loop {
+        if refresh(mut s) { scene.invalidate() }
+        if !s.copy_request.is_empty() {
+            let ok = window.clipboard_write(s.copy_request)
+            if test_copy { return if ok { 0 } else { 3 } }
+            s.copy_request = ""
+            s.status = if ok { "CSS token copied" } else { "Clipboard unavailable" }
+            scene.invalidate()
+        }
+        let kind = scene.step_host_with(s, mut window, desktop_draw)
+        if !(kind is ui.engine.FrameKind.Idle) || window.has_pending_submit() {
+            let _ = window.present(mut scene, kind, scene.wants_frame())
+        }
+        // Explicit CI mode only. Launch a real window, exercise the copy
+        // shortcut, then exit. The disposable runner checks with pbpaste.
+        if test_copy {
+            let event = ui.Input.Key { key: .Char { ch: 'c' }, mods: ui.Mods { cmd: true } }
+            scene.input_with(mut s, event, desktop_draw, desktop_on)
+            if s.copy_request.is_empty() { return 4 }
+            continue
+        }
+        if !window.poll_inputs_with(16, mut events, mut scene, mut s, ui.OutlineText {}, desktop_draw, desktop_on) {
+            break
+        }
+    }
+    0
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, Math, Lexical, std.sys.SystemEnv, std.sys.SystemStdio } {
+        let s = starter()
+        let args = std.os.args()
+        if args.len() == 1 && args[0] == "--check-prism" { check_prism(mut s) }
+        else { run_editor(mut s, args.len() == 1 && args[0] == "--test-window-copy") }
+    }
+}
