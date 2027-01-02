@@ -2,6 +2,15 @@
 
 ## Compiler upgrade
 
+[Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30)
+reduced the WASM image from 83,714 to 80,252 bytes (4.1%). Its SHA-256 is
+`c8d71f5d4c7e37dc469cd4b5c6e71f466fe65bd52b0cb30732ae0424bc7600f3`.
+The [adapter](../../src/engine/bridge.ts) now replaces the instance after
+an export throws. The palette algorithms and CSS registry are unchanged.
+The timings below cover the earlier builds.
+
+### Blood 0.0.22 to 0.0.24
+
 Blood 0.0.24 reduced the WASM image from 84,260 to 83,714 bytes
 (28,674 gzip, 24,208 Brotli). The new SHA-256 is
 `dd616af246b757859c0a18d8178b7d623bfac432b74378048dee4060ef60635f`.

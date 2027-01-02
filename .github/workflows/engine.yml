@@ -15,11 +15,11 @@ env:
 
 jobs:
   image:
-    name: Rebuild Blood 0.0.24
+    name: Rebuild Blood 0.0.30
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
-      BLOOD_VERSION: '0.0.24'
+      BLOOD_VERSION: '0.0.30'
       BLOOD_TOOLCHAIN: local
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,7 +36,7 @@ jobs:
           curl --proto '=https' --fail --location --retry 3 --silent --show-error \
             "https://github.com/anomalyco/blood/releases/download/v$BLOOD_VERSION/blood-$BLOOD_VERSION-linux-x86_64.tar.gz" \
             -o "$archive"
-          echo "e17a873659d8efbc8b772a50fdfda5d4caa34918f03d69b7bbc519028aceda94  $archive" | sha256sum -c -
+          echo "634709a5df3dcea0b6922ad6d48c426cfe92987f1457c4a13e678ab4915cf1ab  $archive" | sha256sum -c -
           mkdir "$RUNNER_TEMP/blood"
           tar -xzf "$archive" -C "$RUNNER_TEMP/blood"
           echo "$RUNNER_TEMP/blood" >> "$GITHUB_PATH"
